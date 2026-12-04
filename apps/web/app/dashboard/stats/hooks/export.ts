@@ -4,6 +4,38 @@ import html2canvas from 'html2canvas-pro';
 import { useEffect, useMemo, useState } from 'react';
 import { match } from 'ts-pattern';
 
+function isMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const uaDataMobile = (navigator as Navigator & { userAgentData?: { mobile?: boolean } })
+    .userAgentData?.mobile;
+  if (typeof uaDataMobile === 'boolean') return uaDataMobile;
+  return window.matchMedia?.('(pointer: coarse)').matches ?? false;
+}
+
+/**
+ * Opens the native share sheet on mobile devices.
+ * Returns true if the share was handled (shared or cancelled by the user),
+ * false if a fallback (download) should be used instead.
+ */
+async function share(blob: Blob, filename: string): Promise<boolean> {
+  if (!isMobileDevice() || typeof navigator.share !== 'function') return false;
+
+  const file = new File([blob], filename, { type: blob.type || 'image/png' });
+  const data: ShareData = { files: [file] };
+  if (typeof navigator.canShare === 'function' && !navigator.canShare(data)) return false;
+
+  try {
+    await navigator.share(data);
+    return true;
+  } catch (err) {
+    // the user closed the share sheet: nothing more to do
+    if (err instanceof DOMException && err.name === 'AbortError') return true;
+    // e.g. NotAllowedError (user activation expired): fall back to download
+    console.warn(err);
+    return false;
+  }
+}
+
 export function useExport({
   ready,
   period,
@@ -88,10 +120,9 @@ export function useExport({
           .with('allTime', () => '')
           .exhaustive();
 
-        saveAs(
-          blob,
-          `${['mon_activite_velo', _subtitle, title || ''].filter(Boolean).join('-')}.png`,
-        );
+        const filename = `${['mon_activite_velo', _subtitle, title || ''].filter(Boolean).join('-')}.png`;
+
+        if (!(await share(blob, filename))) saveAs(blob, filename);
       } catch (err) {
         console.error(err);
       }
