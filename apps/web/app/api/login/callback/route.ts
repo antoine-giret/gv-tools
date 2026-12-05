@@ -1,6 +1,11 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 
-import { AUTHORIZATION_COOKIE, SESSION_COOKIE, USER_ID_COOKIE } from '../../../utils/cookies';
+import {
+  AUTHORIZATION_COOKIE,
+  LOGIN_PENDING_COOKIE,
+  SESSION_COOKIE,
+  USER_ID_COOKIE,
+} from '../../../utils/cookies';
 import {
   addOrUpdateUser,
   createSession,
@@ -16,6 +21,16 @@ function frontendUrl(path: string, request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  // A sign-in the browser did not start (e.g. a crafted link to someone else's account) is refused
+  const response = request.cookies.has(LOGIN_PENDING_COOKIE)
+    ? await signIn(request)
+    : NextResponse.redirect(frontendUrl('/login', request));
+  response.cookies.delete({ name: LOGIN_PENDING_COOKIE, path: '/api/login' });
+
+  return response;
+}
+
+async function signIn(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const userId = searchParams.get('userId');
   const authorizationToken = searchParams.get('authorizationToken')?.replace('Token ', '');
