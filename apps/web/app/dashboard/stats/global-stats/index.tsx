@@ -1,12 +1,29 @@
-import { ArrowTrendingUpIcon, ArrowTrendingDownIcon } from '@heroicons/react/24/solid';
+import {
+  ArrowTrendingUpIcon,
+  ArrowTrendingDownIcon,
+  ArrowUpTrayIcon,
+} from '@heroicons/react/24/solid';
 import { TPeriod } from '@repo/models';
 
-import { Skeleton, StatCard } from '../../../components';
+import { Button, Skeleton, StatCard } from '../../../components';
 import { useExport } from '../hooks/export';
 import { SharePrompt } from '../hooks/share-prompt';
-import { stats, statsMap, TValues } from '../types';
+import { statsMap, TValues } from '../types';
 
 import { GlobalStatsExport } from './export';
+
+// Distance is the page hero, so the summary row shows the other figures plus the best streak.
+const rowStats = [
+  { key: 'activeDays', ...statsMap.activeDays },
+  { key: 'journeys', ...statsMap.journeys },
+  { key: 'duration', ...statsMap.duration },
+  {
+    key: 'maxActiveDaysInARow',
+    label: 'de suite au plus',
+    unit: 'jours',
+    format: statsMap.activeDays.format,
+  },
+] as const;
 
 export function GlobalStats({
   period,
@@ -29,10 +46,18 @@ export function GlobalStats({
   } = useExport({ ready: true, period, setDownloading });
 
   return (
-    <>
-      <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-6">
-        {stats.map((key) => {
-          const { label, unit, format } = statsMap[key];
+    <section aria-label="Résumé de la période" className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button
+          disabled={!values || downloading}
+          Icon={ArrowUpTrayIcon}
+          label="Exporter le résumé"
+          onClick={() => setDownloading(true)}
+          variant="outlined"
+        />
+      </div>
+      <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-8 gap-y-6 border-t-2 border-foreground pt-6">
+        {rowStats.map(({ key, label, unit, format }) => {
           const value = values?.[key];
           const prevValue = prevValues !== null ? prevValues?.[key] : null;
           const diff =
@@ -55,7 +80,7 @@ export function GlobalStats({
             >
               {diff !== null &&
                 (diff !== undefined ? (
-                  diff !== 0 && (
+                  format(Math.abs(diff)) !== '0' && (
                     <div
                       className={`h-6 flex items-center gap-2 text-sm ${diff < 0 ? 'text-red-700 dark:text-red-300' : 'text-accent'}`}
                     >
@@ -88,6 +113,6 @@ export function GlobalStats({
         />
       )}
       {pendingShare && <SharePrompt {...pendingShare} />}
-    </>
+    </section>
   );
 }

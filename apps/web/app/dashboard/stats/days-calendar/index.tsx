@@ -12,21 +12,26 @@ import { CalendarExport } from './export';
 import { Legend } from './legend';
 
 function DaysCalendarDescription({
+  period,
   values: { maxActiveDaysInARow, currentActiveDaysInARow },
 }: {
+  period: TPeriod;
   values: TValues;
 }) {
   if (!maxActiveDaysInARow) return null;
 
+  // The current streak is only computed for the current year.
+  const isYear = period.type === 'year';
+  const periodLabel = isYear ? 'cette année' : 'ce mois-ci';
   const isBest = currentActiveDaysInARow === maxActiveDaysInARow;
   const daysForBest = maxActiveDaysInARow - currentActiveDaysInARow + 1;
 
   return (
     <>
-      <p className="text-sm text-black dark:text-white">
+      <p className="text-muted">
         {currentActiveDaysInARow > 0 ? (
           <>
-            <span className={isBest ? 'text-emerald-500 dark:text-emerald-300' : ''}>
+            <span className={isBest ? 'font-semibold text-foreground' : ''}>
               {currentActiveDaysInARow} {currentActiveDaysInARow > 1 ? 'jours' : 'jour'}
             </span>{' '}
             {currentActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} en cours
@@ -35,17 +40,17 @@ function DaysCalendarDescription({
         ) : (
           <>
             Meilleure série de{' '}
-            <span className="text-emerald-500 dark:text-emerald-300">
+            <span className="font-semibold text-foreground">
               {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
             </span>{' '}
-            {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} cette année 🔥
+            {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel} 🔥
           </>
         )}
       </p>
-      {!isBest && (
-        <p className="text-sm text-black dark:text-white">
+      {isYear && !isBest && (
+        <p className="text-muted">
           Plus que {daysForBest} {daysForBest > 1 ? 'jours' : 'jour'} pour dépasser le record de{' '}
-          <span className="text-emerald-500 dark:text-emerald-300">
+          <span className="font-semibold text-foreground">
             {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
           </span>{' '}
           réalisé cette année 🔥
@@ -67,21 +72,19 @@ export function DaysCalendar({ period, values }: { period: TPeriod; values: TVal
   return (
     <>
       <div className="flex flex-col gap-6">
-        <div className="flex gap-6 items-center justify-between">
+        <div className="flex flex-wrap gap-6 items-start justify-between">
           <div className="flex flex-col gap-1">
-            <h2 className="text-md font-bold text-black dark:text-white">
-              Calendrier des jours roulés
-            </h2>
+            <h2 className="font-display text-2xl font-semibold leading-tight">Jour par jour</h2>
             {values === undefined ? (
               <Skeleton size="sm" variant="text" width="w-[200px]" />
             ) : (
-              <DaysCalendarDescription values={values} />
+              <DaysCalendarDescription period={period} values={values} />
             )}
           </div>
           <Button
             disabled={!values || downloading}
             Icon={ArrowUpTrayIcon}
-            label="Exporter"
+            label="Exporter le calendrier"
             onClick={() => setDownloading(true)}
             variant="outlined"
           />

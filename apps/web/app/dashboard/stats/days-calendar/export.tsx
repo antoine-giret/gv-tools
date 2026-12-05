@@ -31,17 +31,17 @@ export function CalendarExport({
   return (
     <ExportLayout ref={ref} subtitle={subtitle} title={title}>
       <div className="w-full shrink-0 flex items-center gap-[50px]">
-        <ActiveDaysIcon className="text-white" height={100} width={100} />
+        <ActiveDaysIcon className="text-accent" height={100} width={100} />
         <div className="flex flex-col gap-[15px]">
-          <span className="text-7xl font-extrabold text-white">
+          <span className="text-7xl font-extrabold">
             {formatActiveDays(values.activeDays)}
             <span className="text-5xl ml-[15px]">
               {activeDaysUnit} {activeDaysLabel}
             </span>
           </span>
-          <span className="text-4xl text-white/80">
+          <span className="text-4xl text-muted">
             dont{' '}
-            <span className="text-emerald-300 font-bold">
+            <span className="text-accent font-bold">
               {formatActiveDays(values.maxActiveDaysInARow)}
             </span>{' '}
             {activeDaysUnit} consécutifs
@@ -49,7 +49,7 @@ export function CalendarExport({
         </div>
       </div>
       <div className="w-full flex flex-col gap-[50px]">
-        <h2 className="text-3xl font-bold text-white">Calendrier des jours roulés</h2>
+        <h2 className="text-3xl font-bold">Calendrier des jours roulés</h2>
         <Calendar exported period={period} values={values} />
       </div>
     </ExportLayout>

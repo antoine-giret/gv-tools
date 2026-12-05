@@ -29,7 +29,7 @@ export const statsMap: {
   distance: {
     Icon: ArrowPathRoundedSquareIcon,
     label: 'parcourus',
-    unit: 'kms',
+    unit: 'km',
     format: (value) =>
       `${value > 100_000 ? formatNumber(Math.round(value / 1000)) : formatNumber(Math.round(value / 100) / 10)}`,
   },
@@ -84,6 +84,7 @@ export type TValues = {
 } & {
   distancesByYears: { [key: number]: number };
   distancesByMonth: number[];
+  distancesByMonthsSinceStart: number[];
   distancesByDays: number[];
   distancesByWeekDays: { [key: number]: number };
 };

@@ -15,7 +15,7 @@ export function HeatmapStats({
 }) {
   const cards = [
     {
-      label: 'kms parcourus',
+      label: 'km parcourus',
       value: distance === undefined ? undefined : statsMap.distance.format(distance),
     },
     {

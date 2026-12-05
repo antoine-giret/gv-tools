@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { Skeleton, Tooltip } from '../../components';
+import { Skeleton } from '../../components';
 
 import { statsMap, TValues, weekDays, weekDaysMap } from './types';
 
@@ -28,61 +28,57 @@ export function Days({ exported, values }: { exported?: boolean; values: TValues
   );
 
   return (
-    <div className={`flex flex-col ${exported ? 'dark gap-[50px]' : 'gap-6'}`}>
-      <div className={`flex flex-col ${exported ? 'dark gap-[10px]' : 'gap-1'}`}>
-        <h2 className={`${exported ? 'text-3xl' : 'text-md'} font-bold text-black dark:text-white`}>
-          Jour préféré pour pédaler
+    <div className={`flex flex-col ${exported ? 'dark text-foreground gap-[50px]' : 'gap-6'}`}>
+      <div className={`flex flex-col ${exported ? 'gap-[10px]' : 'gap-1'}`}>
+        <h2
+          className={`font-display font-semibold ${exported ? 'text-5xl' : 'text-2xl leading-tight'}`}
+        >
+          Selon le jour de la semaine
         </h2>
         {!exported && bestWeekDayDistance === undefined ? (
           <Skeleton size="sm" variant="text" width="w-[200px]" />
         ) : (
           bestWeekDayDistance && (
-            <p className={`${exported ? 'text-2xl' : 'text-sm'} text-black dark:text-white`}>
-              <span className="text-emerald-500 dark:text-emerald-300">
-                {formatDistance(bestWeekDayDistance)} kms
-              </span>{' '}
-              le {weekDaysMap[bestWeekDayIndex].label}
+            <p className={exported ? 'text-2xl' : 'text-muted'}>
+              Jour le plus roulé : le {weekDaysMap[bestWeekDayIndex].label}, avec{' '}
+              <span className="font-semibold text-foreground">
+                {formatDistance(bestWeekDayDistance)} km
+              </span>
             </p>
           )
         )}
       </div>
-      <div className="w-full grid grid-cols-7 gap-6">
+      <div className={`flex flex-col ${exported ? 'gap-[24px] text-3xl' : 'gap-2.5'}`}>
         {weekDays.map((index) => {
-          const { shortLabel } = weekDaysMap[index];
+          const { label } = weekDaysMap[index];
           const isBestWeekDay = index === bestWeekDayIndex;
           const value = values ? values.distancesByWeekDays[index] || 0 : undefined;
           const percentage =
-            value !== undefined && bestWeekDayDistance != undefined
+            value !== undefined && bestWeekDayDistance
               ? (value / bestWeekDayDistance) * 100
               : undefined;
 
           return (
-            <div className="flex flex-col items-center gap-2" key={index}>
+            <div
+              className={`grid items-center gap-3 ${exported ? 'grid-cols-[200px_1fr_180px] gap-[24px]' : 'grid-cols-[6rem_1fr_5rem]'}`}
+              key={index}
+            >
+              <span className="capitalize">{label}</span>
               <span
-                className={`text-md ${isBestWeekDay ? 'text-emerald-300 font-bold' : 'text-black dark:text-white'} capitalize`}
+                className={`overflow-hidden rounded-sm bg-subtle ${exported ? 'h-[36px]' : 'h-5'}`}
               >
-                {shortLabel}
-              </span>
-              <div className="w-full max-w-12 aspect-square flex items-center justify-center">
                 {percentage !== undefined ? (
-                  <Tooltip
-                    label={!exported && value !== undefined ? `${formatDistance(value)} kms` : ''}
-                    position="bottom"
-                    style={{
-                      height: `${percentage}%`,
-                      width: `${percentage}%`,
-                      minHeight: 4,
-                      minWidth: 4,
-                    }}
-                  >
-                    <div
-                      className={`w-full h-full rounded-full ${isBestWeekDay ? 'bg-emerald-300' : 'bg-black/30 dark:bg-white/70'}`}
-                    />
-                  </Tooltip>
+                  <span
+                    className={`block h-full ${isBestWeekDay ? 'bg-accent' : 'bg-accent-fill'}`}
+                    style={{ width: `${percentage}%` }}
+                  />
                 ) : (
-                  <Skeleton height="h-[50%]" variant="circular" width="w-[50%]" />
+                  <span className="block h-full w-1/2 animate-pulse bg-line" />
                 )}
-              </div>
+              </span>
+              <span className="text-right font-semibold">
+                {value !== undefined ? `${formatDistance(value)} km` : ''}
+              </span>
             </div>
           );
         })}

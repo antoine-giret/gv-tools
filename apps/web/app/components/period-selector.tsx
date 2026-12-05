@@ -176,7 +176,7 @@ export function PeriodSelector({
                   />
                 </Tooltip>
               </div>
-              <span className="text-md">
+              <span className="font-semibold">
                 Du{' '}
                 {new Intl.DateTimeFormat('fr', {
                   day: '2-digit',
@@ -203,7 +203,7 @@ export function PeriodSelector({
                   />
                 </Tooltip>
                 {disablePeriodTypeSelector && (
-                  <span className="w-25 text-md text-center capitalize">
+                  <span className="w-25 font-semibold text-center capitalize">
                     {new Intl.DateTimeFormat('fr', { month: 'short', year: 'numeric' }).format(
                       startDate,
                     )}
@@ -227,7 +227,7 @@ export function PeriodSelector({
                 </Tooltip>
               </div>
               {!disablePeriodTypeSelector && (
-                <span className="text-md text-center capitalize">
+                <span className="font-semibold text-center capitalize">
                   {new Intl.DateTimeFormat('fr', { month: 'short', year: 'numeric' }).format(
                     startDate,
                   )}
@@ -262,7 +262,7 @@ export function PeriodSelector({
                   />
                 </Tooltip>
               </div>
-              <span className="text-md">
+              <span className="font-semibold">
                 {new Intl.DateTimeFormat('fr', { year: 'numeric' }).format(startDate)}
               </span>
             </>
