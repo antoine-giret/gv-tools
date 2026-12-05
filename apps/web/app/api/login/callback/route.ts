@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 
+import { AUTHORIZATION_COOKIE, SESSION_COOKIE, USER_ID_COOKIE } from '../../../utils/cookies';
 import {
   addOrUpdateUser,
   createSession,
@@ -7,7 +8,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from '../../../utils/db';
 import { syncTraces } from '../../../utils/traces-sync';
-import { fetchGeovelo, SESSION_COOKIE } from '../../utils';
+import { fetchGeovelo } from '../../utils';
 
 // request.url carries the server's bind address (e.g. 0.0.0.0), not the host the cookies are set on
 function frontendUrl(path: string, request: NextRequest) {
@@ -49,21 +50,17 @@ export async function GET(request: NextRequest) {
 
       const response = NextResponse.redirect(frontendUrl('/dashboard/stats', request));
 
-      response.cookies.set(SESSION_COOKIE, await createSession(userId), {
+      const cookieOptions = {
         httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: SESSION_MAX_AGE_SECONDS,
-        path: '/',
-      });
-      const clientCookieOptions = {
         sameSite: 'lax' as const,
         secure: process.env.NODE_ENV === 'production',
         maxAge: SESSION_MAX_AGE_SECONDS,
         path: '/',
       };
-      response.cookies.set('user_id', userId, clientCookieOptions);
-      response.cookies.set('authorization_token', authorizationToken, clientCookieOptions);
+      response.cookies.set(SESSION_COOKIE, await createSession(userId), cookieOptions);
+      // The Geovelo token is only used by the API routes: never expose it to the browser
+      response.cookies.set(AUTHORIZATION_COOKIE, authorizationToken, cookieOptions);
+      response.cookies.set(USER_ID_COOKIE, userId, cookieOptions);
 
       return response;
     }

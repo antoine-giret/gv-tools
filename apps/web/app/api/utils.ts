@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { AUTHORIZATION_COOKIE, SESSION_COOKIE } from '../utils/cookies';
 import { getSessionGeoveloId } from '../utils/db';
-
-export const SESSION_COOKIE = 'session_token';
 
 // Returns an error response unless the session token belongs to the requested user
 export async function unauthorized(request: NextRequest, userId: string) {
@@ -10,7 +9,7 @@ export async function unauthorized(request: NextRequest, userId: string) {
 
   if (
     !token ||
-    !request.cookies.get('authorization_token')?.value ||
+    !request.cookies.get(AUTHORIZATION_COOKIE)?.value ||
     (await getSessionGeoveloId(token)) !== userId
   )
     return NextResponse.json({ detail: 'Unauthorized.' }, { status: 401 });
@@ -34,7 +33,7 @@ export async function proxyToGeovelo(request: NextRequest, userId: string, endpo
 
   const response = await fetchGeovelo(
     endpoint,
-    request.cookies.get('authorization_token')?.value,
+    request.cookies.get(AUTHORIZATION_COOKIE)?.value,
     request.nextUrl.search,
   );
 

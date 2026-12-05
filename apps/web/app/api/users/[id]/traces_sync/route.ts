@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { AUTHORIZATION_COOKIE } from '../../../../utils/cookies';
 import { GeoveloSyncError, getTracesSyncProgress, syncTraces } from '../../../../utils/traces-sync';
 import { unauthorized } from '../../../utils';
 
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const tracesSyncedAt = await syncTraces(
       id,
-      request.cookies.get('authorization_token')?.value || '',
+      request.cookies.get(AUTHORIZATION_COOKIE)?.value || '',
     );
 
     return NextResponse.json({ traces_synced_at: tracesSyncedAt.toISOString() });

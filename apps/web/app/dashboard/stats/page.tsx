@@ -116,8 +116,6 @@ function parseStats({
         lastActiveDate.setDate(lastActiveDate.getDate() - 1);
       }
     }
-
-    console.log(currentActiveDaysInARow);
   }
 
   return {
