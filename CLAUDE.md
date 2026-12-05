@@ -22,4 +22,4 @@ Le corps des PR est rédigé en français et commence par une section `## Object
 - ce que la PR change concrètement pour l'utilisateur ou le code ;
 - ce qui est volontairement hors périmètre.
 
-Viennent ensuite `## Changements` (liste des modifications principales) et `## Tests` (comment ça a été vérifié, et ce qui ne l'a pas été).
+Viennent ensuite `## Changements` (liste des modifications principales) et `## Tests` (comment ça a été vérifié, et ce qui ne l'a pas été). Suivre le modèle `.github/pull_request_template.md`.
