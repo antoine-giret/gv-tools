@@ -13,3 +13,13 @@ Quand on demande d'implémenter une feature, suivre ces étapes dans l'ordre :
 
 - Ne jamais ajouter de ligne `Co-Authored-By` mentionnant Claude ni de ligne `Claude-Session:` dans les messages de commit, ni de mention « Generated with Claude Code » ou de lien de session dans les PR.
 - Messages au format Conventional Commits (vérifié par commitlint).
+
+## Pull requests
+
+Le corps des PR est rédigé en français et commence par une section `## Objectif` qui détaille clairement :
+
+- le problème ou le besoin de départ, et pour qui ;
+- ce que la PR change concrètement pour l'utilisateur ou le code ;
+- ce qui est volontairement hors périmètre.
+
+Viennent ensuite `## Changements` (liste des modifications principales) et `## Tests` (comment ça a été vérifié, et ce qui ne l'a pas été).
