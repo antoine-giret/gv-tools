@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
-import { CookiesProvider } from 'next-client-cookies/server';
 
 import { Providers } from '../providers';
+import { USER_ID_COOKIE } from '../utils/cookies';
 
 import { Footer } from './footer';
 import { Header } from './header';
@@ -13,21 +13,13 @@ export async function Wrapper({
 }>) {
   const cookiesStore = await cookies();
 
-  const cookiesStoreUserId = cookiesStore.get('user_id')?.value,
-    cookiesStoreAuthorizationToken = cookiesStore.get('authorization_token')?.value;
-
   return (
-    <CookiesProvider>
-      <Providers
-        cookiesStoreAuthorizationToken={cookiesStoreAuthorizationToken}
-        cookiesStoreUserId={cookiesStoreUserId}
-      >
-        <div className="relative min-h-screen flex flex-col overflow-hidden">
-          <Header />
-          {children}
-          <Footer />
-        </div>
-      </Providers>
-    </CookiesProvider>
+    <Providers cookiesStoreUserId={cookiesStore.get(USER_ID_COOKIE)?.value}>
+      <div className="relative min-h-screen flex flex-col overflow-hidden">
+        <Header />
+        {children}
+        <Footer />
+      </div>
+    </Providers>
   );
 }

@@ -3,7 +3,6 @@
 import { TUser } from '@repo/models';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { useCookies } from 'next-client-cookies';
 import { ThemeProvider } from 'next-themes';
 import { useEffect, useState } from 'react';
 
@@ -12,52 +11,34 @@ import { useUser } from './hooks/queries/use-user';
 import { ApiError } from './utils/fetch-api';
 
 function UserProvider({
-  authData,
+  userId,
   children,
   setSignedInUser,
   signOut,
 }: Readonly<{
-  authData: { userId: number; authorizationToken: string } | null;
+  userId: number | null;
   children: React.ReactNode;
   setSignedInUser: (user: TUser | null) => void;
   signOut: () => void;
 }>) {
-  const { data: userData, isError, refetch } = useUser(authData);
+  const { data: userData, isError, refetch } = useUser(userId);
 
   useEffect(() => {
-    if (userData && authData) {
+    if (userData && userId) {
       const { id, username, profile_picture, created } = userData;
-      const { authorizationToken } = authData;
-
-      try {
-        localStorage.setItem('user_id', `${id}`);
-        localStorage.setItem('authorization_token', authorizationToken);
-      } catch (err) {
-        console.error(err);
-      }
 
       setSignedInUser({
         id,
-        authorizationToken,
         username,
         profilePicture: profile_picture
           ? `${process.env.NEXT_PUBLIC_GV_BACKEND_URL}${profile_picture}`
           : null,
         created: new Date(created),
       });
-    } else if (authData === null) {
-      try {
-        localStorage.removeItem('user_id');
-        localStorage.removeItem('authorization_token');
-      } catch (err) {
-        console.error(err);
-      }
+    } else if (userId === null) setSignedInUser(null);
+  }, [userData, userId, setSignedInUser]);
 
-      setSignedInUser(null);
-    }
-  }, [userData, authData, setSignedInUser]);
-
-  if (authData && isError && !userData)
+  if (userId && isError && !userData)
     return (
       <div className="flex flex-col items-center gap-3 p-6 text-center" role="alert">
         <p>
@@ -79,47 +60,34 @@ function UserProvider({
 
 export function Providers({
   cookiesStoreUserId,
-  cookiesStoreAuthorizationToken,
   children,
 }: Readonly<{
   children: React.ReactNode;
-  cookiesStoreAuthorizationToken: string | undefined;
   cookiesStoreUserId: string | undefined;
 }>) {
   const [signedInUser, setSignedInUser] = useState<TUser | null | undefined>();
   const [sessionExpired, setSessionExpired] = useState(false);
-  const cookies = useCookies();
-  const [authData, setAuthData] = useState(() => {
-    let userId = cookiesStoreUserId;
-    let authorizationToken = cookiesStoreAuthorizationToken;
+  const [userId, setUserId] = useState(() => {
+    const parsedUserId = Number(cookiesStoreUserId);
 
-    if (!userId && typeof window !== 'undefined') {
-      try {
-        userId = localStorage.getItem('user_id') ?? undefined;
-        authorizationToken = localStorage.getItem('authorization_token') ?? undefined;
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    const parsedUserId = Number(userId);
-    return parsedUserId && Number.isInteger(parsedUserId) && authorizationToken
-      ? { userId: parsedUserId, authorizationToken }
-      : null;
+    return parsedUserId && Number.isInteger(parsedUserId) ? parsedUserId : null;
   });
 
-  function clearSession(expired: boolean) {
-    cookies.remove('user_id');
-    cookies.remove('authorization_token');
-
+  useEffect(() => {
+    // Credentials used to be kept in the local storage: remove what previous versions left
     try {
       localStorage.removeItem('user_id');
       localStorage.removeItem('authorization_token');
     } catch (err) {
       console.error(err);
     }
+  }, []);
 
-    setAuthData(null);
+  function clearSession(expired: boolean) {
+    // The session cookies are httpOnly: only the server can clear them
+    fetch('/api/logout', { method: 'POST' }).catch((err) => console.error(err));
+
+    setUserId(null);
     setSignedInUser(null);
     setSessionExpired(expired);
   }
@@ -151,11 +119,7 @@ export function Providers({
       <UserContext.Provider value={{ signedInUser, sessionExpired, signOut: () => signOut() }}>
         <QueryClientProvider client={queryClient}>
           <ReactQueryDevtools initialIsOpen={false} />
-          <UserProvider
-            authData={authData}
-            setSignedInUser={setSignedInUser}
-            signOut={() => signOut()}
-          >
+          <UserProvider setSignedInUser={setSignedInUser} signOut={() => signOut()} userId={userId}>
             {children}
           </UserProvider>
         </QueryClientProvider>

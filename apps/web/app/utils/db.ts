@@ -141,6 +141,10 @@ export async function getSessionGeoveloId(token: string) {
   return rows[0]?.geoveloId;
 }
 
+export async function deleteSession(token: string) {
+  await query('DELETE FROM sessions WHERE "tokenHash" = $1', [hashToken(token)]);
+}
+
 export async function getUser(geoveloId: string) {
   const { rows } = await query<{
     geoveloId: string;

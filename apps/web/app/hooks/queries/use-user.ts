@@ -2,16 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 
 import { fetchApi } from '../../utils/fetch-api';
 
-export function useUser(
-  authData: {
-    authorizationToken: string;
-    userId: number;
-  } | null,
-) {
+export function useUser(userId: number | null) {
   return useQuery({
-    queryKey: ['user', authData?.userId],
+    queryKey: ['user', userId],
     queryFn: async () => {
-      const response = await fetchApi(`/api/users/${authData?.userId}`);
+      const response = await fetchApi(`/api/users/${userId}`);
 
       return response.json() as Promise<{
         id: number;
@@ -20,6 +15,6 @@ export function useUser(
         created: string;
       }>;
     },
-    enabled: !!authData,
+    enabled: !!userId,
   });
 }
