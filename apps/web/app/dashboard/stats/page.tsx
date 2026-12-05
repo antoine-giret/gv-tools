@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownTrayIcon } from '@heroicons/react/24/solid';
+import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { TPeriod } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -206,8 +206,8 @@ export default function StatsPage() {
               <div className="flex justify-end">
                 <Button
                   disabled={!values || downloading}
-                  Icon={ArrowDownTrayIcon}
-                  label="Télécharger"
+                  Icon={ArrowUpTrayIcon}
+                  label="Exporter"
                   onClick={() => setDownloading(true)}
                 />
               </div>

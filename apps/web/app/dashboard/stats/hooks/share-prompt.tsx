@@ -1,0 +1,25 @@
+import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
+
+import { Button } from '../../../components';
+
+import { TPendingShare } from './export';
+
+/**
+ * Asks for a new tap when the browser refused to open the share sheet
+ * because the image took too long to render (e.g. Firefox mobile).
+ */
+export function SharePrompt({ share, dismiss }: TPendingShare) {
+  return (
+    <div
+      aria-label="Image prête"
+      className="fixed inset-x-4 bottom-4 z-50 flex items-center justify-between gap-3 p-4 rounded-md border border-black/20 dark:border-white/20 bg-background shadow-lg"
+      role="dialog"
+    >
+      <p>Votre image est prête.</p>
+      <div className="flex gap-2">
+        <Button label="Annuler" onClick={dismiss} variant="text" />
+        <Button Icon={ArrowUpTrayIcon} label="Partager" onClick={share} />
+      </div>
+    </div>
+  );
+}
