@@ -27,7 +27,7 @@ function TracesSyncStatus() {
       >
         <ArrowPathIcon
           aria-label="Synchronisation en cours"
-          className="size-4 animate-spin text-black/50 dark:text-white/50"
+          className="size-4 animate-spin text-muted"
         />
       </Tooltip>
     );
@@ -37,7 +37,7 @@ function TracesSyncStatus() {
       <Tooltip label="Échec de la synchronisation" position="bottom">
         <ExclamationTriangleIcon
           aria-label="Échec de la synchronisation"
-          className="size-4 text-red-500"
+          className="size-4 text-red-700 dark:text-red-300"
         />
       </Tooltip>
     );
@@ -49,10 +49,7 @@ function TracesSyncStatus() {
       label={`Synchronisé le ${syncedAt.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`}
       position="bottom"
     >
-      <CheckCircleIcon
-        aria-label="Traces synchronisées"
-        className="size-4 text-emerald-500 dark:text-emerald-300"
-      />
+      <CheckCircleIcon aria-label="Traces synchronisées" className="size-4 text-accent" />
     </Tooltip>
   );
 }
@@ -78,7 +75,7 @@ export function Nav() {
                 width={24}
               />
             ) : (
-              <div className="flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500">
+              <div className="flex items-center justify-center w-6 h-6 rounded-full bg-accent text-on-accent">
                 <UserIcon className="size-4" />
               </div>
             )}

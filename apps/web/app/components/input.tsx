@@ -19,12 +19,12 @@ export function Input({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="block text-sm font-medium text-heading" htmlFor={id}>
+      <label className="block text-sm font-medium" htmlFor={id}>
         {label}
       </label>
       <input
         autoComplete="nope"
-        className="block w-full rounded-md px-3 h-9 bg-black/10 dark:bg-white/10 focus:outline outline-emerald-400 outline-offset-2 text-heading text-sm placeholder:text-body"
+        className="block w-full rounded-md px-3 h-9 bg-subtle focus:outline-2 outline-accent outline-offset-2 text-sm placeholder:text-muted"
         data-form-type="other"
         data-lpignore="true"
         disabled={disabled}

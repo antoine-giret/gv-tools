@@ -32,7 +32,7 @@ export function GlobalStats({
     <>
       <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-6">
         {stats.map((key) => {
-          const { Icon, label, unit, format } = statsMap[key];
+          const { label, unit, format } = statsMap[key];
           const value = values?.[key];
           const prevValue = prevValues !== null ? prevValues?.[key] : null;
           const diff =
@@ -45,7 +45,6 @@ export function GlobalStats({
           return (
             <StatCard
               truncateLabel
-              Icon={Icon}
               key={key}
               label={
                 <>
@@ -58,7 +57,7 @@ export function GlobalStats({
                 (diff !== undefined ? (
                   diff !== 0 && (
                     <div
-                      className={`h-6 flex items-center justify-center gap-2 text-sm text-center ${diff < 0 ? 'text-red-500 dark:text-red-300' : 'text-emerald-500 dark:text-emerald-300'}`}
+                      className={`h-6 flex items-center gap-2 text-sm ${diff < 0 ? 'text-red-700 dark:text-red-300' : 'text-accent'}`}
                     >
                       {diff < 0 ? (
                         <ArrowTrendingDownIcon className="size-4 shrink-0" />
@@ -72,7 +71,7 @@ export function GlobalStats({
                     </div>
                   )
                 ) : (
-                  <div className="flex items-center justify-center">
+                  <div className="flex items-center">
                     <Skeleton height="h-6" variant="rounded" width="w-[50%]" />
                   </div>
                 ))}

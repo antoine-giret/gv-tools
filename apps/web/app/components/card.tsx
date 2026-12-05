@@ -6,7 +6,7 @@ export function Card({
   id?: string;
 }>) {
   return (
-    <div className="border border-black/20 dark:border-white/20 rounded-md" id={id}>
+    <div className="border border-line bg-surface rounded-md" id={id}>
       {children}
     </div>
   );

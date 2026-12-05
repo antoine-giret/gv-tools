@@ -17,9 +17,7 @@ export function ExportLayout({
       ref={ref}
     >
       <div className="flex flex-col gap-[25px] items-center">
-        <span className="font-(family-name:--font-titan-one) text-6xl font-normal text-center text-white">
-          {title}
-        </span>
+        <span className="font-display text-6xl font-extrabold text-center text-white">{title}</span>
         <span className="text-4xl font-normal text-center capitalize text-white">{subtitle}</span>
       </div>
       {children}

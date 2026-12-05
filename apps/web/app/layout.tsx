@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Nunito_Sans, Titan_One } from 'next/font/google';
+import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { Suspense } from 'react';
 
 import './globals.css';
@@ -8,14 +8,16 @@ import { Wrapper } from './layout/wrapper';
 import Loading from './loading';
 import { ServiceWorkerRegister } from './service-worker-register';
 
-const nunitoSans = Nunito_Sans({
-  variable: '--font-nunito-sans',
+const barlow = Barlow({
+  variable: '--font-barlow',
   subsets: ['latin'],
+  weight: ['400', '500', '600'],
 });
 
-const titanOne = Titan_One({
-  variable: '--font-titan-one',
-  weight: '400',
+const barlowCondensed = Barlow_Condensed({
+  variable: '--font-barlow-condensed',
+  subsets: ['latin'],
+  weight: ['500', '600', '800'],
 });
 
 export const metadata: Metadata = {
@@ -32,7 +34,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#ffffff',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f4f6f3' },
+    { media: '(prefers-color-scheme: dark)', color: '#17211c' },
+  ],
 };
 
 export default function RootLayout({
@@ -42,7 +47,7 @@ export default function RootLayout({
 }>) {
   return (
     <html suppressHydrationWarning lang="fr">
-      <body className={`${nunitoSans.variable} ${titanOne.variable} antialiased`}>
+      <body className={`${barlow.variable} ${barlowCondensed.variable} antialiased`}>
         <ServiceWorkerRegister />
         <Suspense fallback={<Loading />}>
           <Wrapper>{children}</Wrapper>

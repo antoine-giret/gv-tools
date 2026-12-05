@@ -9,9 +9,7 @@ export function Skeleton({
   if (props.variant === 'rounded') {
     const { height } = props;
 
-    return (
-      <div className={`animate-pulse ${height} ${width} bg-black/30 dark:bg-white/30 rounded-sm`} />
-    );
+    return <div className={`animate-pulse ${height} ${width} bg-line rounded-sm`} />;
   }
 
   if (props.variant === 'circular') {
@@ -19,7 +17,7 @@ export function Skeleton({
 
     return (
       <div className="animate-pulse flex items-center justify-center h-full w-full">
-        <div className={`${height} ${width} bg-black/30 dark:bg-white/30 rounded-full`} />
+        <div className={`${height} ${width} bg-line rounded-full`} />
       </div>
     );
   }
@@ -33,7 +31,7 @@ export function Skeleton({
 
   return (
     <div className={`animate-pulse flex items-center w-full ${wrapperClassName}`}>
-      <div className={`${className} ${width} bg-black/30 dark:bg-white/30 rounded-full`} />
+      <div className={`${className} ${width} bg-line rounded-full`} />
     </div>
   );
 }

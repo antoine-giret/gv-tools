@@ -44,7 +44,7 @@ export function HeatmapExport({
         />
         <div className="absolute top-[200px] left-[50px] right-[50px] px-[100px] py-[50px] flex flex-col gap-[25px] bg-slate-900/80 rounded-2xl">
           <span
-            className={`font-(family-name:--font-titan-one) text-6xl font-normal text-center text-white ${titleClassName}`}
+            className={`font-display text-6xl font-extrabold text-center text-white ${titleClassName}`}
           >
             {title}
           </span>
