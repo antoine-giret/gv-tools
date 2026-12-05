@@ -11,5 +11,5 @@ Quand on demande d'implémenter une feature, suivre ces étapes dans l'ordre :
 
 ## Commits et push
 
-- Ne jamais ajouter de ligne `Co-Authored-By` mentionnant Claude dans les messages de commit, ni de mention « Generated with Claude Code » dans les PR.
+- Ne jamais ajouter de ligne `Co-Authored-By` mentionnant Claude ni de ligne `Claude-Session:` dans les messages de commit, ni de mention « Generated with Claude Code » ou de lien de session dans les PR.
 - Messages au format Conventional Commits (vérifié par commitlint).
