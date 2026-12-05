@@ -1,14 +1,77 @@
 import { TPeriod } from '@repo/models';
-import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from 'chart.js';
+import {
+  CategoryScale,
+  Chart,
+  Filler,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+} from 'chart.js';
 import { useTheme } from 'next-themes';
 import { useEffect, useMemo, useRef } from 'react';
-import { match } from 'ts-pattern';
 
-import { months, statsMap, TValues, weekDays } from '../types';
+import { statsMap, TValues } from '../types';
 
-Chart.register(LinearScale, CategoryScale, BarController, BarElement, Tooltip);
+Chart.register(
+  LinearScale,
+  CategoryScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Filler,
+  Tooltip,
+);
 
 const { format: formatDistance } = statsMap.distance;
+
+const formatters = {
+  weekDay: new Intl.DateTimeFormat('fr', { weekday: 'long' }),
+  shortDay: new Intl.DateTimeFormat('fr', { weekday: 'short', day: 'numeric' }),
+  fullDay: new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' }),
+  shortMonth: new Intl.DateTimeFormat('fr', { month: 'short' }),
+  fullMonth: new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }),
+};
+
+// Daily points for week, month and year; chronological months since the first one for allTime.
+function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | undefined) {
+  const labels: string[] = [];
+  const tooltipLabels: string[] = [];
+  const data: Array<number | null> = [];
+  const now = Date.now();
+
+  if (type === 'allTime') {
+    const month = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+    for (let index = 0; month.getTime() <= endDate.getTime(); ++index) {
+      labels.push(month.getMonth() === 0 ? `${month.getFullYear()}` : '');
+      tooltipLabels.push(formatters.fullMonth.format(month));
+      data.push(values?.distancesByMonthsSinceStart[index] ?? null);
+      month.setMonth(month.getMonth() + 1);
+    }
+
+    return { labels, tooltipLabels, data };
+  }
+
+  const day = new Date(startDate);
+  for (let index = 0; day.getTime() <= endDate.getTime(); ++index) {
+    labels.push(
+      type === 'week'
+        ? formatters.weekDay.format(day)
+        : type === 'month'
+          ? formatters.shortDay.format(day)
+          : day.getDate() === 1
+            ? formatters.shortMonth.format(day)
+            : '',
+    );
+    tooltipLabels.push(formatters.fullDay.format(day));
+    // Days still to come stay empty so the profile stops at today.
+    data.push(values && day.getTime() <= now ? (values.distancesByDays[index] ?? 0) : null);
+    day.setDate(day.getDate() + 1);
+  }
+
+  return { labels, tooltipLabels, data };
+}
 
 export function DistanceChart({
   exported,
@@ -33,124 +96,65 @@ export function DistanceChart({
 
     const ctx = document.getElementById(chartId);
     if (ctx && ctx instanceof HTMLCanvasElement) {
-      const { type: periodType, startDate, endDate } = period;
-      const firstYear = period.startDate.getFullYear();
-      const currentYear = new Date().getFullYear();
-      const years = new Array(currentYear - firstYear + 1)
-        .fill(null)
-        .map((_, index) => firstYear + index);
-      let labels: string[] = [];
-      let tooltipLabels: string[] = [];
-
-      if (periodType === 'allTime') {
-        labels = years.map((year) => `${year}`);
-        tooltipLabels = years.map((year) => `${year}`);
-      } else if (periodType === 'year') {
-        const year = startDate.getFullYear();
-        labels = months.map((month) =>
-          new Intl.DateTimeFormat('fr', { month: 'short' }).format(new Date(year, month, 1)),
-        );
-        tooltipLabels = months.map((_, month) =>
-          new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }).format(
-            new Date(year, month, 1),
-          ),
-        );
-      } else {
-        const currentDay = new Date(startDate);
-        while (currentDay.getTime() <= endDate.getTime()) {
-          match(periodType)
-            .with('month', () => {
-              labels.push(
-                new Intl.DateTimeFormat('fr', {
-                  weekday: 'short',
-                  day: 'numeric',
-                }).format(currentDay),
-              );
-
-              tooltipLabels.push(
-                new Intl.DateTimeFormat('fr', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                }).format(currentDay),
-              );
-            })
-            .with('week', () => {
-              labels.push(
-                new Intl.DateTimeFormat('fr', {
-                  weekday: 'long',
-                }).format(currentDay),
-              );
-
-              tooltipLabels.push(
-                new Intl.DateTimeFormat('fr', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                }).format(currentDay),
-              );
-            })
-            .exhaustive();
-
-          currentDay.setDate(currentDay.getDate() + 1);
-        }
-      }
+      // Read the palette from the canvas so exports, rendered inside a `.dark` box, get dark colors.
+      const styles = getComputedStyle(ctx);
+      const color = (name: string) => styles.getPropertyValue(name).trim();
+      const { labels, tooltipLabels, data } = getSeries(period, values);
+      const recordIndex = data.reduce<number>(
+        (best, value, index) => ((value ?? 0) > (data[best] ?? 0) ? index : best),
+        0,
+      );
+      const isRecord = (index: number) => !!data[recordIndex] && index === recordIndex;
+      const sparseLabels = period.type === 'year' || period.type === 'allTime';
 
       chartRef.current = new Chart(ctx, {
-        type: 'bar',
+        type: 'line',
         data: {
           labels,
           datasets: [
             {
-              data: values
-                ? match(periodType)
-                    .with('week', () => weekDays.map((index) => values.distancesByWeekDays[index]))
-                    .with('month', () => values.distancesByDays)
-                    .with('year', () => values.distancesByMonth)
-                    .with('allTime', () => years.map((year) => values.distancesByYears[year] ?? 0))
-                    .exhaustive()
-                : [],
+              data,
               label: 'Distance roulée',
-              backgroundColor: '#5ee9b5',
-              borderRadius: 4,
+              fill: 'origin',
+              backgroundColor: color('--accent-fill'),
+              borderColor: color('--accent'),
+              borderWidth: 2,
+              borderJoinStyle: 'round',
+              tension: 0,
+              pointRadius: data.map((_, index) => (isRecord(index) ? 6 : 0)),
+              pointHoverRadius: data.map((_, index) => (isRecord(index) ? 7 : 4)),
+              pointBackgroundColor: data.map((_, index) =>
+                isRecord(index) ? color('--record') : color('--accent'),
+              ),
+              pointBorderColor: color('--foreground'),
+              pointBorderWidth: data.map((_, index) => (isRecord(index) ? 2 : 0)),
             },
           ],
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: exported ? false : undefined,
+          interaction: { mode: 'index', intersect: false },
           scales: {
             x: {
-              grid: {
-                display: false,
-              },
+              grid: { display: false },
+              border: { color: color('--foreground'), width: 2 },
               ticks: {
-                color: exported
-                  ? '#fff'
-                  : theme === 'dark'
-                    ? 'rgba(255, 255, 255, 0.5)'
-                    : 'rgba(0, 0, 0, 0.5)',
+                color: color('--muted'),
                 maxRotation: 0,
+                autoSkip: !sparseLabels,
               },
             },
             y: {
-              suggestedMax: 0,
               beginAtZero: true,
-              grid: {
-                color:
-                  exported || theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)',
-              },
+              border: { display: false },
+              grid: { color: color('--line') },
               ticks: {
-                color: exported
-                  ? '#fff'
-                  : theme === 'dark'
-                    ? 'rgba(255, 255, 255, 0.5)'
-                    : 'rgba(0, 0, 0, 0.5)',
-                stepSize: 10000,
-                maxTicksLimit: 5,
+                color: color('--muted'),
+                maxTicksLimit: 4,
                 callback: (value) =>
-                  typeof value === 'number' ? `${formatDistance(value)} kms` : '',
+                  typeof value === 'number' ? `${formatDistance(value)} km` : '',
               },
             },
           },
@@ -159,7 +163,7 @@ export function DistanceChart({
               enabled: !exported,
               callbacks: {
                 title: ([{ dataIndex }]) => tooltipLabels[dataIndex],
-                label: ({ parsed: { y } }) => ` ${y ? formatDistance(y) : 0} kms`,
+                label: ({ parsed: { y } }) => ` ${y ? formatDistance(y) : 0} km`,
               },
             },
           },
@@ -177,36 +181,16 @@ export function DistanceChart({
         chartRef.current = null;
       }
     };
-  }, [period, theme]);
-
-  useEffect(() => {
-    if (chartRef.current && values) {
-      const firstYear = period.startDate.getFullYear();
-      const currentYear = new Date().getFullYear();
-      const years = new Array(currentYear - firstYear + 1)
-        .fill(null)
-        .map((_, index) => firstYear + index);
-
-      chartRef.current.data.datasets[0].data = match(period.type)
-        .with('week', () => weekDays.map((index) => values.distancesByWeekDays[index]))
-        .with('month', () => values.distancesByDays)
-        .with('year', () => values.distancesByMonth)
-        .with('allTime', () => years.map((year) => values.distancesByYears[year] ?? 0))
-        .exhaustive();
-      chartRef.current.update();
-    }
-
-    return () => {
-      if (chartRef.current) {
-        chartRef.current.data.datasets[0].data = [];
-        chartRef.current.update();
-      }
-    };
-  }, [values]);
+  }, [period, theme, values]);
 
   return (
-    <div className={exported ? 'h-100' : 'h-80'}>
-      <canvas className="w-full h-full" id={chartId} />
+    <div className={exported ? 'h-100' : 'h-56 @2xl:h-72'}>
+      <canvas
+        aria-label="Profil de la distance parcourue sur la période"
+        className="w-full h-full"
+        id={chartId}
+        role="img"
+      />
     </div>
   );
 }

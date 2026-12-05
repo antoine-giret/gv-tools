@@ -23,13 +23,13 @@ export function GlobalStatsExport({
 
           return (
             <div className="flex flex-col items-center gap-[40px]" key={key}>
-              <Icon className="text-emerald-300" height={150} width={150} />
+              <Icon className="text-accent" height={150} width={150} />
               <div className="flex flex-col items-center gap-[15px]">
-                <span className="text-7xl font-extrabold  text-white">
+                <span className="text-7xl font-extrabold ">
                   {format(value)}
                   <span className="text-5xl ml-[15px]">{unit}</span>
                 </span>
-                <span className="text-4xl text-white/80">{label}</span>
+                <span className="text-4xl text-muted">{label}</span>
               </div>
             </div>
           );

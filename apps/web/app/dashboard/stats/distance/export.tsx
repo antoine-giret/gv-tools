@@ -100,17 +100,17 @@ export function DistanceExport({
   return (
     <ExportLayout ref={ref} subtitle={subtitle} title={title}>
       <div className="w-full shrink-0 flex items-center gap-[50px]">
-        <DistanceIcon className="text-white" height={100} width={100} />
+        <DistanceIcon className="text-accent" height={100} width={100} />
         <div className="flex flex-col gap-[15px]">
-          <span className="text-7xl font-extrabold text-white">
+          <span className="font-display text-9xl font-extrabold">
             {formatDistance(values.distance)}
             <span className="text-5xl ml-[15px]">
               {distanceUnit} {distanceLabel}
             </span>
           </span>
-          <span className="shrink-0 text-4xl text-white/80">
+          <span className="shrink-0 text-4xl text-muted">
             dont{' '}
-            <span className="text-emerald-300 font-bold">
+            <span className="text-accent font-bold">
               {formatDistance(bestPeriod.distance)} {distanceUnit}
             </span>{' '}
             {bestPeriod.label}

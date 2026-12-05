@@ -8,6 +8,23 @@ const {
   distance: { format: formatDistance },
 } = statsMap;
 
+// Distances are in meters: no trip, then under 10, 20, 30 km, then 30 km and more. More km reads as more contrast with the background, so the dark scale runs the other way.
+export const distanceShades = [
+  'bg-subtle text-muted',
+  'bg-emerald-200 text-[#1e2622] dark:bg-emerald-800 dark:text-white',
+  'bg-emerald-400 text-[#1e2622] dark:bg-emerald-600 dark:text-white',
+  'bg-emerald-600 text-white dark:bg-emerald-400 dark:text-[#1e2622]',
+  'bg-emerald-900 text-white dark:bg-emerald-200 dark:text-[#1e2622]',
+];
+
+function getShade(distance: number) {
+  if (!distance) return distanceShades[0];
+  if (distance < 10_000) return distanceShades[1];
+  if (distance < 20_000) return distanceShades[2];
+  if (distance < 30_000) return distanceShades[3];
+  return distanceShades[4];
+}
+
 export function Calendar({
   exported,
   period,
@@ -17,60 +34,63 @@ export function Calendar({
   period: TPeriod;
   values: TValues | undefined;
 }) {
+  const isMonth = period.type === 'month';
+  const columns = isMonth ? 7 : 28;
   const headers = useMemo(() => {
-    return new Array(28)
+    return new Array(columns)
       .fill(null)
       .map((_, index) => ({ key: index, label: weekDaysMap[(index + 1) % 7].firstLetter }));
-  }, []);
+  }, [columns]);
   const fakeDays = useMemo(() => {
     const firstDay = period.startDate.getDay();
 
     return new Array(firstDay === 0 ? 6 : firstDay - 1).fill(null);
   }, [period]);
   const days = useMemo(() => {
-    const year = period ? period.startDate.getFullYear() : 2025;
-
-    return new Array((year % 4 === 0 && year % 100 > 0) || year % 400 == 0 ? 366 : 365)
-      .fill(null)
-      .map((_, index) => {
-        const day = new Date(year, 0, 1);
-        day.setDate(1 + index);
-
-        return {
-          index,
-          day: new Intl.DateTimeFormat('fr', {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'long',
-          }).format(day),
-        };
+    const result = [];
+    const day = new Date(period.startDate);
+    for (let index = 0; day.getTime() <= period.endDate.getTime(); ++index) {
+      result.push({
+        index,
+        date: day.getDate(),
+        label: new Intl.DateTimeFormat('fr', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'long',
+        }).format(day),
       });
+      day.setDate(day.getDate() + 1);
+    }
+
+    return result;
   }, [period]);
+  const recordIndex = useMemo(() => {
+    if (!values) return -1;
+    const best = values.distancesByDays.reduce(
+      (best, distance, index) => (distance > values.distancesByDays[best] ? index : best),
+      0,
+    );
+
+    return values.distancesByDays[best] ? best : -1;
+  }, [values]);
 
   return (
-    <div className={`w-full grid grid-cols-28 gap-1 ${exported ? 'dark' : ''}`}>
+    <div
+      className={`w-full grid gap-1 ${isMonth ? 'grid-cols-7 max-w-md' : 'grid-cols-28'} ${exported ? 'dark text-foreground' : ''}`}
+    >
       {headers.map(({ key, label }) => (
         <div className="flex justify-center" key={key}>
-          <span className="text-xs text-black dark:text-white">{label}</span>
+          <span className={exported ? 'text-xl' : 'text-xs text-muted'}>{label}</span>
         </div>
       ))}
       {fakeDays.map((_, index) => (
         <div key={index} />
       ))}
-      {days.map(({ index, day }) => {
+      {days.map(({ index, date, label }) => {
         if (!values)
-          return (
-            <div
-              className="animate-pulse aspect-square rounded-sm bg-black/50 dark:bg-white/70"
-              key={index}
-            />
-          );
+          return <div className="animate-pulse aspect-square rounded-sm bg-line" key={index} />;
 
         const distance = values.distancesByDays[index] || 0;
-        const active = distance > 0;
-        const isInMaxActiveDaysInARow =
-          index >= values.maxActiveDaysInARowStartIndex &&
-          index < values.maxActiveDaysInARowStartIndex + values.maxActiveDaysInARow;
 
         return (
           <Tooltip
@@ -80,21 +100,19 @@ export function Calendar({
                 ''
               ) : (
                 <>
-                  {day}
-                  {active && (
-                    <>
-                      <br />
-                      {formatDistance(distance)} kms
-                    </>
-                  )}
+                  {label}
+                  <br />
+                  {distance > 0 ? `${formatDistance(distance)} km` : 'Pas de trajet'}
                 </>
               )
             }
             position="bottom"
           >
             <div
-              className={`aspect-square rounded-sm ${active ? (isInMaxActiveDaysInARow ? 'bg-emerald-300' : `bg-black/50 dark:bg-white/70`) : `border-1 border-black/50 dark:border-white/70`}`}
-            />
+              className={`aspect-square rounded-sm flex items-center justify-center ${exported ? 'text-2xl' : 'text-xs'} ${getShade(distance)} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''}`}
+            >
+              {isMonth && date}
+            </div>
           </Tooltip>
         );
       })}

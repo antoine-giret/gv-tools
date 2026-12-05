@@ -75,7 +75,7 @@ function Distance({ label, distance }: { distance: number | undefined; label: st
     <div className="flex gap-1 items-center">
       <span className="text-sm font-bold">{label}&nbsp;:</span>
       {distance ? (
-        <span className="text-sm">{formatDistance(distance)}&nbsp;kms</span>
+        <span className="text-sm">{formatDistance(distance)}&nbsp;km</span>
       ) : (
         <div className="w-10">
           <Skeleton size="sm" variant="text" width="w-[100%]" />

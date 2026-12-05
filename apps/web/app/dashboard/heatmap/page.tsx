@@ -107,7 +107,7 @@ export default function HeatmapPage() {
   const exportSubtitle = useMemo(() => {
     if (!stats) return '';
 
-    const parts = [`${formatDistance(stats.distance)} kms à vélo`];
+    const parts = [`${formatDistance(stats.distance)} km à vélo`];
     if (selectedLayers.includes('tiles') && h3Collection && h3Collection.features.length > 0)
       parts.push(`${h3Collection.features.length} tuiles explorées`);
 

@@ -1,6 +1,5 @@
 'use client';
 
-import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { TPeriod } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -46,6 +45,7 @@ function parseStats({
   const distancesByMonth: { [key: number]: number } = {};
   const distancesByDays: { [key: number]: number } = {};
   const distancesByWeekDays: { [key: number]: number } = {};
+  const distancesByMonthsSinceStart: number[] = [];
   const msInOneDay = 1000 * 60 * 60 * 24;
   const { startDate, endDate } = period;
   const currentDay = new Date(startDate);
@@ -75,6 +75,10 @@ function parseStats({
       else distancesByMonth[month] += distance;
 
       distancesByDays[day] = distance;
+
+      const monthSinceStart = (year - startDate.getFullYear()) * 12 + month - startDate.getMonth();
+      distancesByMonthsSinceStart[monthSinceStart] =
+        (distancesByMonthsSinceStart[monthSinceStart] || 0) + distance;
 
       if (!distancesByWeekDays[weekDay]) distancesByWeekDays[weekDay] = distance;
       else distancesByWeekDays[weekDay] += distance;
@@ -129,6 +133,14 @@ function parseStats({
     distancesByYears,
     distancesByMonth: months.map((key) => distancesByMonth[key] || 0),
     distancesByDays: new Array(daysCount).fill(null).map((_, index) => distancesByDays[index] || 0),
+    distancesByMonthsSinceStart: new Array(
+      (endDate.getFullYear() - startDate.getFullYear()) * 12 +
+        endDate.getMonth() -
+        startDate.getMonth() +
+        1,
+    )
+      .fill(null)
+      .map((_, index) => distancesByMonthsSinceStart[index] || 0),
     distancesByWeekDays,
   };
 }
@@ -197,20 +209,8 @@ export default function StatsPage() {
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-12 @container">
         <div className="flex flex-col gap-6">
-          <h1 className="text-lg font-bold">Mes statistiques</h1>
-          <div className="flex flex-col @2xl:flex-row gap-6 items-stretch @2xl:items-center justify-between">
-            <PeriodSelector period={period} setPeriod={setPeriod} />
-            {(!values || !isEmpty) && (
-              <div className="flex justify-end">
-                <Button
-                  disabled={!values || downloading}
-                  Icon={ArrowUpTrayIcon}
-                  label="Exporter"
-                  onClick={() => setDownloading(true)}
-                />
-              </div>
-            )}
-          </div>
+          <h1 className="font-display text-xl font-semibold text-muted">Mes statistiques</h1>
+          <PeriodSelector period={period} setPeriod={setPeriod} />
         </div>
         {(isError || prevIsError) && (
           <div className="flex flex-col items-center gap-3 text-center" role="alert">
@@ -230,6 +230,7 @@ export default function StatsPage() {
           <EmptyState period={period} />
         ) : (
           <>
+            <Distance period={period} prevValues={prevValues} values={values} />
             <GlobalStats
               downloading={downloading}
               period={period}
@@ -237,10 +238,11 @@ export default function StatsPage() {
               setDownloading={setDownloading}
               values={values}
             />
-            <Distance period={period} values={values} />
             {period.type !== 'week' && (
               <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-12">
-                {period.type === 'year' && <DaysCalendar period={period} values={values} />}
+                {(period.type === 'year' || period.type === 'month') && (
+                  <DaysCalendar period={period} values={values} />
+                )}
                 <Days values={values} />
               </div>
             )}
