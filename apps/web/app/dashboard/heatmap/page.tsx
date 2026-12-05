@@ -1,7 +1,7 @@
 'use client';
 
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
-import { ArrowDownTrayIcon } from '@heroicons/react/24/solid';
+import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { LngLatBounds } from 'maplibre-gl';
 import { ChangeEvent, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -17,6 +17,7 @@ import { useTracesSync } from '../../hooks/queries/use-traces-sync';
 import { getH3FeatureCollection } from '../../utils/h3';
 import { getInitialPeriod } from '../../utils/period';
 import { useExport } from '../stats/hooks/export';
+import { SharePrompt } from '../stats/hooks/share-prompt';
 import { statsMap } from '../stats/types';
 
 import { HeatmapExport } from './export';
@@ -33,7 +34,11 @@ export default function HeatmapPage() {
   const [mapToDownloadBounds, seMapToDownloadBounds] = useState<LngLatBounds | undefined>();
   const [mapReady, setMapReady] = useState(false);
   const { signedInUser } = useContext(UserContext);
-  const { subtitle: exportTitle, setExportRef } = useExport({
+  const {
+    subtitle: exportTitle,
+    setExportRef,
+    pendingShare,
+  } = useExport({
     ready: mapReady,
     title: 'heatmap',
     period,
@@ -146,8 +151,8 @@ export default function HeatmapPage() {
                       selectedLayers.length === 0 ||
                       downloading
                     }
-                    Icon={ArrowDownTrayIcon}
-                    label="Télécharger"
+                    Icon={ArrowUpTrayIcon}
+                    label="Exporter"
                     onClick={() => {
                       seMapToDownloadBounds(mapRef.current?.getBounds());
                       setDownloading(true);
@@ -223,6 +228,7 @@ export default function HeatmapPage() {
           tracesCollection={tracesCollection}
         />
       )}
+      {pendingShare && <SharePrompt {...pendingShare} />}
     </>
   );
 }

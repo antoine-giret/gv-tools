@@ -1,9 +1,10 @@
-import { ArrowDownTrayIcon } from '@heroicons/react/24/solid';
+import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { TPeriod } from '@repo/models';
 import { useEffect, useState } from 'react';
 
 import { Button } from '../../../components';
 import { useExport } from '../hooks/export';
+import { SharePrompt } from '../hooks/share-prompt';
 import { TValues } from '../types';
 
 import { DistanceChart } from './chart';
@@ -25,6 +26,7 @@ export function Distance({
     title: exportTitle,
     subtitle: exportSubtitle,
     setExportRef,
+    pendingShare,
   } = useExport({ ready: chartReady, title: 'distance', period, setDownloading });
 
   useEffect(() => {
@@ -38,8 +40,8 @@ export function Distance({
           <DistanceHeader period={period} values={values} />
           <Button
             disabled={!values || downloading}
-            Icon={ArrowDownTrayIcon}
-            label="Télécharger"
+            Icon={ArrowUpTrayIcon}
+            label="Exporter"
             onClick={() => setDownloading(true)}
             variant="outlined"
           />
@@ -56,6 +58,7 @@ export function Distance({
           values={values}
         />
       )}
+      {pendingShare && <SharePrompt {...pendingShare} />}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { TPeriod } from '@repo/models';
 
 import { Skeleton, StatCard } from '../../../components';
 import { useExport } from '../hooks/export';
+import { SharePrompt } from '../hooks/share-prompt';
 import { stats, statsMap, TValues } from '../types';
 
 import { GlobalStatsExport } from './export';
@@ -24,6 +25,7 @@ export function GlobalStats({
     title: exportTitle,
     subtitle: exportSubtitle,
     setExportRef,
+    pendingShare,
   } = useExport({ ready: true, period, setDownloading });
 
   return (
@@ -86,6 +88,7 @@ export function GlobalStats({
           values={values}
         />
       )}
+      {pendingShare && <SharePrompt {...pendingShare} />}
     </>
   );
 }

@@ -12,29 +12,35 @@ function isMobileDevice(): boolean {
   return window.matchMedia?.('(pointer: coarse)').matches ?? false;
 }
 
+type TShareResult = 'done' | 'unsupported' | 'needsUserActivation';
+
 /**
  * Opens the native share sheet on mobile devices.
- * Returns true if the share was handled (shared or cancelled by the user),
- * false if a fallback (download) should be used instead.
+ * - done: shared or cancelled by the user
+ * - unsupported: a fallback (download) should be used instead
+ * - needsUserActivation: the browser refused because the user gesture expired
+ *   (e.g. Firefox, as the image takes a while to render): ask for a new tap
  */
-async function share(blob: Blob, filename: string): Promise<boolean> {
-  if (!isMobileDevice() || typeof navigator.share !== 'function') return false;
+async function share(blob: Blob, filename: string): Promise<TShareResult> {
+  if (!isMobileDevice() || typeof navigator.share !== 'function') return 'unsupported';
 
   const file = new File([blob], filename, { type: blob.type || 'image/png' });
   const data: ShareData = { files: [file] };
-  if (typeof navigator.canShare === 'function' && !navigator.canShare(data)) return false;
+  if (typeof navigator.canShare === 'function' && !navigator.canShare(data)) return 'unsupported';
 
   try {
     await navigator.share(data);
-    return true;
+    return 'done';
   } catch (err) {
     // the user closed the share sheet: nothing more to do
-    if (err instanceof DOMException && err.name === 'AbortError') return true;
-    // e.g. NotAllowedError (user activation expired): fall back to download
+    if (err instanceof DOMException && err.name === 'AbortError') return 'done';
+    if (err instanceof DOMException && err.name === 'NotAllowedError') return 'needsUserActivation';
     console.warn(err);
-    return false;
+    return 'unsupported';
   }
 }
+
+export type TPendingShare = { share: () => void; dismiss: () => void };
 
 export function useExport({
   ready,
@@ -48,6 +54,22 @@ export function useExport({
   setDownloading: (downloading: boolean) => void;
 }) {
   const [exportRef, setExportRef] = useState<HTMLDivElement | null>(null);
+  const [pendingFile, setPendingFile] = useState<{ blob: Blob; filename: string } | null>(null);
+  const pendingShare = useMemo<TPendingShare | null>(() => {
+    if (!pendingFile) return null;
+    const { blob, filename } = pendingFile;
+
+    return {
+      // called from a tap, so the share sheet is allowed again
+      share: () => {
+        setPendingFile(null);
+        share(blob, filename).then((result) => {
+          if (result !== 'done') saveAs(blob, filename);
+        });
+      },
+      dismiss: () => setPendingFile(null),
+    };
+  }, [pendingFile]);
   const startAndEndDateDuringSameYear = useMemo(() => {
     return period.startDate.getFullYear() === period.endDate.getFullYear();
   }, [period]);
@@ -122,7 +144,10 @@ export function useExport({
 
         const filename = `${['mon_activite_velo', _subtitle, title || ''].filter(Boolean).join('-')}.png`;
 
-        if (!(await share(blob, filename))) saveAs(blob, filename);
+        const result = await share(blob, filename);
+        if (result === 'needsUserActivation') {
+          setPendingFile({ blob, filename });
+        } else if (result === 'unsupported') saveAs(blob, filename);
       } catch (err) {
         console.error(err);
       }
@@ -137,5 +162,5 @@ export function useExport({
     };
   }, [exportRef, ready]);
 
-  return { title: 'Mon activité vélo', subtitle, setExportRef };
+  return { title: 'Mon activité vélo', subtitle, setExportRef, pendingShare };
 }

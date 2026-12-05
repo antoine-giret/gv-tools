@@ -1,9 +1,10 @@
-import { ArrowDownTrayIcon } from '@heroicons/react/24/solid';
+import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { TPeriod } from '@repo/models';
 import { useState } from 'react';
 
 import { Button, Skeleton } from '../../../components';
 import { useExport } from '../hooks/export';
+import { SharePrompt } from '../hooks/share-prompt';
 import { TValues } from '../types';
 
 import { Calendar } from './calendar';
@@ -60,6 +61,7 @@ export function DaysCalendar({ period, values }: { period: TPeriod; values: TVal
     title: exportTitle,
     subtitle: exportSubtitle,
     setExportRef,
+    pendingShare,
   } = useExport({ ready: true, title: 'calendrier', period, setDownloading });
 
   return (
@@ -78,8 +80,8 @@ export function DaysCalendar({ period, values }: { period: TPeriod; values: TVal
           </div>
           <Button
             disabled={!values || downloading}
-            Icon={ArrowDownTrayIcon}
-            label="Télécharger"
+            Icon={ArrowUpTrayIcon}
+            label="Exporter"
             onClick={() => setDownloading(true)}
             variant="outlined"
           />
@@ -96,6 +98,7 @@ export function DaysCalendar({ period, values }: { period: TPeriod; values: TVal
           values={values}
         />
       )}
+      {pendingShare && <SharePrompt {...pendingShare} />}
     </>
   );
 }
