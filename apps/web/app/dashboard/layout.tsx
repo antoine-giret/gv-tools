@@ -19,11 +19,11 @@ export default function DashboardLayout({
 
   return (
     <div className="flex flex-grow flex-col md:flex-row">
-      <div className="hidden md:block w-64 shrink-0 border-r-1 border-black/20 dark:border-white/20" />
+      <div className="hidden md:block w-64 shrink-0 border-r-1 border-line" />
       <div className="block md:hidden h-[50px] shrink-0" />
       <nav
         aria-label="Navigation du tableau de bord"
-        className="fixed top-16 left-0 z-100 flex w-full overflow-x-auto border-b-1 border-black/20 bg-(--background) dark:border-white/20 md:w-64 md:flex-col md:overflow-visible md:border-b-0 md:bg-transparent md:py-3 md:pr-[1px]"
+        className="fixed top-16 left-0 z-100 flex w-full overflow-x-auto border-b-1 border-line bg-background md:w-64 md:flex-col md:overflow-visible md:border-b-0 md:bg-transparent md:py-3 md:pr-[1px]"
       >
         {navItems.map(({ key, Icon, label, path }) => {
           const active = pathname === path;
@@ -33,8 +33,8 @@ export default function DashboardLayout({
               aria-current={active ? 'page' : undefined}
               className={`flex shrink-0 items-center gap-3 border-b-2 px-6 py-3 md:w-full md:border-b-0 ${
                 active
-                  ? 'border-emerald-500 text-emerald-500 dark:border-emerald-300 dark:text-emerald-300'
-                  : 'border-transparent hover:bg-black/10 hover:dark:bg-white/10'
+                  ? 'border-accent font-semibold text-accent'
+                  : 'border-transparent text-muted hover:bg-subtle hover:text-foreground'
               }`}
               href={path}
               key={key}

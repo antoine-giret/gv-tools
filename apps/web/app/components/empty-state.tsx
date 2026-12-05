@@ -11,12 +11,12 @@ export function EmptyState({ period }: { period: TPeriod }) {
 
   return (
     <div className="flex flex-col gap-3 items-center py-12">
-      <BoltSlashIcon className="size-12 text-black/70 dark:text-white/70" />
+      <BoltSlashIcon aria-hidden="true" className="size-12 text-muted" />
       <div className="flex flex-col items-center">
-        <span className="text-center font-bold text-md text-black dark:text-white">
+        <span className="text-center font-display font-semibold text-2xl">
           Aucun trajet n'a été enregistré sur cette période
         </span>
-        <span className="text-center text-sm text-black/70 dark:text-white/70">
+        <span className="text-center text-muted">
           {isCurrent
             ? "Il n'est pas encore trop tard, il faut juste sortir le vélo du garage..."
             : 'Il serait bien de ne pas reproduire cette hérésie...'}

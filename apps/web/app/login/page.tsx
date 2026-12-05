@@ -1,6 +1,6 @@
 'use client';
 
-import { UserIcon } from '@heroicons/react/24/outline';
+import Image from 'next/image';
 import { useContext } from 'react';
 
 import { Button } from '../components';
@@ -13,16 +13,24 @@ export default function LoginPage() {
   return (
     <GuestPage>
       <div className="flex flex-col items-center justify-center grow p-6">
-        <div className="w-100 max-w-full flex flex-col items-center p-6 gap-6 bg-black/10 dark:bg-white/10 rounded-md">
-          <div className="flex flex-col gap-3 items-center">
-            <UserIcon className="size-10" />
-            <h1 className="text-lg font-bold text-center">Connexion</h1>
-          </div>
-          <span className="text-sm text-center">
+        <div className="w-100 max-w-full flex flex-col items-center gap-6">
+          <Image priority alt="" className="dark:hidden" height={72} src="/logo.png" width={72} />
+          <Image
+            priority
+            alt=""
+            className="hidden dark:block"
+            height={72}
+            src="/logo-dark.png"
+            width={72}
+          />
+          <h1 className="font-display text-5xl font-extrabold leading-none text-center">
+            Mon activité vélo
+          </h1>
+          <p className="text-center text-muted">
             Connectez-vous avec votre compte Geovelo afin de visualiser votre activité vélo.
-          </span>
+          </p>
           {sessionExpired && (
-            <p className="text-sm text-center" role="alert">
+            <p className="text-center" role="alert">
               Votre session a expiré. Reconnectez-vous pour retrouver vos statistiques.
             </p>
           )}

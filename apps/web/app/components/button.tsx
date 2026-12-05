@@ -13,22 +13,22 @@ export function Button({
   variant?: 'text' | 'outlined' | 'contained';
 } & ({ href: string } | { onClick: () => void } | { type: 'submit' })) {
   const variant = _variant || 'contained';
-  const textClassName = `${disabled ? 'text-black/50' : variant === 'contained' ? 'text-white' : 'text-emerald-500'} font-small font-bold`;
+  const textClassName = `${disabled ? 'text-muted' : variant === 'contained' ? 'text-on-accent' : 'text-accent'} font-semibold`;
   const bgClassName =
     variant === 'contained'
       ? disabled
-        ? 'bg-black/10 dark:bg-white/10'
+        ? 'bg-subtle'
         : 'hover:bg-white/5 focus:bg-white/10'
       : disabled
         ? ''
-        : 'hover:bg-black/5 hover:dark:bg-white/5 focus:bg-black/10 focus:dark:bg-white/10';
+        : 'hover:bg-subtle focus:bg-subtle';
   const borderClassName =
-    variant === 'outlined' ? `border-1 ${disabled ? '' : 'border-emerald-500'}` : '';
-  const className = `rounded-md flex items-center justify-center gap-3 px-6 h-9 ${disabled ? 'pointer-events-none' : 'cursor-pointer'} ${bgClassName} ${borderClassName} ${textClassName}`;
+    variant === 'outlined' ? `border-1 ${disabled ? 'border-line' : 'border-accent'}` : '';
+  const className = `rounded-md focus-visible:outline-2 outline-offset-2 outline-accent flex items-center justify-center gap-3 px-6 h-9 ${disabled ? 'pointer-events-none' : 'cursor-pointer'} ${bgClassName} ${borderClassName} ${textClassName}`;
   const iconClassName = `size-4 ${textClassName}`;
   const rippleClassName = disabled
     ? ''
-    : `rounded-md ${variant === 'contained' ? 'bg-emerald-500' : ''}`;
+    : `rounded-md ${variant === 'contained' ? 'bg-accent' : ''}`;
 
   if ('href' in props) {
     const { href } = props;

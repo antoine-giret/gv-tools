@@ -19,7 +19,7 @@ export function Footer() {
   }
 
   return (
-    <div className="h-16 shrink-0 px-6 flex items-center justify-center gap-3">
+    <div className="h-16 shrink-0 px-6 flex items-center justify-center gap-3 text-muted">
       <span className="text-sm">© Giret {date.getFullYear()}</span>
       {mounted && (
         <>
