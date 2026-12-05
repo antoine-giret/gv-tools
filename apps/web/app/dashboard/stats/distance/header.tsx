@@ -26,37 +26,38 @@ function Header({
   averageValue: { distance: string; label: string } | null | undefined;
 }) {
   return (
-    <div className={`flex flex-col ${exported ? 'dark text-foreground' : 'gap-1'}`}>
+    <div className={`flex flex-col ${exported ? 'gap-[16px] text-[36px]' : 'gap-1'}`}>
       <h2
-        className={`font-display font-semibold ${exported ? 'text-5xl' : 'text-2xl leading-tight'}`}
+        className={`font-display font-semibold ${exported ? 'text-[56px] leading-none' : 'text-2xl leading-tight'}`}
       >
         {title}
       </h2>
-      {!exported &&
-        (bestValue === undefined ? (
-          <Skeleton size="sm" variant="text" width="w-[200px]" />
-        ) : (
-          bestValue && (
-            <p className="flex items-center gap-2">
-              {marker && (
-                <span
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 rounded-full border-2 border-foreground bg-record"
-                />
-              )}
-              <span>
-                <span className="font-semibold">{bestValue.distance}</span> {bestValue.label}
-              </span>
-            </p>
-          )
-        ))}
-      {averageValue === undefined
-        ? !exported && <Skeleton size="sm" variant="text" width="w-[200px]" />
-        : averageValue && (
-            <p className={exported ? 'text-2xl' : 'text-muted'}>
-              En moyenne {averageValue.distance} {averageValue.label}
-            </p>
-          )}
+      {bestValue === undefined ? (
+        <Skeleton size="sm" variant="text" width="w-[200px]" />
+      ) : (
+        bestValue && (
+          <p className={`flex items-center ${exported ? 'gap-[16px]' : 'gap-2'}`}>
+            {marker && (
+              <span
+                aria-hidden="true"
+                className={`shrink-0 rounded-full border-foreground bg-record ${exported ? 'size-[32px] border-[5px]' : 'size-3.5 border-2'}`}
+              />
+            )}
+            <span>
+              <span className="font-semibold">{bestValue.distance}</span> {bestValue.label}
+            </span>
+          </p>
+        )
+      )}
+      {averageValue === undefined ? (
+        <Skeleton size="sm" variant="text" width="w-[200px]" />
+      ) : (
+        averageValue && (
+          <p className="text-muted">
+            En moyenne {averageValue.distance} {averageValue.label}
+          </p>
+        )
+      )}
     </div>
   );
 }

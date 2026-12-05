@@ -8,22 +8,9 @@ import { TPeriod } from '@repo/models';
 import { Button, Skeleton, StatCard } from '../../../components';
 import { useExport } from '../hooks/export';
 import { SharePrompt } from '../hooks/share-prompt';
-import { statsMap, TValues } from '../types';
+import { TValues } from '../types';
 
-import { GlobalStatsExport } from './export';
-
-// Distance is the page hero, so the summary row shows the other figures plus the best streak.
-const rowStats = [
-  { key: 'activeDays', ...statsMap.activeDays },
-  { key: 'journeys', ...statsMap.journeys },
-  { key: 'duration', ...statsMap.duration },
-  {
-    key: 'maxActiveDaysInARow',
-    label: 'de suite au plus',
-    unit: 'jours',
-    format: statsMap.activeDays.format,
-  },
-] as const;
+import { GlobalStatsExport, rowStats } from './export';
 
 export function GlobalStats({
   period,
@@ -39,8 +26,7 @@ export function GlobalStats({
   values: TValues | undefined;
 }) {
   const {
-    title: exportTitle,
-    subtitle: exportSubtitle,
+    subtitle: exportPeriod,
     setExportRef,
     pendingShare,
   } = useExport({ ready: true, period, setDownloading });
@@ -106,9 +92,10 @@ export function GlobalStats({
       </div>
       {values && downloading && (
         <GlobalStatsExport
+          period={period}
+          periodLabel={exportPeriod}
+          prevValues={prevValues}
           ref={setExportRef}
-          subtitle={exportSubtitle}
-          title={exportTitle}
           values={values}
         />
       )}

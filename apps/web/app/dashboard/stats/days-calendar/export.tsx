@@ -1,56 +1,36 @@
 import { TPeriod } from '@repo/models';
 import { Ref } from 'react';
 
-import { ExportLayout } from '../layouts/export';
+import { ExportHero, ExportLayout } from '../layouts/export';
 import { statsMap, TValues } from '../types';
 
 import { Calendar } from './calendar';
+import { DaysCalendarDescription } from './description';
+import { Legend } from './legend';
 
-const {
-  activeDays: {
-    Icon: ActiveDaysIcon,
-    label: activeDaysLabel,
-    unit: activeDaysUnit,
-    format: formatActiveDays,
-  },
-} = statsMap;
+const { activeDays } = statsMap;
 
 export function CalendarExport({
   ref,
   period,
-  title,
-  subtitle,
+  periodLabel,
   values,
 }: {
   period: TPeriod;
+  periodLabel: string;
   ref: Ref<HTMLDivElement>;
-  subtitle: string;
-  title: string;
   values: TValues;
 }) {
   return (
-    <ExportLayout ref={ref} subtitle={subtitle} title={title}>
-      <div className="w-full shrink-0 flex items-center gap-[50px]">
-        <ActiveDaysIcon className="text-accent" height={100} width={100} />
-        <div className="flex flex-col gap-[15px]">
-          <span className="text-7xl font-extrabold">
-            {formatActiveDays(values.activeDays)}
-            <span className="text-5xl ml-[15px]">
-              {activeDaysUnit} {activeDaysLabel}
-            </span>
-          </span>
-          <span className="text-4xl text-muted">
-            dont{' '}
-            <span className="text-accent font-bold">
-              {formatActiveDays(values.maxActiveDaysInARow)}
-            </span>{' '}
-            {activeDaysUnit} consécutifs
-          </span>
-        </div>
+    <ExportLayout period={periodLabel} ref={ref}>
+      <ExportHero unit={activeDays.unit} value={activeDays.format(values.activeDays)} />
+      <div className="mt-[40px] flex flex-col gap-[12px] text-[40px] leading-tight">
+        <p className="text-[44px]">{activeDays.label} à vélo.</p>
+        <DaysCalendarDescription period={period} values={values} />
       </div>
-      <div className="w-full flex flex-col gap-[50px]">
-        <h2 className="text-3xl font-bold">Calendrier des jours roulés</h2>
+      <div className="mt-auto flex flex-col gap-[40px]">
         <Calendar exported period={period} values={values} />
+        <Legend exported />
       </div>
     </ExportLayout>
   );

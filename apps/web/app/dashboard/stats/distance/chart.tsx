@@ -106,6 +106,9 @@ export function DistanceChart({
       );
       const isRecord = (index: number) => !!data[recordIndex] && index === recordIndex;
       const sparseLabels = period.type === 'year' || period.type === 'allTime';
+      // Exports are 1080px wide images seen on a phone: everything is drawn bigger.
+      const scale = exported ? 2.5 : 1;
+      const font = { family: styles.fontFamily, size: exported ? 26 : 12 };
 
       chartRef.current = new Chart(ctx, {
         type: 'line',
@@ -118,16 +121,16 @@ export function DistanceChart({
               fill: 'origin',
               backgroundColor: color('--accent-fill'),
               borderColor: color('--accent'),
-              borderWidth: 2,
+              borderWidth: 2 * scale,
               borderJoinStyle: 'round',
               tension: 0,
-              pointRadius: data.map((_, index) => (isRecord(index) ? 6 : 0)),
+              pointRadius: data.map((_, index) => (isRecord(index) ? 6 * scale : 0)),
               pointHoverRadius: data.map((_, index) => (isRecord(index) ? 7 : 4)),
               pointBackgroundColor: data.map((_, index) =>
                 isRecord(index) ? color('--record') : color('--accent'),
               ),
               pointBorderColor: color('--foreground'),
-              pointBorderWidth: data.map((_, index) => (isRecord(index) ? 2 : 0)),
+              pointBorderWidth: data.map((_, index) => (isRecord(index) ? 2 * scale : 0)),
             },
           ],
         },
@@ -139,9 +142,10 @@ export function DistanceChart({
           scales: {
             x: {
               grid: { display: false },
-              border: { color: color('--foreground'), width: 2 },
+              border: { color: color('--foreground'), width: 2 * scale },
               ticks: {
                 color: color('--muted'),
+                font,
                 maxRotation: 0,
                 autoSkip: !sparseLabels,
               },
@@ -152,6 +156,7 @@ export function DistanceChart({
               grid: { color: color('--line') },
               ticks: {
                 color: color('--muted'),
+                font,
                 maxTicksLimit: 4,
                 callback: (value) =>
                   typeof value === 'number' ? `${formatDistance(value)} km` : '',
@@ -184,7 +189,7 @@ export function DistanceChart({
   }, [period, theme, values]);
 
   return (
-    <div className={exported ? 'h-100' : 'h-56 @2xl:h-72'}>
+    <div className={exported ? 'relative min-h-0 grow' : 'h-56 @2xl:h-72'}>
       <canvas
         aria-label="Profil de la distance parcourue sur la période"
         className="w-full h-full"

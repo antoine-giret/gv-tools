@@ -1,60 +1,106 @@
 import { LngLatBounds } from 'maplibre-gl';
 import { Ref } from 'react';
 
+import { formatNumber } from '../../utils/stats';
+import { ExportHero, ExportLayout } from '../stats/layouts/export';
+import { statsMap } from '../stats/types';
+
 import { Map } from './map';
 import { TLayer } from './types';
 
 export function HeatmapExport({
   initialBounds,
   ref,
-  title,
-  titleClassName,
-  subtitle,
-  subtitleClassName,
+  periodLabel,
+  distance,
+  exploredZones,
+  newZones,
   mapId,
   tracesCollection,
   h3Collection,
   selectedLayers,
   setReady,
 }: {
+  distance: number;
+  exploredZones: number;
   h3Collection: GeoJSON.FeatureCollection<GeoJSON.Polygon>;
   initialBounds: LngLatBounds | undefined;
   mapId: string;
+  // undefined when the period has no previous one to compare with (allTime)
+  newZones: number | undefined;
+  periodLabel: string;
   ref: Ref<HTMLDivElement>;
-  subtitle: string;
-  subtitleClassName?: string;
-  title: string;
-  titleClassName?: string;
-  tracesCollection: GeoJSON.FeatureCollection<GeoJSON.LineString>;
   selectedLayers: TLayer[];
   setReady?: (ready: boolean) => void;
+  tracesCollection: GeoJSON.FeatureCollection<GeoJSON.LineString>;
 }) {
+  const showTiles = selectedLayers.includes('tiles');
+  const figures = showTiles
+    ? [
+        { label: exploredZones > 1 ? 'zones explorées' : 'zone explorée', value: exploredZones },
+        ...(newZones !== undefined
+          ? [{ label: newZones > 1 ? 'nouvelles zones' : 'nouvelle zone', value: newZones }]
+          : []),
+      ]
+    : [];
+  // Same keys as the legend of the map on the page
+  const legend = [
+    ...(selectedLayers.includes('traces')
+      ? [{ label: 'Traces', swatch: 'h-[10px] w-[40px] rounded-full bg-[#00bc7d]' }]
+      : []),
+    ...(showTiles
+      ? [
+          { label: 'Zones explorées', swatch: 'size-[36px] rounded-[6px] bg-[#00bc7d]/60' },
+          { label: 'Plus grand super hexa', swatch: 'size-[36px] rounded-[6px] bg-[#ec4899]/60' },
+          ...(newZones
+            ? [
+                {
+                  label: 'Nouvelles zones',
+                  swatch:
+                    'size-[36px] rounded-[6px] border-[5px] border-t-[#00bc7d] border-l-[#00bc7d] border-b-[#ec4899] border-r-[#ec4899]',
+                },
+              ]
+            : []),
+        ]
+      : []),
+  ];
+
   return (
-    <div className="absolute top-[100%] h-[1920px] w-[1080px] bg-slate-900" ref={ref}>
-      <div className="flex flex-col relative h-full w-full">
+    <ExportLayout period={periodLabel} ref={ref}>
+      <ExportHero unit="km" value={statsMap.distance.format(distance)} />
+      {figures.length > 0 && (
+        <div className="mt-[56px] grid grid-cols-2 gap-x-[64px] border-t-[6px] border-foreground pt-[40px]">
+          {figures.map(({ label, value }) => (
+            <div className="flex flex-col gap-[8px]" key={label}>
+              <span className="font-display text-[120px] font-semibold leading-none">
+                {formatNumber(value)}
+              </span>
+              <span className="text-[40px] text-muted">{label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {/* full bleed: the map runs from edge to edge of the image */}
+      <div className="relative mx-[-88px] mt-[56px] flex min-h-0 grow flex-col">
         <Map
           exported
           h3Collection={h3Collection}
           initialBounds={initialBounds}
           mapId={mapId}
-          padding={{ top: 525, left: 100, right: 100, bottom: 100 }}
+          padding={60}
           selectedLayers={selectedLayers}
           setReady={setReady}
           tracesCollection={tracesCollection}
         />
-        <div className="absolute top-[200px] left-[50px] right-[50px] px-[100px] py-[50px] flex flex-col gap-[25px] bg-slate-900/80 rounded-2xl">
-          <span
-            className={`font-display text-6xl font-extrabold text-center text-white ${titleClassName}`}
-          >
-            {title}
-          </span>
-          <span
-            className={`text-4xl font-normal text-center capitalize text-white ${subtitleClassName}`}
-          >
-            {subtitle}
-          </span>
-        </div>
       </div>
-    </div>
+      <div className="mt-[32px] flex flex-wrap gap-x-[48px] gap-y-[16px] text-[30px] text-muted">
+        {legend.map(({ label, swatch }) => (
+          <div className="flex items-center gap-[12px]" key={label}>
+            <span aria-hidden="true" className={`shrink-0 ${swatch}`} />
+            {label}
+          </div>
+        ))}
+      </div>
+    </ExportLayout>
   );
 }

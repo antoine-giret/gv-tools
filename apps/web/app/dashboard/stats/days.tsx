@@ -6,7 +6,7 @@ import { statsMap, TValues, weekDays, weekDaysMap } from './types';
 
 const { format: formatDistance } = statsMap.distance;
 
-export function Days({ exported, values }: { exported?: boolean; values: TValues | undefined }) {
+export function Days({ values }: { values: TValues | undefined }) {
   const bestWeekDayIndex = useMemo(() => {
     let bestWeekDayIndex = 0;
     let bestWeekDayDistance = 0;
@@ -28,18 +28,16 @@ export function Days({ exported, values }: { exported?: boolean; values: TValues
   );
 
   return (
-    <div className={`flex flex-col ${exported ? 'dark text-foreground gap-[50px]' : 'gap-6'}`}>
-      <div className={`flex flex-col ${exported ? 'gap-[10px]' : 'gap-1'}`}>
-        <h2
-          className={`font-display font-semibold ${exported ? 'text-5xl' : 'text-2xl leading-tight'}`}
-        >
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-2xl font-semibold leading-tight">
           Selon le jour de la semaine
         </h2>
-        {!exported && bestWeekDayDistance === undefined ? (
+        {bestWeekDayDistance === undefined ? (
           <Skeleton size="sm" variant="text" width="w-[200px]" />
         ) : (
           bestWeekDayDistance && (
-            <p className={exported ? 'text-2xl' : 'text-muted'}>
+            <p className="text-muted">
               Jour le plus roulé : le {weekDaysMap[bestWeekDayIndex].label}, avec{' '}
               <span className="font-semibold text-foreground">
                 {formatDistance(bestWeekDayDistance)} km
@@ -48,7 +46,7 @@ export function Days({ exported, values }: { exported?: boolean; values: TValues
           )
         )}
       </div>
-      <div className={`flex flex-col ${exported ? 'gap-[24px] text-3xl' : 'gap-2.5'}`}>
+      <div className="flex flex-col gap-2.5">
         {weekDays.map((index) => {
           const { label } = weekDaysMap[index];
           const isBestWeekDay = index === bestWeekDayIndex;
@@ -59,14 +57,9 @@ export function Days({ exported, values }: { exported?: boolean; values: TValues
               : undefined;
 
           return (
-            <div
-              className={`grid items-center gap-3 ${exported ? 'grid-cols-[200px_1fr_180px] gap-[24px]' : 'grid-cols-[6rem_1fr_5rem]'}`}
-              key={index}
-            >
+            <div className="grid grid-cols-[6rem_1fr_5rem] items-center gap-3" key={index}>
               <span className="capitalize">{label}</span>
-              <span
-                className={`overflow-hidden rounded-sm bg-subtle ${exported ? 'h-[36px]' : 'h-5'}`}
-              >
+              <span className="h-5 overflow-hidden rounded-sm bg-subtle">
                 {percentage !== undefined ? (
                   <span
                     className={`block h-full ${isBestWeekDay ? 'bg-accent' : 'bg-accent-fill'}`}

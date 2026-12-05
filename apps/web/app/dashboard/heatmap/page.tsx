@@ -18,14 +18,11 @@ import { getH3FeatureCollection } from '../../utils/h3';
 import { getInitialPeriod } from '../../utils/period';
 import { useExport } from '../stats/hooks/export';
 import { SharePrompt } from '../stats/hooks/share-prompt';
-import { statsMap } from '../stats/types';
 
 import { HeatmapExport } from './export';
 import { HeatmapStats } from './heatmap-stats';
 import { Map, TMapRef } from './map';
 import { TLayer } from './types';
-
-const { format: formatDistance } = statsMap.distance;
 
 export default function HeatmapPage() {
   const [period, setPeriod] = useState(getInitialPeriod('month'));
@@ -35,7 +32,7 @@ export default function HeatmapPage() {
   const [mapReady, setMapReady] = useState(false);
   const { signedInUser } = useContext(UserContext);
   const {
-    subtitle: exportTitle,
+    subtitle: exportPeriod,
     setExportRef,
     pendingShare,
   } = useExport({
@@ -104,16 +101,6 @@ export default function HeatmapPage() {
       traces: 'Traces',
     };
   }, []);
-  const exportSubtitle = useMemo(() => {
-    if (!stats) return '';
-
-    const parts = [`${formatDistance(stats.distance)} km à vélo`];
-    if (selectedLayers.includes('tiles') && h3Collection && h3Collection.features.length > 0)
-      parts.push(`${h3Collection.features.length} tuiles explorées`);
-
-    return parts.join(' - ');
-  }, [selectedLayers, stats, h3Collection]);
-
   function handleChangeLayer({ currentTarget: { value, checked } }: ChangeEvent<HTMLInputElement>) {
     const layer = value as TLayer;
 
@@ -142,6 +129,7 @@ export default function HeatmapPage() {
                 <div className="flex justify-end">
                   <Button
                     disabled={
+                      !stats ||
                       isFetching ||
                       !tracesCollection ||
                       !h3Collection ||
@@ -213,18 +201,18 @@ export default function HeatmapPage() {
           )}
         </div>
       </PrivatePage>
-      {tracesCollection && h3Collection && downloading && (
+      {stats && tracesCollection && h3Collection && downloading && (
         <HeatmapExport
+          distance={stats.distance}
+          exploredZones={h3Collection.features.length}
           h3Collection={h3Collection}
           initialBounds={mapToDownloadBounds}
           mapId="exported-heatmap"
+          newZones={period.type === 'allTime' ? undefined : newH3Indexes?.size}
+          periodLabel={exportPeriod}
           ref={setExportRef}
           selectedLayers={selectedLayers}
           setReady={setMapReady}
-          subtitle={exportSubtitle}
-          subtitleClassName="normal-case"
-          title={exportTitle}
-          titleClassName="capitalize"
           tracesCollection={tracesCollection}
         />
       )}
