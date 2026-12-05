@@ -26,7 +26,7 @@ export function DistanceChart({
     [exported],
   );
   const chartRef = useRef<Chart>(null);
-  const { theme } = useTheme();
+  const { resolvedTheme: theme } = useTheme();
 
   useEffect(() => {
     let timeout: NodeJS.Timeout;

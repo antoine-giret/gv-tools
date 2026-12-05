@@ -1,7 +1,7 @@
 import { useTheme } from 'next-themes';
 
 export function Legend() {
-  const { theme } = useTheme();
+  const { resolvedTheme: theme } = useTheme();
 
   return (
     <div className="w-full flex flex-col gap-1">
