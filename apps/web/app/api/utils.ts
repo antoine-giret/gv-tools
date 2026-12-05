@@ -20,8 +20,8 @@ export async function unauthorized(request: NextRequest, userId: string) {
 export function fetchGeovelo(endpoint: string, authorizationToken?: string, search = '') {
   return fetch(`${process.env.NEXT_PUBLIC_GV_BACKEND_URL}/api${endpoint}${search}`, {
     headers: {
-      'Api-Key': process.env.NEXT_PUBLIC_GV_API_KEY || '',
-      source: process.env.NEXT_PUBLIC_GV_SOURCE || '',
+      'Api-Key': process.env.GV_API_KEY || '',
+      source: process.env.GV_SOURCE || '',
       ...(authorizationToken ? { Authorization: `Token ${authorizationToken}` } : {}),
     },
   });
