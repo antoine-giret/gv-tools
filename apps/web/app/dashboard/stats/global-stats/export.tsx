@@ -1,36 +1,67 @@
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/24/solid';
+import { TPeriod } from '@repo/models';
 import { Ref } from 'react';
 
-import { ExportLayout } from '../layouts/export';
-import { stats, statsMap, TValues } from '../types';
+import { getComparison } from '../distance/comparison';
+import { ExportHero, ExportLayout } from '../layouts/export';
+import { statsMap, TValues } from '../types';
+
+// Distance is the hero, so the summary row shows the other figures plus the best streak.
+export const rowStats = [
+  { key: 'activeDays', ...statsMap.activeDays },
+  { key: 'journeys', ...statsMap.journeys },
+  { key: 'duration', ...statsMap.duration },
+  {
+    key: 'maxActiveDaysInARow',
+    label: 'de suite au plus',
+    unit: 'jours',
+    format: statsMap.activeDays.format,
+  },
+] as const;
 
 export function GlobalStatsExport({
   ref,
-  title,
-  subtitle,
+  period,
+  periodLabel,
+  prevValues,
   values,
 }: {
+  period: TPeriod;
+  periodLabel: string;
+  prevValues: TValues | null | undefined;
   ref: Ref<HTMLDivElement>;
-  subtitle: string;
-  title: string;
   values: TValues;
 }) {
   return (
-    <ExportLayout ref={ref} subtitle={subtitle} title={title}>
-      <div className="w-full grid grid-cols-2 gap-[100px]">
-        {stats.map((key) => {
-          const { Icon, label, unit, format } = statsMap[key];
+    <ExportLayout period={periodLabel} ref={ref}>
+      <ExportHero unit="km" value={statsMap.distance.format(values.distance)} />
+      <p className="mt-[40px] text-[44px] leading-tight">
+        {getComparison(period, values.distance, prevValues?.distance)}
+      </p>
+      <div className="mt-auto grid grid-cols-2 gap-x-[64px] gap-y-[120px] border-t-[6px] border-foreground pt-[72px]">
+        {rowStats.map(({ key, label, unit, format }) => {
           const value = values[key];
+          const prevValue = prevValues?.[key];
+          const diff = prevValue === undefined ? 0 : value - prevValue;
+          const DiffIcon = diff < 0 ? ArrowTrendingDownIcon : ArrowTrendingUpIcon;
 
           return (
-            <div className="flex flex-col items-center gap-[40px]" key={key}>
-              <Icon className="text-accent" height={150} width={150} />
-              <div className="flex flex-col items-center gap-[15px]">
-                <span className="text-7xl font-extrabold ">
-                  {format(value)}
-                  <span className="text-5xl ml-[15px]">{unit}</span>
+            <div className="flex flex-col gap-[12px]" key={key}>
+              <span className="font-display text-[190px] font-semibold leading-none">
+                {format(value)}
+              </span>
+              <span className="text-[40px] text-muted">
+                {unit} {label}
+              </span>
+              {format(Math.abs(diff)) !== '0' && (
+                <span
+                  className={`flex items-center gap-[12px] text-[36px] ${diff < 0 ? 'text-red-300' : 'text-accent'}`}
+                >
+                  <DiffIcon className="size-[40px] shrink-0" />
+                  {diff < 0 ? '-' : '+'}
+                  {format(Math.abs(diff))} {unit}
                 </span>
-                <span className="text-4xl text-muted">{label}</span>
-              </div>
+              )}
             </div>
           );
         })}

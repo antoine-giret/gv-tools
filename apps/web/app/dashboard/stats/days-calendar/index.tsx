@@ -8,63 +8,14 @@ import { SharePrompt } from '../hooks/share-prompt';
 import { TValues } from '../types';
 
 import { Calendar } from './calendar';
+import { DaysCalendarDescription } from './description';
 import { CalendarExport } from './export';
 import { Legend } from './legend';
-
-function DaysCalendarDescription({
-  period,
-  values: { maxActiveDaysInARow, currentActiveDaysInARow },
-}: {
-  period: TPeriod;
-  values: TValues;
-}) {
-  if (!maxActiveDaysInARow) return null;
-
-  // The current streak is only computed for the current year.
-  const isYear = period.type === 'year';
-  const periodLabel = isYear ? 'cette année' : 'ce mois-ci';
-  const isBest = currentActiveDaysInARow === maxActiveDaysInARow;
-  const daysForBest = maxActiveDaysInARow - currentActiveDaysInARow + 1;
-
-  return (
-    <>
-      <p className="text-muted">
-        {currentActiveDaysInARow > 0 ? (
-          <>
-            <span className={isBest ? 'font-semibold text-foreground' : ''}>
-              {currentActiveDaysInARow} {currentActiveDaysInARow > 1 ? 'jours' : 'jour'}
-            </span>{' '}
-            {currentActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} en cours
-            {isBest ? " (meilleure série de l'année 🔥)" : ''}
-          </>
-        ) : (
-          <>
-            Meilleure série de{' '}
-            <span className="font-semibold text-foreground">
-              {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
-            </span>{' '}
-            {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel} 🔥
-          </>
-        )}
-      </p>
-      {isYear && !isBest && (
-        <p className="text-muted">
-          Plus que {daysForBest} {daysForBest > 1 ? 'jours' : 'jour'} pour dépasser le record de{' '}
-          <span className="font-semibold text-foreground">
-            {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
-          </span>{' '}
-          réalisé cette année 🔥
-        </p>
-      )}
-    </>
-  );
-}
 
 export function DaysCalendar({ period, values }: { period: TPeriod; values: TValues | undefined }) {
   const [downloading, setDownloading] = useState(false);
   const {
-    title: exportTitle,
-    subtitle: exportSubtitle,
+    subtitle: exportPeriod,
     setExportRef,
     pendingShare,
   } = useExport({ ready: true, title: 'calendrier', period, setDownloading });
@@ -95,9 +46,8 @@ export function DaysCalendar({ period, values }: { period: TPeriod; values: TVal
       {values && downloading && (
         <CalendarExport
           period={period}
+          periodLabel={exportPeriod}
           ref={setExportRef}
-          subtitle={exportSubtitle}
-          title={exportTitle}
           values={values}
         />
       )}

@@ -76,11 +76,11 @@ export function Calendar({
 
   return (
     <div
-      className={`w-full grid gap-1 ${isMonth ? 'grid-cols-7 max-w-md' : 'grid-cols-28'} ${exported ? 'dark text-foreground' : ''}`}
+      className={`w-full grid ${isMonth ? 'grid-cols-7' : 'grid-cols-28'} ${exported ? (isMonth ? 'gap-[12px]' : 'gap-[5px]') : `gap-1 ${isMonth ? 'max-w-md' : ''}`}`}
     >
       {headers.map(({ key, label }) => (
         <div className="flex justify-center" key={key}>
-          <span className={exported ? 'text-xl' : 'text-xs text-muted'}>{label}</span>
+          <span className={`text-muted ${exported ? 'text-[28px]' : 'text-xs'}`}>{label}</span>
         </div>
       ))}
       {fakeDays.map((_, index) => (
@@ -109,7 +109,7 @@ export function Calendar({
             position="bottom"
           >
             <div
-              className={`aspect-square rounded-sm flex items-center justify-center ${exported ? 'text-2xl' : 'text-xs'} ${getShade(distance)} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''}`}
+              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${getShade(distance)} ${index === recordIndex ? (exported ? `border-record ${isMonth ? 'border-[8px]' : 'border-[3px]'}` : 'ring-3 ring-inset ring-record') : ''}`}
             >
               {isMonth && date}
             </div>

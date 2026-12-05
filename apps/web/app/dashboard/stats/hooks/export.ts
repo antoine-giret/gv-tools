@@ -162,5 +162,5 @@ export function useExport({
     };
   }, [exportRef, ready]);
 
-  return { title: 'Mon activité vélo', subtitle, setExportRef, pendingShare };
+  return { subtitle, setExportRef, pendingShare };
 }

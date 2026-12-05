@@ -1,7 +1,6 @@
 import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { TPeriod } from '@repo/models';
 import { useEffect, useState } from 'react';
-import { match } from 'ts-pattern';
 
 import { Button, Skeleton } from '../../../components';
 import { useExport } from '../hooks/export';
@@ -9,35 +8,11 @@ import { SharePrompt } from '../hooks/share-prompt';
 import { statsMap, TValues } from '../types';
 
 import { DistanceChart } from './chart';
+import { getComparison } from './comparison';
 import { DistanceExport } from './export';
 import { DistanceHeader } from './header';
 
 const { format: formatDistance } = statsMap.distance;
-
-// Mirrors how the page builds the previous period: same month or year one year earlier, cut at today's date for the current one.
-function getComparison(period: TPeriod, distance: number, prevDistance: number | undefined) {
-  if (period.type === 'allTime') return 'parcourus depuis le début.';
-  if (prevDistance === undefined) return 'parcourus.';
-
-  const year = period.startDate.getFullYear();
-  const isCurrent = period.endDate.getTime() > Date.now();
-  const reference = match(period.type)
-    .with('week', () => 'que la semaine précédente')
-    .with(
-      'month',
-      () =>
-        `qu'en ${new Intl.DateTimeFormat('fr', { month: 'long' }).format(period.startDate)} ${year - 1}`,
-    )
-    .with('year', () => `qu'en ${year - 1}`)
-    .exhaustive();
-  const suffix = isCurrent && period.type !== 'week' ? ' à la même date' : '';
-  const diff = distance - prevDistance;
-  const formattedDiff = formatDistance(Math.abs(diff));
-
-  if (formattedDiff === '0') return `parcourus, autant ${reference}${suffix}.`;
-
-  return `parcourus, soit ${formattedDiff} km de ${diff > 0 ? 'plus' : 'moins'} ${reference}${suffix}.`;
-}
 
 export function Distance({
   period,
@@ -51,8 +26,7 @@ export function Distance({
   const [downloading, setDownloading] = useState(false);
   const [chartReady, setChartReady] = useState(false);
   const {
-    title: exportTitle,
-    subtitle: exportSubtitle,
+    subtitle: exportPeriod,
     setExportRef,
     pendingShare,
   } = useExport({ ready: chartReady, title: 'distance', period, setDownloading });
@@ -95,10 +69,10 @@ export function Distance({
       {values && downloading && (
         <DistanceExport
           period={period}
+          periodLabel={exportPeriod}
+          prevValues={prevValues}
           ref={setExportRef}
           setReady={setChartReady}
-          subtitle={exportSubtitle}
-          title={exportTitle}
           values={values}
         />
       )}
