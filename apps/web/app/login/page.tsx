@@ -14,15 +14,7 @@ export default function LoginPage() {
     <GuestPage>
       <div className="flex flex-col items-center justify-center grow p-6">
         <div className="w-100 max-w-full flex flex-col items-center gap-6">
-          <Image priority alt="" className="dark:hidden" height={72} src="/logo.png" width={72} />
-          <Image
-            priority
-            alt=""
-            className="hidden dark:block"
-            height={72}
-            src="/logo-dark.png"
-            width={72}
-          />
+          <Image priority alt="" height={72} src="/logo.png" width={72} />
           <h1 className="font-display text-5xl font-extrabold leading-none text-center">
             Mon activité vélo
           </h1>
