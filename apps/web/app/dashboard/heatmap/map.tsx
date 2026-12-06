@@ -1,28 +1,20 @@
 'use client';
 
 import { GeoJSONSource, LngLatBounds, Map as MaplibreMap, PaddingOptions } from 'maplibre-gl';
-import {
-  ChangeEvent,
-  forwardRef,
-  Ref,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { useTheme } from 'next-themes';
+import { forwardRef, Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 import { getBounds } from '../../utils/map';
 
-import { Legend } from './legend';
-import { LegendControl } from './legend-control';
-import { layers, TLayer } from './types';
+import { TLayer } from './types';
 
 const tracesSourceId = 'traces';
 const tracesLayerId = 'traces';
 const tilesSourceId = 'tiles';
 const tilesLayerId = 'tiles';
 const newTilesLayerId = 'new-tiles';
+
+const tileColors = { explored: '#10b981', largestArea: '#f2c230' };
 
 export type TMapRef = {
   getBounds: () => LngLatBounds | undefined;
@@ -38,8 +30,6 @@ function MapRender(
     h3Collection,
     selectedLayers,
     setReady,
-    onChangeLayer,
-    layersLabels,
   }: {
     exported?: boolean;
     h3Collection: GeoJSON.FeatureCollection<GeoJSON.Polygon> | undefined;
@@ -49,14 +39,14 @@ function MapRender(
     selectedLayers: TLayer[];
     setReady?: (ready: boolean) => void;
     tracesCollection: GeoJSON.FeatureCollection<GeoJSON.LineString> | undefined;
-    onChangeLayer?: (event: ChangeEvent<HTMLInputElement>) => void;
-    layersLabels?: { [key in TLayer]: string };
   },
   ref: Ref<TMapRef>,
 ) {
   const [mapInitialized, setMapInitialized] = useState(false);
-  const [legendContent, setLegendContent] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<MaplibreMap>(null);
+  const { resolvedTheme } = useTheme();
+  // Exports always use the dark palette, like the other exported images
+  const dark = exported || resolvedTheme === 'dark';
 
   useImperativeHandle(ref, () => ({ getBounds: () => mapRef.current?.getBounds() }));
 
@@ -65,7 +55,7 @@ function MapRender(
       if (!mapRef.current) {
         mapRef.current = new MaplibreMap({
           container: mapId,
-          style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+          style: `https://basemaps.cartocdn.com/gl/${dark ? 'dark-matter' : 'positron'}-gl-style/style.json`,
           bounds: initialBounds ?? [-4.8146088, 42.3333482, 8.172476, 51.074681],
           fitBoundsOptions: { padding: padding ?? 50 },
           canvasContextAttributes: {
@@ -108,8 +98,8 @@ function MapRender(
             'fill-color': [
               'case',
               ['boolean', ['get', 'isInLargestArea'], false],
-              '#ec4899',
-              '#00bc7d',
+              tileColors.largestArea,
+              tileColors.explored,
             ],
             'fill-opacity': 0.5,
           },
@@ -117,7 +107,7 @@ function MapRender(
         'waterway_label',
       );
 
-      // Fill layers have no outline width, so new tiles get their own line layer
+      // Fill layers have no outline width, so new tiles get their own line layer, in the ink color so they stand out by shape and not by hue alone
       mapRef.current.addLayer(
         {
           id: newTilesLayerId,
@@ -129,12 +119,7 @@ function MapRender(
             'line-join': 'round',
           },
           paint: {
-            'line-color': [
-              'case',
-              ['boolean', ['get', 'isInLargestArea'], false],
-              '#ec4899',
-              '#00bc7d',
-            ],
+            'line-color': dark ? '#e4eae6' : '#1e2622',
             'line-width': 2,
           },
         },
@@ -152,8 +137,8 @@ function MapRender(
             'line-cap': 'round',
           },
           paint: {
-            'line-color': '#00bc7d',
-            'line-opacity': 0.5,
+            'line-color': tileColors.explored,
+            'line-opacity': 0.6,
             'line-width': 5,
           },
         },
@@ -164,13 +149,6 @@ function MapRender(
     function handleLoad() {
       initSources();
       initLayers();
-
-      if (!exported && onChangeLayer && layersLabels) {
-        const legendControl = new LegendControl();
-        mapRef.current?.addControl(legendControl, 'top-right');
-        setLegendContent(legendControl.legendContent);
-      }
-
       setMapInitialized(true);
     }
 
@@ -181,10 +159,10 @@ function MapRender(
       mapRef.current?.off('load', handleLoad);
       mapRef.current?.remove();
       mapRef.current = null;
-      setLegendContent(null);
       setMapInitialized(false);
     };
-  }, []);
+    // The basemap follows the theme: the map is created again when it changes
+  }, [dark]);
 
   useEffect(() => {
     async function updateSource(
@@ -248,27 +226,21 @@ function MapRender(
   }, [mapInitialized, selectedLayers]);
 
   return (
-    <>
-      <div className={`grow relative ${exported ? '' : 'min-h-[400px]'}`} id={mapId}>
-        {!exported && !tracesCollection && (
-          <div className="absolute top-0 left-0 w-full h-full bg-black/70 flex items-center justify-center z-100">
-            <div className="inline-block w-10 h-10 border-5 border-b-transparent border-emerald-500 rounded-full box-border animate-spin" />
+    <div
+      className={`grow relative ${exported ? '' : 'min-h-[400px] overflow-hidden rounded-md border border-line'}`}
+      id={mapId}
+    >
+      {!exported && !tracesCollection && (
+        <div className="absolute inset-0 z-100 flex items-center justify-center bg-background/70">
+          <div
+            className="box-border size-10 animate-spin rounded-full border-5 border-accent border-b-transparent"
+            role="status"
+          >
+            <span className="sr-only">Chargement de la carte</span>
           </div>
-        )}
-      </div>
-      {legendContent &&
-        onChangeLayer &&
-        layersLabels &&
-        createPortal(
-          <Legend
-            layers={layers}
-            layersLabels={layersLabels}
-            onChangeLayer={onChangeLayer}
-            selectedLayers={selectedLayers}
-          />,
-          legendContent,
-        )}
-    </>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,71 +1,61 @@
-'use client';
+import { layers, TLayer } from './types';
 
-import { ChangeEvent } from 'react';
+const swatches: { [key in TLayer]: string } = {
+  traces: 'h-1.5 w-6 rounded-full bg-accent-fill',
+  tiles: 'size-4 rounded-sm bg-accent-fill/60',
+};
 
-import { LayerCheckbox } from './layer-checkbox';
-import { TLayer } from './types';
-
-interface LegendItemProps {
-  icon: React.ReactNode;
-  label: string;
-}
-
-export function LegendItem({ icon, label }: LegendItemProps) {
-  return (
-    <div className="flex items-center gap-3">
-      {icon}
-      <p className="text-xs text-black dark:text-white">{label}</p>
-    </div>
-  );
-}
-
-interface LegendProps {
-  selectedLayers: TLayer[];
-  onChangeLayer: (event: ChangeEvent<HTMLInputElement>) => void;
-  layers: readonly TLayer[];
+export function Legend({
+  layersLabels,
+  selectedLayers,
+  showNewZones,
+  toggleLayer,
+}: {
   layersLabels: { [key in TLayer]: string };
-}
-
-export function Legend({ selectedLayers, onChangeLayer, layers, layersLabels }: LegendProps) {
+  selectedLayers: TLayer[];
+  showNewZones: boolean;
+  toggleLayer: (layer: TLayer) => void;
+}) {
   return (
-    <div className="p-4 bg-white dark:bg-gray-800 rounded text-sm w-64">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3">
-          {layers.map((key) => {
-            const active = selectedLayers.includes(key);
+    <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+      <div aria-label="Calques affichés" className="flex flex-wrap gap-2" role="group">
+        {layers.map((key) => {
+          const active = selectedLayers.includes(key);
 
-            return (
-              <div className="flex flex-col gap-3" key={key}>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  {key === 'traces' ? (
-                    <div className="w-4 h-1 bg-emerald-300 rounded flex-shrink-0" />
-                  ) : (
-                    <div className="w-4 h-4 bg-emerald-500 rounded-sm flex-shrink-0" />
-                  )}
-                  <span className="grow text-sm font-medium text-black dark:text-white">
-                    {layersLabels[key]}
-                  </span>
-                  <LayerCheckbox checked={active} onChange={onChangeLayer} value={key} />
-                </label>
-                {key === 'tiles' && (
-                  <div className="flex flex-col gap-2 pl-3 border-l border-l-white/10">
-                    <LegendItem
-                      icon={<div className="w-4 h-4 bg-pink-500 rounded-sm flex-shrink-0" />}
-                      label="Plus grand super hexa"
-                    />
-                    <LegendItem
-                      icon={
-                        <div className="w-4 h-4 rounded-sm flex-shrink-0 border-2 border-t-emerald-300 border-l-emerald-300 border-b-pink-300 border-r-pink-300" />
-                      }
-                      label="Nouvelles zones débloquées"
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+          return (
+            <button
+              aria-pressed={active}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-4 outline-offset-2 outline-accent focus-visible:outline-2 ${active ? 'border-accent bg-surface font-semibold' : 'border-line text-muted hover:bg-subtle'}`}
+              key={key}
+              onClick={() => toggleLayer(key)}
+              type="button"
+            >
+              <span
+                aria-hidden="true"
+                className={`shrink-0 ${swatches[key]} ${active ? '' : 'opacity-40'}`}
+              />
+              {layersLabels[key]}
+            </button>
+          );
+        })}
       </div>
+      {selectedLayers.includes('tiles') && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-4 shrink-0 rounded-sm bg-record/70" />
+            Plus grand super hexa
+          </span>
+          {showNewZones && (
+            <span className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="size-4 shrink-0 rounded-sm border-2 border-foreground bg-accent-fill/60"
+              />
+              Nouvelles zones
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

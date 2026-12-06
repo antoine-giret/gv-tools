@@ -1,10 +1,15 @@
 import { TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 import { useMemo } from 'react';
 
-import { Card } from '../../../components';
 import { weekDays, weekDaysMap } from '../../stats/types';
 
-import { Day } from './day';
+import { Day, statusStyles, TCommuteStatus } from './day';
+
+const legend: Array<{ status: TCommuteStatus; label: string }> = [
+  { status: 'validated', label: 'Validé' },
+  { status: 'candidate', label: 'À valider' },
+  { status: 'missing', label: 'Non détecté' },
+];
 
 export function Calendar({
   period,
@@ -40,34 +45,17 @@ export function Calendar({
 
     return days;
   }, [period]);
-  const nextMonthDays = useMemo(() => {
-    const lastDay = period.endDate.getDay();
-
-    return new Array(lastDay === 0 ? 0 : 7 - lastDay).fill(null).map((_, index) => {
-      const date = new Date(period.endDate);
-      date.setDate(date.getDate() + index + 1);
-      const key = date.toISOString().split('T')[0];
-
-      return { key, date };
-    });
-  }, [period]);
 
   return (
-    <Card>
-      <div className="grid grid-cols-7 gap-3 p-3">
-        {weekDays.map((index) => {
-          const { shortLabel } = weekDaysMap[index];
-
-          return (
-            <div className="flex flex-col items-center gap-2" key={index}>
-              <span className="text-sm font-bold text-black dark:text-white capitalize">
-                {shortLabel}
-              </span>
-            </div>
-          );
-        })}
-        {prevMonthDays.map((day) => (
-          <Day inAnotherMonth day={day} key={day.key} />
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-7 gap-x-1.5 gap-y-3">
+        {weekDays.map((index) => (
+          <span className="text-center text-sm text-muted capitalize" key={index}>
+            {weekDaysMap[index].shortLabel}
+          </span>
+        ))}
+        {prevMonthDays.map(({ key }) => (
+          <div key={key} />
         ))}
         {days.map((day) => (
           <Day
@@ -80,10 +68,25 @@ export function Calendar({
             key={day.key}
           />
         ))}
-        {nextMonthDays.map((day) => (
-          <Day inAnotherMonth day={day} key={day.key} />
-        ))}
       </div>
-    </Card>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+        <span>Pour chaque jour ouvré, l'aller puis le retour :</span>
+        {legend.map(({ status, label }) => {
+          const { className, Icon } = statusStyles[status];
+
+          return (
+            <span className="flex items-center gap-2" key={status}>
+              <span
+                aria-hidden="true"
+                className={`flex size-5 items-center justify-center rounded-sm text-xs font-semibold ${className}`}
+              >
+                {Icon ? <Icon className="size-3" /> : '?'}
+              </span>
+              {label}
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }
