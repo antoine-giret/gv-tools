@@ -1,4 +1,4 @@
-import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
+import { ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { useState } from 'react';
 
@@ -34,7 +34,7 @@ export function DaysCalendar({ period, values }: { period: TPeriod; values: TVal
           </div>
           <Button
             disabled={!values || downloading}
-            Icon={ArrowUpTrayIcon}
+            Icon={ShareNetworkIcon}
             label="Exporter le calendrier"
             onClick={() => setDownloading(true)}
             variant="outlined"

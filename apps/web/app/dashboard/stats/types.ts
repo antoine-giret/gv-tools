@@ -1,10 +1,5 @@
-import {
-  ArrowPathRoundedSquareIcon,
-  CalendarDaysIcon,
-  ClockIcon,
-  PlayPauseIcon,
-} from '@heroicons/react/24/outline';
-import { JSX, SVGProps } from 'react';
+import type { Icon as TIcon } from '@phosphor-icons/react';
+import { PathIcon, CalendarDotsIcon, ClockIcon, BicycleIcon } from '@phosphor-icons/react/ssr';
 
 import { formatNumber } from '../../utils/stats';
 
@@ -15,19 +10,19 @@ export type TStat = (typeof stats)[number];
 export const statsMap: {
   [key in TStat]: {
     format: (value: number) => string;
-    Icon: ((props: SVGProps<SVGSVGElement>) => JSX.Element) | typeof CalendarDaysIcon;
+    Icon: TIcon;
     label: string;
     unit: string;
   };
 } = {
   activeDays: {
-    Icon: CalendarDaysIcon,
+    Icon: CalendarDotsIcon,
     label: 'actifs',
     unit: 'jours',
     format: formatNumber,
   },
   distance: {
-    Icon: ArrowPathRoundedSquareIcon,
+    Icon: PathIcon,
     label: 'parcourus',
     unit: 'km',
     format: (value) =>
@@ -40,7 +35,7 @@ export const statsMap: {
     format: (value) => `${formatNumber(Math.round(value / 3600))}`,
   },
   journeys: {
-    Icon: PlayPauseIcon,
+    Icon: BicycleIcon,
     label: 'effectués',
     unit: 'trajets',
     format: formatNumber,

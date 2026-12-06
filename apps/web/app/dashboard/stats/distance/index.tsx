@@ -1,4 +1,4 @@
-import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
+import { ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { useEffect, useState } from 'react';
 
@@ -57,7 +57,7 @@ export function Distance({
           </div>
           <Button
             disabled={!values || downloading}
-            Icon={ArrowUpTrayIcon}
+            Icon={ShareNetworkIcon}
             label="Exporter la distance"
             onClick={() => setDownloading(true)}
             variant="outlined"

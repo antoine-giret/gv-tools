@@ -1,4 +1,4 @@
-import { ChevronLeftIcon } from '@heroicons/react/24/solid';
+import type { Icon as TIcon } from '@phosphor-icons/react';
 
 export function Button({
   disabled,
@@ -8,7 +8,7 @@ export function Button({
   ...props
 }: {
   disabled?: boolean;
-  Icon?: typeof ChevronLeftIcon;
+  Icon?: TIcon;
   label: string;
   variant?: 'text' | 'outlined' | 'contained';
 } & ({ href: string } | { onClick: () => void } | { type: 'submit' })) {

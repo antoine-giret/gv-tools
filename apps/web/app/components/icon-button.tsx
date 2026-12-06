@@ -1,4 +1,4 @@
-import { ChevronLeftIcon } from '@heroicons/react/24/solid';
+import type { Icon as TIcon } from '@phosphor-icons/react';
 
 export function IconButton({
   disabled,
@@ -7,7 +7,7 @@ export function IconButton({
   ...props
 }: {
   disabled?: boolean;
-  Icon: typeof ChevronLeftIcon;
+  Icon: TIcon;
   label: string;
 } & ({ href: string } | { onClick: () => void })) {
   const className = `rounded-full flex items-center justify-center h-9 w-9 ${disabled ? 'pointer-events-none' : 'hover:bg-subtle focus:bg-subtle'} focus-visible:outline-2 outline-offset-2 outline-accent cursor-pointer`;

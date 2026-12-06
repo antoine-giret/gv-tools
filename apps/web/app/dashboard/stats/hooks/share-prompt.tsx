@@ -1,4 +1,4 @@
-import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
+import { ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 
 import { Button } from '../../../components';
 
@@ -18,7 +18,7 @@ export function SharePrompt({ share, dismiss }: TPendingShare) {
       <p>Votre image est prête.</p>
       <div className="flex gap-2">
         <Button label="Annuler" onClick={dismiss} variant="text" />
-        <Button Icon={ArrowUpTrayIcon} label="Partager" onClick={share} />
+        <Button Icon={ShareNetworkIcon} label="Partager" onClick={share} />
       </div>
     </div>
   );

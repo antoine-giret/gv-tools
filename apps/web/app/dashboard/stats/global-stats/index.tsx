@@ -1,8 +1,4 @@
-import {
-  ArrowTrendingUpIcon,
-  ArrowTrendingDownIcon,
-  ArrowUpTrayIcon,
-} from '@heroicons/react/24/solid';
+import { TrendUpIcon, TrendDownIcon, ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 
 import { Button, Skeleton, StatCard } from '../../../components';
@@ -36,7 +32,7 @@ export function GlobalStats({
       <div className="flex justify-end">
         <Button
           disabled={!values || downloading}
-          Icon={ArrowUpTrayIcon}
+          Icon={ShareNetworkIcon}
           label="Exporter le résumé"
           onClick={() => setDownloading(true)}
           variant="outlined"
@@ -71,9 +67,9 @@ export function GlobalStats({
                       className={`h-6 flex items-center gap-2 text-sm ${diff < 0 ? 'text-red-700 dark:text-red-300' : 'text-accent'}`}
                     >
                       {diff < 0 ? (
-                        <ArrowTrendingDownIcon className="size-4 shrink-0" />
+                        <TrendDownIcon className="size-4 shrink-0" />
                       ) : (
-                        <ArrowTrendingUpIcon className="size-4 shrink-0" />
+                        <TrendUpIcon className="size-4 shrink-0" />
                       )}
                       <span className="truncate">
                         {diff < 0 ? '-' : '+'}

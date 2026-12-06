@@ -1,7 +1,6 @@
 'use client';
 
-import { InformationCircleIcon } from '@heroicons/react/24/outline';
-import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
+import { InfoIcon, ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 import { LngLatBounds } from 'maplibre-gl';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -123,7 +122,7 @@ export default function HeatmapPage() {
           {isSyncing && (
             <Card>
               <div className="flex items-center gap-3 p-4" role="status">
-                <InformationCircleIcon aria-hidden="true" className="size-5 shrink-0 text-accent" />
+                <InfoIcon aria-hidden="true" className="size-5 shrink-0 text-accent" />
                 <p>
                   Synchronisation des données en cours. Les zones explorées seront mises à jour une
                   fois la synchronisation terminée.
@@ -168,7 +167,7 @@ export default function HeatmapPage() {
                     selectedLayers.length === 0 ||
                     downloading
                   }
-                  Icon={ArrowUpTrayIcon}
+                  Icon={ShareNetworkIcon}
                   label="Exporter la heatmap"
                   onClick={() => {
                     seMapToDownloadBounds(mapRef.current?.getBounds());
