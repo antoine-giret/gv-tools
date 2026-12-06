@@ -45,7 +45,8 @@ export function Button({
 
   return (
     <div className={rippleClassName}>
-      <button className={className} disabled={disabled} {...props}>
+      {/* Not a submit button inside a form unless asked */}
+      <button className={className} disabled={disabled} type="button" {...props}>
         {Icon && <Icon className={iconClassName} />}
         {label}
       </button>

@@ -3,8 +3,6 @@ import { TCommuteToWorkOccurence } from '@repo/models';
 
 import { Skeleton, Tooltip } from '../../../components';
 
-export const workDays = [1, 2, 3, 4, 5];
-
 export type TCommuteStatus = 'validated' | 'candidate' | 'missing';
 
 // Occurrences are sorted with the validated ones first, then the candidates
@@ -27,14 +25,14 @@ export const statusStyles: {
 export function Day({
   commuteToWorkOccurrencesMap,
   day: { date },
+  workDay,
 }: {
   commuteToWorkOccurrencesMap:
     | { homeToWork: TCommuteToWorkOccurence[]; workToHome: TCommuteToWorkOccurence[] }
     | undefined;
   day: { date: Date; key: string };
+  workDay: boolean;
 }) {
-  const workDay = workDays.includes(date.getDay());
-
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className={`text-sm ${workDay ? '' : 'text-muted'}`}>{date.getDate()}</span>

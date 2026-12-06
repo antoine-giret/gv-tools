@@ -1,10 +1,15 @@
 import { TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 
 import { Skeleton } from '../../components';
+import { getWeekdays, TFmdConfig } from '../../utils/fmd';
 
-import { getCommuteStatus, workDays } from './calendar/day';
+import { getCommuteStatus } from './calendar/day';
 
-function getCounts(period: TPeriod, occurrencesMap: TCommuteToWorkOccurencesMap) {
+function getCounts(
+  period: TPeriod,
+  occurrencesMap: TCommuteToWorkOccurencesMap,
+  configs: TFmdConfig[] | undefined,
+) {
   let workingDays = 0;
   let validated = 0;
   let candidates = 0;
@@ -12,9 +17,10 @@ function getCounts(period: TPeriod, occurrencesMap: TCommuteToWorkOccurencesMap)
 
   // Same days and same status as the calendar: holidays are not taken out
   while (day.getTime() <= period.endDate.getTime()) {
-    if (workDays.includes(day.getDay())) {
+    const key = day.toISOString().split('T')[0] as string;
+    if (getWeekdays(configs, key).includes(day.getDay())) {
       ++workingDays;
-      const occurrences = occurrencesMap[day.toISOString().split('T')[0]];
+      const occurrences = occurrencesMap[key];
       for (const direction of ['homeToWork', 'workToHome'] as const) {
         const status = occurrences ? getCommuteStatus(occurrences[direction]) : 'missing';
         if (status === 'validated') ++validated;
@@ -28,9 +34,11 @@ function getCounts(period: TPeriod, occurrencesMap: TCommuteToWorkOccurencesMap)
 }
 
 export function FMDHero({
+  configs,
   occurrencesMap,
   period,
 }: {
+  configs: TFmdConfig[] | undefined;
   occurrencesMap: TCommuteToWorkOccurencesMap | undefined;
   period: TPeriod;
 }) {
@@ -42,7 +50,7 @@ export function FMDHero({
       </div>
     );
 
-  const { workingDays, validated, candidates } = getCounts(period, occurrencesMap);
+  const { workingDays, validated, candidates } = getCounts(period, occurrencesMap, configs);
   const month = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }).format(
     period.startDate,
   );
@@ -54,7 +62,7 @@ export function FMDHero({
       </p>
       <p className="max-w-[34em] text-xl">
         {validated > 1 ? 'trajets vélotaf validés' : 'trajet vélotaf validé'} en {month}, sur{' '}
-        {workingDays} jours ouvrés.
+        {workingDays} jours applicables.
         {candidates > 0 &&
           ` ${candidates} ${candidates > 1 ? 'trajets restent' : 'trajet reste'} à valider.`}
       </p>
