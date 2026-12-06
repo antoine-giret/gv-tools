@@ -66,7 +66,8 @@ export function PeriodSelector({
       })
       .with('month', () => {
         startDate.setMonth(startDate.getMonth() - 1);
-        endDate.setMonth(endDate.getMonth() - 1);
+        // Last day of the new month: shifting the end date would turn 31 into the 1st of the next month
+        endDate.setFullYear(startDate.getFullYear(), startDate.getMonth() + 1, 0);
       })
       .with('year', () => {
         startDate.setFullYear(startDate.getFullYear() - 1);
@@ -96,7 +97,8 @@ export function PeriodSelector({
       })
       .with('month', () => {
         startDate.setMonth(startDate.getMonth() + 1);
-        endDate.setMonth(endDate.getMonth() + 1);
+        // Last day of the new month: shifting the end date would turn 31 into the 1st of the next month
+        endDate.setFullYear(startDate.getFullYear(), startDate.getMonth() + 1, 0);
       })
       .with('year', () => {
         startDate.setFullYear(startDate.getFullYear() + 1);

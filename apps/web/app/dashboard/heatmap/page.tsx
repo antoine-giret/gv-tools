@@ -3,7 +3,7 @@
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
 import { ArrowUpTrayIcon } from '@heroicons/react/24/solid';
 import { LngLatBounds } from 'maplibre-gl';
-import { ChangeEvent, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Card, PeriodSelector } from '../../components';
 import { EmptyState } from '../../components/empty-state';
@@ -20,7 +20,8 @@ import { useExport } from '../stats/hooks/export';
 import { SharePrompt } from '../stats/hooks/share-prompt';
 
 import { HeatmapExport } from './export';
-import { HeatmapStats } from './heatmap-stats';
+import { HeatmapHero } from './hero';
+import { Legend } from './legend';
 import { Map, TMapRef } from './map';
 import { TLayer } from './types';
 
@@ -101,15 +102,9 @@ export default function HeatmapPage() {
       traces: 'Traces',
     };
   }, []);
-  function handleChangeLayer({ currentTarget: { value, checked } }: ChangeEvent<HTMLInputElement>) {
-    const layer = value as TLayer;
-
+  function toggleLayer(layer: TLayer) {
     selectLayers((current) =>
-      checked
-        ? current.includes(layer)
-          ? current
-          : [...current, layer]
-        : current.filter((key) => key !== layer),
+      current.includes(layer) ? current.filter((key) => key !== layer) : [...current, layer],
     );
   }
 
@@ -118,45 +113,17 @@ export default function HeatmapPage() {
       <PrivatePage>
         <div className="flex flex-col items-stretch gap-12 grow @container">
           <div className="flex flex-col gap-6 shrink-0">
-            <h1 className="text-lg font-bold">Ma heatmap</h1>
-            <div className="flex flex-col @2xl:flex-row gap-6 items-stretch @2xl:items-center justify-between">
-              <PeriodSelector
-                period={period}
-                periodTypes={['month', 'year', 'allTime']}
-                setPeriod={setPeriod}
-              />
-              {!isEmpty && (
-                <div className="flex justify-end">
-                  <Button
-                    disabled={
-                      !stats ||
-                      isFetching ||
-                      !tracesCollection ||
-                      !h3Collection ||
-                      (selectedLayers.includes('tiles') &&
-                        period.type !== 'allTime' &&
-                        !newH3Indexes) ||
-                      selectedLayers.length === 0 ||
-                      downloading
-                    }
-                    Icon={ArrowUpTrayIcon}
-                    label="Exporter"
-                    onClick={() => {
-                      seMapToDownloadBounds(mapRef.current?.getBounds());
-                      setDownloading(true);
-                    }}
-                  />
-                </div>
-              )}
-            </div>
+            <h1 className="font-display text-xl font-semibold text-muted">Ma heatmap</h1>
+            <PeriodSelector
+              period={period}
+              periodTypes={['month', 'year', 'allTime']}
+              setPeriod={setPeriod}
+            />
           </div>
           {isSyncing && (
             <Card>
               <div className="flex items-center gap-3 p-4" role="status">
-                <InformationCircleIcon
-                  aria-hidden="true"
-                  className="size-5 shrink-0 text-emerald-500 dark:text-emerald-300"
-                />
+                <InformationCircleIcon aria-hidden="true" className="size-5 shrink-0 text-accent" />
                 <p>
                   Synchronisation des données en cours. Les zones explorées seront mises à jour une
                   fois la synchronisation terminée.
@@ -182,21 +149,49 @@ export default function HeatmapPage() {
             <EmptyState period={period} />
           ) : (
             <>
-              <HeatmapStats
-                distance={stats?.distance}
-                exploredZones={h3Indexes?.size}
-                newZones={newH3Indexes?.size}
-                showNewZones={period.type !== 'allTime'}
-              />
-              <Map
-                h3Collection={h3Collection}
-                layersLabels={layersLabels}
-                mapId="heatmap"
-                onChangeLayer={handleChangeLayer}
-                ref={mapRef}
-                selectedLayers={selectedLayers}
-                tracesCollection={tracesCollection}
-              />
+              <div className="flex flex-wrap items-start justify-between gap-6">
+                <HeatmapHero
+                  distance={stats?.distance}
+                  exploredZones={h3Indexes?.size}
+                  newZones={newH3Indexes?.size}
+                  period={period}
+                />
+                <Button
+                  disabled={
+                    !stats ||
+                    isFetching ||
+                    !tracesCollection ||
+                    !h3Collection ||
+                    (selectedLayers.includes('tiles') &&
+                      period.type !== 'allTime' &&
+                      !newH3Indexes) ||
+                    selectedLayers.length === 0 ||
+                    downloading
+                  }
+                  Icon={ArrowUpTrayIcon}
+                  label="Exporter la heatmap"
+                  onClick={() => {
+                    seMapToDownloadBounds(mapRef.current?.getBounds());
+                    setDownloading(true);
+                  }}
+                  variant="outlined"
+                />
+              </div>
+              <div className="flex grow flex-col gap-4">
+                <Map
+                  h3Collection={h3Collection}
+                  mapId="heatmap"
+                  ref={mapRef}
+                  selectedLayers={selectedLayers}
+                  tracesCollection={tracesCollection}
+                />
+                <Legend
+                  layersLabels={layersLabels}
+                  selectedLayers={selectedLayers}
+                  showNewZones={period.type !== 'allTime' && !!newH3Indexes?.size}
+                  toggleLayer={toggleLayer}
+                />
+              </div>
             </>
           )}
         </div>

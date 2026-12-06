@@ -16,6 +16,7 @@ import { getInitialPeriod } from '../../utils/period';
 import { Calendar } from './calendar';
 import { CompensationCard } from './compensation-card';
 import { ConfigCard } from './config-card';
+import { FMDHero } from './hero';
 
 export default function FMDPage() {
   const [period, setPeriod] = useState(getInitialPeriod('month'));
@@ -96,26 +97,31 @@ export default function FMDPage() {
 
   return (
     <PrivatePage>
-      <div className="flex flex-col items-stretch gap-6 grow">
-        <div className="flex gap-3 items-center justify-between">
-          <h1 className="text-lg font-bold">Forfait Mobilités Durables</h1>
-          <div className="lg:hidden">
-            <IconButton
-              Icon={Cog6ToothIcon}
-              label="Paramètres"
-              onClick={() => {
-                const element = document.getElementById('config-card');
-                if (element) element.scrollIntoView();
-              }}
-            />
+      <div className="flex flex-col items-stretch gap-12 grow @container">
+        <div className="flex flex-col gap-6">
+          <div className="flex gap-3 items-center justify-between">
+            <h1 className="font-display text-xl font-semibold text-muted">
+              Forfait mobilités durables
+            </h1>
+            <div className="lg:hidden">
+              <IconButton
+                Icon={Cog6ToothIcon}
+                label="Mes trajets"
+                onClick={() => {
+                  const element = document.getElementById('config-card');
+                  if (element) element.scrollIntoView();
+                }}
+              />
+            </div>
           </div>
+          <PeriodSelector period={period} periodTypes={['month']} setPeriod={setPeriod} />
         </div>
-        <div className="flex flex-col lg:flex-row gap-6 items-stretch grow">
-          <div className="flex flex-col gap-6 lg:grow">
-            <PeriodSelector period={period} periodTypes={['month']} setPeriod={setPeriod} />
+        <FMDHero occurrencesMap={commuteToWorkOccurrencesMap} period={period} />
+        <div className="flex flex-col lg:flex-row gap-12 items-stretch">
+          <section aria-label="Calendrier des trajets" className="min-w-0 lg:grow">
             <Calendar commuteToWorkOccurrencesMap={commuteToWorkOccurrencesMap} period={period} />
-          </div>
-          <div className="flex flex-col-reverse lg:flex-col gap-6 w-full lg:w-80 shrink-0 lg:border-t-0">
+          </section>
+          <div className="flex flex-col-reverse lg:flex-col gap-12 w-full lg:w-80 shrink-0">
             <ConfigCard commutesToWork={commutesToWork} />
             <CompensationCard />
           </div>

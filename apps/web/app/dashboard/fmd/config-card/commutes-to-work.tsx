@@ -2,7 +2,7 @@ import { BriefcaseIcon, HomeIcon } from '@heroicons/react/24/outline';
 import { TCommuteToWork, TPoint } from '@repo/models';
 import { useMemo } from 'react';
 
-import { Card, Skeleton } from '../../../components';
+import { Skeleton } from '../../../components';
 import { statsMap } from '../../stats/types';
 
 const { format: formatDistance } = statsMap.distance;
@@ -13,8 +13,7 @@ export function CommutesToWork({
   commutesToWork: TCommuteToWork[] | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <span className="text-sm font-bold">Trajets</span>
+    <div className="flex flex-col border-t-2 border-foreground">
       {commutesToWork?.map((commuteToWork, index) => (
         <CommuteToWork
           commuteToWork={commuteToWork}
@@ -39,26 +38,30 @@ export function CommuteToWork({
   const workToHomeDistance = useMemo(() => commuteToWork?.workToHomeDistance, [commuteToWork]);
 
   return (
-    <Card>
-      <div className="flex flex-col gap-2 p-2">
-        {title && <span className="text-sm text-black/70 dark:text-white/70">{title}</span>}
-        <div className="flex flex-col gap-2 mx-2">
-          <Address Icon={HomeIcon} point={home} />
-          <Address Icon={BriefcaseIcon} point={work} />
-          <div className="flex gap-3 justify-end">
-            <Distance distance={homeToWorkDistance} label="Aller" />
-            <Distance distance={workToHomeDistance} label="Retour" />
-          </div>
-        </div>
+    <div className="flex flex-col gap-2 border-b border-line py-4">
+      {title && <span className="text-sm font-semibold text-muted">{title}</span>}
+      <Address Icon={HomeIcon} label="Domicile" point={home} />
+      <Address Icon={BriefcaseIcon} label="Travail" point={work} />
+      <div className="mt-1 grid grid-cols-2 gap-4">
+        <Distance distance={homeToWorkDistance} label="aller" />
+        <Distance distance={workToHomeDistance} label="retour" />
       </div>
-    </Card>
+    </div>
   );
 }
 
-function Address({ Icon, point }: { Icon: typeof HomeIcon; point: TPoint | undefined }) {
+function Address({
+  Icon,
+  label,
+  point,
+}: {
+  Icon: typeof HomeIcon;
+  label: string;
+  point: TPoint | undefined;
+}) {
   return (
     <div className="flex items-center gap-3">
-      <Icon className="size-4 shrink-0 text-black/70 dark:text-white/70" />
+      <Icon aria-label={label} className="size-4 shrink-0 text-muted" role="img" />
       <div className="grow truncate">
         {point ? (
           <span className="text-sm">{point.properties.title}</span>
@@ -72,15 +75,15 @@ function Address({ Icon, point }: { Icon: typeof HomeIcon; point: TPoint | undef
 
 function Distance({ label, distance }: { distance: number | undefined; label: string }) {
   return (
-    <div className="flex gap-1 items-center">
-      <span className="text-sm font-bold">{label}&nbsp;:</span>
+    <div className="flex flex-col">
       {distance ? (
-        <span className="text-sm">{formatDistance(distance)}&nbsp;km</span>
+        <span className="font-display text-2xl font-semibold leading-none">
+          {formatDistance(distance)}&nbsp;km
+        </span>
       ) : (
-        <div className="w-10">
-          <Skeleton size="sm" variant="text" width="w-[100%]" />
-        </div>
+        <Skeleton size="xl" variant="text" width="w-16" />
       )}
+      <span className="text-sm text-muted">{label}</span>
     </div>
   );
 }

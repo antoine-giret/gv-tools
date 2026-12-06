@@ -1,119 +1,91 @@
-import { HomeIcon } from '@heroicons/react/24/outline';
-import { CheckCircleIcon, PlusIcon, QuestionMarkCircleIcon } from '@heroicons/react/24/solid';
+import { CheckIcon, PlusIcon } from '@heroicons/react/24/solid';
 import { TCommuteToWorkOccurence } from '@repo/models';
-import { useMemo } from 'react';
 
-import { Card, Skeleton, Tooltip } from '../../../components';
+import { Skeleton, Tooltip } from '../../../components';
 
-const enableDays = [1, 2, 3, 4, 5];
+export const workDays = [1, 2, 3, 4, 5];
+
+export type TCommuteStatus = 'validated' | 'candidate' | 'missing';
+
+// Occurrences are sorted with the validated ones first, then the candidates
+export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): TCommuteStatus {
+  const occurrence = occurrences.find(({ enabled }) => enabled);
+  if (!occurrence) return 'missing';
+
+  return occurrence.candidate ? 'candidate' : 'validated';
+}
+
+// The three states differ by shape (fill, dashes, outline) and not by color alone
+export const statusStyles: {
+  [key in TCommuteStatus]: { className: string; Icon: typeof CheckIcon | null };
+} = {
+  validated: { className: 'bg-accent-fill text-[#17211c]', Icon: CheckIcon },
+  candidate: { className: 'border-2 border-dashed border-accent text-accent', Icon: null },
+  missing: { className: 'border border-line text-muted', Icon: PlusIcon },
+};
 
 export function Day({
-  inAnotherMonth,
   commuteToWorkOccurrencesMap,
   day: { date },
 }: {
-  commuteToWorkOccurrencesMap?:
+  commuteToWorkOccurrencesMap:
     | { homeToWork: TCommuteToWorkOccurence[]; workToHome: TCommuteToWorkOccurence[] }
     | undefined;
   day: { date: Date; key: string };
-  inAnotherMonth?: boolean;
 }) {
-  const day = useMemo(() => date.getDate(), [date]);
-  const weekDay = useMemo(() => date.getDay(), [date]);
-  const enabled = useMemo(() => enableDays.includes(weekDay), [weekDay]);
-  const homeToWorkOccurrence = useMemo(
-    () =>
-      commuteToWorkOccurrencesMap
-        ? commuteToWorkOccurrencesMap.homeToWork.find(({ enabled }) => enabled) || null
-        : undefined,
-    [commuteToWorkOccurrencesMap],
-  );
-  const workToHomeOccurrence = useMemo(
-    () =>
-      commuteToWorkOccurrencesMap
-        ? commuteToWorkOccurrencesMap.workToHome.find(({ enabled }) => enabled) || null
-        : undefined,
-    [commuteToWorkOccurrencesMap],
-  );
+  const workDay = workDays.includes(date.getDay());
 
   return (
-    <Card>
-      <div
-        className={`flex flex-col p-1 gap-2 ${inAnotherMonth ? 'bg-black/5 dark:bg-white/5 opacity-50' : ''}`}
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className={`text-sm ${workDay ? '' : 'text-muted'}`}>{date.getDate()}</span>
+      {workDay && (
+        <>
+          <CommuteButton
+            direction="aller"
+            status={
+              commuteToWorkOccurrencesMap &&
+              getCommuteStatus(commuteToWorkOccurrencesMap.homeToWork)
+            }
+          />
+          <CommuteButton
+            direction="retour"
+            status={
+              commuteToWorkOccurrencesMap &&
+              getCommuteStatus(commuteToWorkOccurrencesMap.workToHome)
+            }
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+const labels: { [key in TCommuteStatus]: (direction: 'aller' | 'retour') => string } = {
+  validated: (direction) => `Supprimer ${direction === 'aller' ? 'cet aller' : 'ce retour'}`,
+  candidate: (direction) => `Valider ${direction === 'aller' ? 'cet aller' : 'ce retour'}`,
+  missing: (direction) => `Ajouter ${direction === 'aller' ? "l'aller" : 'le retour'} manuellement`,
+};
+
+function CommuteButton({
+  direction,
+  status,
+}: {
+  direction: 'aller' | 'retour';
+  status: TCommuteStatus | undefined;
+}) {
+  if (!status) return <Skeleton height="h-7" variant="rounded" width="w-full" />;
+
+  const { className, Icon } = statusStyles[status];
+  const label = labels[status](direction);
+
+  return (
+    <Tooltip label={label} position="bottom" style={{ display: 'block' }}>
+      <button
+        aria-label={label}
+        className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 ${className}`}
+        type="button"
       >
-        <span className="ml-1 text-sm">{day}</span>
-        {enabled ? (
-          inAnotherMonth ? (
-            <div className="h-[52px]" />
-          ) : (
-            <div className="w-full flex flex-col items-stretch gap-1">
-              {homeToWorkOccurrence !== undefined ? (
-                homeToWorkOccurrence ? (
-                  homeToWorkOccurrence.candidate ? (
-                    <CandidateButton label="Valider cet aller" />
-                  ) : (
-                    <CheckedButton label="Supprimer cet aller" />
-                  )
-                ) : (
-                  <AddButton label="Ajouter l'aller manuellement" />
-                )
-              ) : (
-                <Skeleton height="h-[24px]" variant="rounded" width="w-full" />
-              )}
-              {workToHomeOccurrence !== undefined ? (
-                workToHomeOccurrence ? (
-                  workToHomeOccurrence.candidate ? (
-                    <CandidateButton label="Valider ce retour" />
-                  ) : (
-                    <CheckedButton label="Supprimer ce retour" />
-                  )
-                ) : (
-                  <AddButton label="Ajouter le retour manuellement" />
-                )
-              ) : (
-                <Skeleton height="h-[24px]" variant="rounded" width="w-full" />
-              )}
-            </div>
-          )
-        ) : (
-          <div className="h-[52px] flex items-center justify-center">
-            <HomeIcon className="size-6" />
-          </div>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-function CheckedButton({ label }: { label: string }) {
-  return (
-    <Tooltip label={label} position="bottom">
-      <div className="w-full bg-green-500 rounded-sm">
-        <button className="w-full flex justify-center p-1 hover:bg-black/10 focus:bg-black/20 rounded-sm cursor-pointer">
-          <CheckCircleIcon className="size-4" />
-        </button>
-      </div>
-    </Tooltip>
-  );
-}
-
-function CandidateButton({ label }: { label: string }) {
-  return (
-    <Tooltip label={label} position="bottom">
-      <div className="w-full bg-orange-500 rounded-sm">
-        <button className="w-full flex justify-center p-1 hover:bg-black/10 focus:bg-black/20 rounded-sm cursor-pointer">
-          <QuestionMarkCircleIcon className="size-4" />
-        </button>
-      </div>
-    </Tooltip>
-  );
-}
-
-function AddButton({ label }: { label: string }) {
-  return (
-    <Tooltip label={label} position="bottom">
-      <button className="w-full flex justify-center p-1 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 focus:bg-black/20 focus:dark:bg-white/20 rounded-sm cursor-pointer">
-        <PlusIcon className="size-4" />
+        {Icon ? <Icon aria-hidden="true" className="size-4" /> : '?'}
       </button>
     </Tooltip>
   );

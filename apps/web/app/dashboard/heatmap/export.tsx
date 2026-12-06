@@ -46,18 +46,18 @@ export function HeatmapExport({
   // Same keys as the legend of the map on the page
   const legend = [
     ...(selectedLayers.includes('traces')
-      ? [{ label: 'Traces', swatch: 'h-[10px] w-[40px] rounded-full bg-[#00bc7d]' }]
+      ? [{ label: 'Traces', swatch: 'h-[10px] w-[40px] rounded-full bg-accent-fill' }]
       : []),
     ...(showTiles
       ? [
-          { label: 'Zones explorées', swatch: 'size-[36px] rounded-[6px] bg-[#00bc7d]/60' },
-          { label: 'Plus grand super hexa', swatch: 'size-[36px] rounded-[6px] bg-[#ec4899]/60' },
+          { label: 'Zones explorées', swatch: 'size-[36px] rounded-[6px] bg-accent-fill/60' },
+          { label: 'Plus grand super hexa', swatch: 'size-[36px] rounded-[6px] bg-record/70' },
           ...(newZones
             ? [
                 {
                   label: 'Nouvelles zones',
                   swatch:
-                    'size-[36px] rounded-[6px] border-[5px] border-t-[#00bc7d] border-l-[#00bc7d] border-b-[#ec4899] border-r-[#ec4899]',
+                    'size-[36px] rounded-[6px] border-[5px] border-foreground bg-accent-fill/60',
                 },
               ]
             : []),
