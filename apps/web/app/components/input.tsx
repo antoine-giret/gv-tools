@@ -14,7 +14,7 @@ export function Input({
   onChange: (value: string) => void;
   placeholder: string;
   required?: boolean;
-  type?: 'number';
+  type?: 'number' | 'date';
   value: string;
 }) {
   return (
@@ -32,6 +32,8 @@ export function Input({
         onChange={({ currentTarget: { value } }) => onChange(value)}
         placeholder={placeholder}
         required={required}
+        // Accepts decimal amounts such as 0.25
+        step={type === 'number' ? 'any' : undefined}
         type={type || 'text'}
         value={value}
       />

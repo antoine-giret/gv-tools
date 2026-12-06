@@ -1,6 +1,7 @@
 import { TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 import { useMemo } from 'react';
 
+import { getWeekdays, TFmdConfig } from '../../../utils/fmd';
 import { weekDays, weekDaysMap } from '../../stats/types';
 
 import { Day, statusStyles, TCommuteStatus } from './day';
@@ -13,9 +14,11 @@ const legend: Array<{ status: TCommuteStatus; label: string }> = [
 
 export function Calendar({
   period,
+  configs,
   commuteToWorkOccurrencesMap,
 }: {
   commuteToWorkOccurrencesMap: TCommuteToWorkOccurencesMap | undefined;
+  configs: TFmdConfig[] | undefined;
   period: TPeriod;
 }) {
   const prevMonthDays = useMemo(() => {
@@ -66,11 +69,12 @@ export function Calendar({
             }
             day={day}
             key={day.key}
+            workDay={getWeekdays(configs, day.key).includes(day.date.getDay())}
           />
         ))}
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-        <span>Pour chaque jour ouvré, l'aller puis le retour :</span>
+        <span>Pour chaque jour applicable, l'aller puis le retour :</span>
         {legend.map(({ status, label }) => {
           const { className, Icon } = statusStyles[status];
 

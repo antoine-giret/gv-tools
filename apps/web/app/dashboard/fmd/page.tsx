@@ -1,16 +1,18 @@
 'use client';
 
 import { Cog6ToothIcon } from '@heroicons/react/24/outline';
-import { TCommuteToWork, TCommuteToWorkOccurence, TCommuteToWorkOccurencesMap } from '@repo/models';
+import { TCommuteToWork } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 
 import { IconButton, PeriodSelector } from '../../components';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import {
+  toOccurrencesMap,
   useCommutesToWork,
   useCommutesToWorkOccurrences,
 } from '../../hooks/queries/use-commutes-to-work';
+import { useFmdConfigs } from '../../hooks/queries/use-fmd-configs';
 import { getInitialPeriod } from '../../utils/period';
 
 import { Calendar } from './calendar';
@@ -21,6 +23,7 @@ import { FMDHero } from './hero';
 export default function FMDPage() {
   const [period, setPeriod] = useState(getInitialPeriod('month'));
   const { signedInUser } = useContext(UserContext);
+  const { data: fmdConfigs } = useFmdConfigs(signedInUser);
 
   const { data: commutesToWorkData } = useCommutesToWork({ user: signedInUser });
   const { data: commutesToWorkOccurrencesData } = useCommutesToWorkOccurrences({
@@ -59,41 +62,10 @@ export default function FMDPage() {
       );
   }, [commutesToWorkData]);
 
-  const commuteToWorkOccurrencesMap = useMemo<TCommuteToWorkOccurencesMap | undefined>(() => {
-    const occurrences = commutesToWorkOccurrencesData?.map<TCommuteToWorkOccurence>(
-      ({ id, user_reference_trip: commuteToWorkId, date, direction, enabled, candidate }) => ({
-        id,
-        commuteToWorkId,
-        date: new Date(date),
-        direction: direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
-        enabled,
-        candidate,
-        order: enabled ? (candidate ? 2 : 1) : 3,
-      }),
-    );
-
-    return occurrences?.reduce<TCommuteToWorkOccurencesMap>((res, occurrence) => {
-      const { date, direction } = occurrence;
-      const day = date.toISOString().split('T')[0];
-      if (direction === 'homeToWork') {
-        if (!res[day]) {
-          res[day] = { homeToWork: [occurrence], workToHome: [] };
-        } else {
-          res[day].homeToWork.push(occurrence);
-          res[day].homeToWork.sort((a, b) => a.order - b.order);
-        }
-      } else {
-        if (!res[day]) {
-          res[day] = { homeToWork: [], workToHome: [occurrence] };
-        } else {
-          res[day].workToHome.push(occurrence);
-          res[day].workToHome.sort((a, b) => a.order - b.order);
-        }
-      }
-
-      return res;
-    }, {});
-  }, [commutesToWorkOccurrencesData]);
+  const commuteToWorkOccurrencesMap = useMemo(
+    () => toOccurrencesMap(commutesToWorkOccurrencesData),
+    [commutesToWorkOccurrencesData],
+  );
 
   return (
     <PrivatePage>
@@ -116,14 +88,27 @@ export default function FMDPage() {
           </div>
           <PeriodSelector period={period} periodTypes={['month']} setPeriod={setPeriod} />
         </div>
-        <FMDHero occurrencesMap={commuteToWorkOccurrencesMap} period={period} />
+        <FMDHero
+          configs={fmdConfigs}
+          occurrencesMap={commuteToWorkOccurrencesMap}
+          period={period}
+        />
         <div className="flex flex-col lg:flex-row gap-12 items-stretch">
           <section aria-label="Calendrier des trajets" className="min-w-0 lg:grow">
-            <Calendar commuteToWorkOccurrencesMap={commuteToWorkOccurrencesMap} period={period} />
+            <Calendar
+              commuteToWorkOccurrencesMap={commuteToWorkOccurrencesMap}
+              configs={fmdConfigs}
+              period={period}
+            />
           </section>
           <div className="flex flex-col-reverse lg:flex-col gap-12 w-full lg:w-80 shrink-0">
             <ConfigCard commutesToWork={commutesToWork} />
-            <CompensationCard />
+            <CompensationCard
+              commutesToWork={commutesToWork}
+              commuteToWorkIds={commutesToWorkData?.results.map(({ id }) => id)}
+              configs={fmdConfigs}
+              period={period}
+            />
           </div>
         </div>
       </div>

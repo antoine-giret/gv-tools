@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { Pool } from 'pg';
 
+import type { TFmdConfig, TFmdConfigInput } from './fmd';
+
 const globalForPg = globalThis as unknown as { pgPool?: Pool; pgMigration?: Promise<void> };
 
 const pool =
@@ -38,6 +40,17 @@ const MIGRATIONS: string[] = [
   `DELETE FROM user_h3_cells;
    UPDATE users SET "tracesSyncedAt" = NULL;
    CREATE INDEX IF NOT EXISTS user_h3_cells_trace ON user_h3_cells ("userId", "traceId");`,
+  `CREATE TABLE IF NOT EXISTS fmd_configs (
+     id SERIAL PRIMARY KEY,
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     type TEXT NOT NULL CHECK (type IN ('fixed', 'perKm', 'perDay')),
+     amount NUMERIC NOT NULL CHECK (amount >= 0),
+     "annualCap" NUMERIC CHECK ("annualCap" >= 0),
+     "startDate" DATE NOT NULL,
+     "endDate" DATE CHECK ("endDate" >= "startDate"),
+     weekdays SMALLINT[] NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS fmd_configs_user ON fmd_configs ("userId");`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -239,4 +252,80 @@ export async function getNewH3Cells(geoveloId: string, startDate: Date, endDate:
   );
 
   return rows.map(({ h3Index }) => h3Index);
+}
+
+// Strings and numbers rather than the Date and string types pg returns for DATE and NUMERIC
+const FMD_CONFIG_COLUMNS = `fmd_configs.id, fmd_configs.type, fmd_configs.amount::float8 AS amount,
+  fmd_configs."annualCap"::float8 AS "annualCap",
+  to_char(fmd_configs."startDate", 'YYYY-MM-DD') AS "startDate",
+  to_char(fmd_configs."endDate", 'YYYY-MM-DD') AS "endDate",
+  fmd_configs.weekdays::int[] AS weekdays`;
+
+// Parameters: $1 geoveloId, $2 to $7 the config, $8 the config being updated
+const fmdConfigParams = (geoveloId: string, config: TFmdConfigInput, configId: number | null) => [
+  geoveloId,
+  config.type,
+  config.amount,
+  config.annualCap,
+  config.startDate,
+  config.endDate,
+  config.weekdays,
+  configId,
+];
+
+// Another config of the same user whose period overlaps [$5, $6], both days included
+const FMD_CONFIG_OVERLAP = `EXISTS (
+  SELECT 1 FROM fmd_configs AS other
+  WHERE other."userId" = users.id AND other.id IS DISTINCT FROM $8::int
+    AND daterange(other."startDate", other."endDate", '[]') && daterange($5::date, $6::date, '[]')
+)`;
+
+export async function getFmdConfigs(geoveloId: string) {
+  const { rows } = await query<TFmdConfig>(
+    `SELECT ${FMD_CONFIG_COLUMNS} FROM fmd_configs JOIN users ON users.id = fmd_configs."userId"
+     WHERE users."geoveloId" = $1 ORDER BY fmd_configs."startDate" DESC`,
+    [geoveloId],
+  );
+
+  return rows;
+}
+
+// Returns undefined when the period overlaps another config
+export async function addFmdConfig(geoveloId: string, config: TFmdConfigInput) {
+  const { rows } = await query<TFmdConfig>(
+    `INSERT INTO fmd_configs ("userId", type, amount, "annualCap", "startDate", "endDate", weekdays)
+     SELECT users.id, $2, $3, $4, $5, $6, $7 FROM users
+     WHERE users."geoveloId" = $1 AND NOT ${FMD_CONFIG_OVERLAP}
+     RETURNING ${FMD_CONFIG_COLUMNS}`,
+    fmdConfigParams(geoveloId, config, null),
+  );
+
+  return rows[0];
+}
+
+// Returns undefined when the config is not found or its new period overlaps another config
+export async function updateFmdConfig(
+  geoveloId: string,
+  configId: number,
+  config: TFmdConfigInput,
+) {
+  const { rows } = await query<TFmdConfig>(
+    `UPDATE fmd_configs SET type = $2, amount = $3, "annualCap" = $4, "startDate" = $5,
+       "endDate" = $6, weekdays = $7
+     FROM users
+     WHERE fmd_configs.id = $8 AND users.id = fmd_configs."userId" AND users."geoveloId" = $1
+       AND NOT ${FMD_CONFIG_OVERLAP}
+     RETURNING ${FMD_CONFIG_COLUMNS}`,
+    fmdConfigParams(geoveloId, config, configId),
+  );
+
+  return rows[0];
+}
+
+export async function deleteFmdConfig(geoveloId: string, configId: number) {
+  await query(
+    `DELETE FROM fmd_configs USING users
+     WHERE fmd_configs.id = $2 AND users.id = fmd_configs."userId" AND users."geoveloId" = $1`,
+    [geoveloId, configId],
+  );
 }
