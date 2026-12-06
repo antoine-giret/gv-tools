@@ -1,4 +1,4 @@
-import { BriefcaseIcon, HomeIcon } from '@heroicons/react/24/outline';
+import { BriefcaseIcon, HouseIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TPoint } from '@repo/models';
 import { useMemo } from 'react';
 
@@ -40,7 +40,7 @@ export function CommuteToWork({
   return (
     <div className="flex flex-col gap-2 border-b border-line py-4">
       {title && <span className="text-sm font-semibold text-muted">{title}</span>}
-      <Address Icon={HomeIcon} label="Domicile" point={home} />
+      <Address Icon={HouseIcon} label="Domicile" point={home} />
       <Address Icon={BriefcaseIcon} label="Travail" point={work} />
       <div className="mt-1 grid grid-cols-2 gap-4">
         <Distance distance={homeToWorkDistance} label="aller" />
@@ -55,7 +55,7 @@ function Address({
   label,
   point,
 }: {
-  Icon: typeof HomeIcon;
+  Icon: typeof HouseIcon;
   label: string;
   point: TPoint | undefined;
 }) {

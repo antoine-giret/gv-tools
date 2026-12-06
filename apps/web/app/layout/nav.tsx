@@ -1,12 +1,12 @@
 'use client';
 
 import {
-  ArrowPathIcon,
-  ArrowRightStartOnRectangleIcon,
+  ArrowsClockwiseIcon,
+  SignOutIcon,
   CheckCircleIcon,
-  ExclamationTriangleIcon,
+  WarningIcon,
   UserIcon,
-} from '@heroicons/react/24/solid';
+} from '@phosphor-icons/react/ssr';
 import Image from 'next/image';
 import { useContext } from 'react';
 
@@ -25,7 +25,7 @@ function TracesSyncStatus() {
         label={`Synchronisation des traces…${progress?.pages ? ` (${Math.round((progress.page / progress.pages) * 100)}\u00a0%)` : ''}`}
         position="bottom"
       >
-        <ArrowPathIcon
+        <ArrowsClockwiseIcon
           aria-label="Synchronisation en cours"
           className="size-4 animate-spin text-muted"
         />
@@ -35,7 +35,7 @@ function TracesSyncStatus() {
   if (isError)
     return (
       <Tooltip label="Échec de la synchronisation" position="bottom">
-        <ExclamationTriangleIcon
+        <WarningIcon
           aria-label="Échec de la synchronisation"
           className="size-4 text-red-700 dark:text-red-300"
         />
@@ -83,11 +83,7 @@ export function Nav() {
             <TracesSyncStatus />
           </div>
           <Tooltip label="Se déconnecter" position="bottom-left">
-            <IconButton
-              Icon={ArrowRightStartOnRectangleIcon}
-              label="Se déconnecter"
-              onClick={handleSignOut}
-            />
+            <IconButton Icon={SignOutIcon} label="Se déconnecter" onClick={handleSignOut} />
           </Tooltip>
         </>
       )}

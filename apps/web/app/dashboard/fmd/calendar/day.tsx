@@ -1,4 +1,4 @@
-import { CheckIcon, PlusIcon } from '@heroicons/react/24/solid';
+import { CheckIcon, PlusIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWorkOccurence } from '@repo/models';
 
 import { Skeleton, Tooltip } from '../../../components';

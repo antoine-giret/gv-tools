@@ -1,4 +1,4 @@
-import { BoltSlashIcon } from '@heroicons/react/24/outline';
+import { LightningSlashIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { useMemo } from 'react';
 
@@ -11,7 +11,7 @@ export function EmptyState({ period }: { period: TPeriod }) {
 
   return (
     <div className="flex flex-col gap-3 items-center py-12">
-      <BoltSlashIcon aria-hidden="true" className="size-12 text-muted" />
+      <LightningSlashIcon aria-hidden="true" className="size-12 text-muted" />
       <div className="flex flex-col items-center">
         <span className="text-center font-display font-semibold text-2xl">
           Aucun trajet n'a été enregistré sur cette période

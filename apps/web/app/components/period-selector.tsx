@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ChevronDoubleRightIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@heroicons/react/24/solid';
+import { CaretDoubleRightIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
 import { periodTypes as defaultPeriodTypes, TPeriod, TPeriodType } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -156,7 +152,7 @@ export function PeriodSelector({
                 <Tooltip label="Semaine précédente" position="bottom">
                   <IconButton
                     disabled={!prevPeriod}
-                    Icon={ChevronLeftIcon}
+                    Icon={CaretLeftIcon}
                     label="Semaine précédente"
                     onClick={displayPrevPeriod}
                   />
@@ -164,7 +160,7 @@ export function PeriodSelector({
                 <Tooltip label="Semaine suivante" position="bottom">
                   <IconButton
                     disabled={!nextPeriod}
-                    Icon={ChevronRightIcon}
+                    Icon={CaretRightIcon}
                     label="Semaine suivante"
                     onClick={displayNextPeriod}
                   />
@@ -172,7 +168,7 @@ export function PeriodSelector({
                 <Tooltip label="Revenir à la semaine courante" position="bottom">
                   <IconButton
                     disabled={isCurrentPeriod}
-                    Icon={ChevronDoubleRightIcon}
+                    Icon={CaretDoubleRightIcon}
                     label="Revenir à la semaine courante"
                     onClick={() => setPeriod(getInitialPeriod('week'))}
                   />
@@ -199,7 +195,7 @@ export function PeriodSelector({
                 <Tooltip label="Mois précédent" position="bottom">
                   <IconButton
                     disabled={!prevPeriod}
-                    Icon={ChevronLeftIcon}
+                    Icon={CaretLeftIcon}
                     label="Mois précédent"
                     onClick={displayPrevPeriod}
                   />
@@ -214,7 +210,7 @@ export function PeriodSelector({
                 <Tooltip label="Mois suivant" position="bottom">
                   <IconButton
                     disabled={isCurrentPeriod}
-                    Icon={ChevronRightIcon}
+                    Icon={CaretRightIcon}
                     label="Mois suivant"
                     onClick={displayNextPeriod}
                   />
@@ -222,7 +218,7 @@ export function PeriodSelector({
                 <Tooltip label="Revenir au mois courant" position="bottom">
                   <IconButton
                     disabled={isCurrentPeriod}
-                    Icon={ChevronDoubleRightIcon}
+                    Icon={CaretDoubleRightIcon}
                     label="Revenir au mois courant"
                     onClick={() => setPeriod(getInitialPeriod('month'))}
                   />
@@ -242,7 +238,7 @@ export function PeriodSelector({
                 <Tooltip label="Année précédente" position="bottom">
                   <IconButton
                     disabled={!prevPeriod}
-                    Icon={ChevronLeftIcon}
+                    Icon={CaretLeftIcon}
                     label="Année précédente"
                     onClick={displayPrevPeriod}
                   />
@@ -250,7 +246,7 @@ export function PeriodSelector({
                 <Tooltip label="Année suivante" position="bottom">
                   <IconButton
                     disabled={isCurrentPeriod}
-                    Icon={ChevronRightIcon}
+                    Icon={CaretRightIcon}
                     label="Année suivante"
                     onClick={displayNextPeriod}
                   />
@@ -258,7 +254,7 @@ export function PeriodSelector({
                 <Tooltip label="Revenir à l'année courante" position="bottom">
                   <IconButton
                     disabled={isCurrentPeriod}
-                    Icon={ChevronDoubleRightIcon}
+                    Icon={CaretDoubleRightIcon}
                     label="Revenir à l'année courante"
                     onClick={() => setPeriod(getInitialPeriod('year'))}
                   />

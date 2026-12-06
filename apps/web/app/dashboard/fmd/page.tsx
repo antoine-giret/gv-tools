@@ -1,6 +1,6 @@
 'use client';
 
-import { Cog6ToothIcon } from '@heroicons/react/24/outline';
+import { GearSixIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 
@@ -77,7 +77,7 @@ export default function FMDPage() {
             </h1>
             <div className="lg:hidden">
               <IconButton
-                Icon={Cog6ToothIcon}
+                Icon={GearSixIcon}
                 label="Mes trajets"
                 onClick={() => {
                   const element = document.getElementById('config-card');

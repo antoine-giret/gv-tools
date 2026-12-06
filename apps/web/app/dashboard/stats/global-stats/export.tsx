@@ -1,4 +1,4 @@
-import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/24/solid';
+import { TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { Ref } from 'react';
 
@@ -43,7 +43,7 @@ export function GlobalStatsExport({
           const value = values[key];
           const prevValue = prevValues?.[key];
           const diff = prevValue === undefined ? 0 : value - prevValue;
-          const DiffIcon = diff < 0 ? ArrowTrendingDownIcon : ArrowTrendingUpIcon;
+          const DiffIcon = diff < 0 ? TrendDownIcon : TrendUpIcon;
 
           return (
             <div className="flex flex-col gap-[12px]" key={key}>
