@@ -157,6 +157,47 @@ function DayHeader({ period, values, exported }: THeader) {
   );
 }
 
+function MonthHeader({ period, values, exported }: THeader) {
+  const bestMonth = useMemo(() => {
+    if (!values) return undefined;
+
+    const bestMonthIndex = values.distancesByMonth.reduce(
+      (best, distance, index) => (distance > values.distancesByMonth[best] ? index : best),
+      0,
+    );
+    const distance = values.distancesByMonth[bestMonthIndex];
+    if (!distance) return null;
+
+    return {
+      label: `en ${new Intl.DateTimeFormat('fr', { month: 'long' }).format(
+        new Date(period.startDate.getFullYear(), bestMonthIndex, 1),
+      )}`,
+      distance: `${formatDistance(distance)} km`,
+    };
+  }, [period, values]);
+  const averageMonth = useMemo(() => {
+    if (!values) return undefined;
+
+    const today = new Date();
+    const elapsedMonths = period.endDate.getTime() > today.getTime() ? today.getMonth() + 1 : 12;
+
+    return {
+      label: 'par mois',
+      distance: `${formatDistance(values.distance / elapsedMonths)} km`,
+    };
+  }, [period, values]);
+
+  return (
+    <Header
+      marker
+      averageValue={averageMonth}
+      bestValue={bestMonth}
+      exported={exported}
+      title="Distance parcourue par mois"
+    />
+  );
+}
+
 function WeekHeader({ period, values, exported }: THeader) {
   const bestWeekDay = useMemo(() => {
     if (!values) return undefined;
@@ -205,8 +246,8 @@ function WeekHeader({ period, values, exported }: THeader) {
 }
 
 export function DistanceHeader(props: THeader) {
-  if (props.period.type === 'year' || props.period.type === 'month')
-    return <DayHeader {...props} />;
+  if (props.period.type === 'year') return <MonthHeader {...props} />;
+  if (props.period.type === 'month') return <DayHeader {...props} />;
   if (props.period.type === 'allTime') return <AllTimeHeader {...props} />;
 
   return <WeekHeader {...props} />;

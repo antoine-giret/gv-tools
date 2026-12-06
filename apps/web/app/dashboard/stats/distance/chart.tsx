@@ -1,5 +1,7 @@
 import { TPeriod } from '@repo/models';
 import {
+  BarController,
+  BarElement,
   CategoryScale,
   Chart,
   Filler,
@@ -17,6 +19,8 @@ import { statsMap, TValues } from '../types';
 Chart.register(
   LinearScale,
   CategoryScale,
+  BarController,
+  BarElement,
   LineController,
   LineElement,
   PointElement,
@@ -34,12 +38,24 @@ const formatters = {
   fullMonth: new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }),
 };
 
-// Daily points for week, month and year; chronological months since the first one for allTime.
+// Daily points for week and month, the 12 months for year, chronological months since the first one for allTime.
 function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | undefined) {
   const labels: string[] = [];
   const tooltipLabels: string[] = [];
   const data: Array<number | null> = [];
   const now = Date.now();
+
+  if (type === 'year') {
+    for (let index = 0; index < 12; ++index) {
+      const month = new Date(startDate.getFullYear(), index, 1);
+      labels.push(formatters.shortMonth.format(month));
+      tooltipLabels.push(formatters.fullMonth.format(month));
+      // Months still to come stay empty.
+      data.push(values && month.getTime() <= now ? (values.distancesByMonth[index] ?? 0) : null);
+    }
+
+    return { labels, tooltipLabels, data };
+  }
 
   if (type === 'allTime') {
     const month = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
@@ -105,33 +121,47 @@ export function DistanceChart({
         0,
       );
       const isRecord = (index: number) => !!data[recordIndex] && index === recordIndex;
-      const sparseLabels = period.type === 'year' || period.type === 'allTime';
+      const monthly = period.type === 'year';
+      const sparseLabels = period.type === 'allTime';
       // Exports are 1080px wide images seen on a phone: everything is drawn bigger.
       const scale = exported ? 2.5 : 1;
       const font = { family: styles.fontFamily, size: exported ? 26 : 12 };
+
+      const recordColors = data.map((_, index) =>
+        isRecord(index) ? color('--record') : color('--accent'),
+      );
 
       chartRef.current = new Chart(ctx, {
         type: 'line',
         data: {
           labels,
           datasets: [
-            {
-              data,
-              label: 'Distance roulée',
-              fill: 'origin',
-              backgroundColor: color('--accent-fill'),
-              borderColor: color('--accent'),
-              borderWidth: 2 * scale,
-              borderJoinStyle: 'round',
-              tension: 0,
-              pointRadius: data.map((_, index) => (isRecord(index) ? 6 * scale : 0)),
-              pointHoverRadius: data.map((_, index) => (isRecord(index) ? 7 : 4)),
-              pointBackgroundColor: data.map((_, index) =>
-                isRecord(index) ? color('--record') : color('--accent'),
-              ),
-              pointBorderColor: color('--foreground'),
-              pointBorderWidth: data.map((_, index) => (isRecord(index) ? 2 * scale : 0)),
-            },
+            monthly
+              ? {
+                  type: 'bar' as const,
+                  data,
+                  label: 'Distance roulée',
+                  backgroundColor: recordColors,
+                  borderColor: color('--foreground'),
+                  borderWidth: data.map((_, index) => (isRecord(index) ? 2 * scale : 0)),
+                  borderRadius: 2 * scale,
+                  borderSkipped: 'bottom',
+                }
+              : {
+                  data,
+                  label: 'Distance roulée',
+                  fill: 'origin',
+                  backgroundColor: color('--accent-fill'),
+                  borderColor: color('--accent'),
+                  borderWidth: 2 * scale,
+                  borderJoinStyle: 'round',
+                  tension: 0,
+                  pointRadius: data.map((_, index) => (isRecord(index) ? 6 * scale : 0)),
+                  pointHoverRadius: data.map((_, index) => (isRecord(index) ? 7 : 4)),
+                  pointBackgroundColor: recordColors,
+                  pointBorderColor: color('--foreground'),
+                  pointBorderWidth: data.map((_, index) => (isRecord(index) ? 2 * scale : 0)),
+                },
           ],
         },
         options: {
@@ -141,6 +171,7 @@ export function DistanceChart({
           interaction: { mode: 'index', intersect: false },
           scales: {
             x: {
+              offset: monthly,
               grid: { display: false },
               border: { color: color('--foreground'), width: 2 * scale },
               ticks: {
@@ -191,7 +222,11 @@ export function DistanceChart({
   return (
     <div className={exported ? 'relative min-h-0 grow' : 'h-56 @2xl:h-72'}>
       <canvas
-        aria-label="Profil de la distance parcourue sur la période"
+        aria-label={
+          period.type === 'year'
+            ? 'Distance parcourue par mois sur l’année'
+            : 'Profil de la distance parcourue sur la période'
+        }
         className="w-full h-full"
         id={chartId}
         role="img"
