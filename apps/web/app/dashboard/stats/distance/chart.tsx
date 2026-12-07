@@ -4,7 +4,6 @@ import {
   BarElement,
   CategoryScale,
   Chart,
-  Filler,
   LinearScale,
   LineController,
   LineElement,
@@ -24,7 +23,6 @@ Chart.register(
   LineController,
   LineElement,
   PointElement,
-  Filler,
   Tooltip,
 );
 
@@ -150,8 +148,7 @@ export function DistanceChart({
               : {
                   data,
                   label: 'Distance roulée',
-                  fill: 'origin',
-                  backgroundColor: color('--accent-fill'),
+                  fill: false,
                   borderColor: color('--accent'),
                   borderWidth: 2 * scale,
                   borderJoinStyle: 'round',
