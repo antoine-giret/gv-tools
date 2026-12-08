@@ -16,6 +16,7 @@ export type TCommuteToWorkOccurence = {
   enabled: boolean;
   id: number;
   order: number;
+  userTraceId: number | null;
 };
 
 export type TCommuteToWorkOccurencesMap = {

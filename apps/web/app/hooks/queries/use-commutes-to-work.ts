@@ -1,5 +1,5 @@
 import { TCommuteToWorkOccurence, TCommuteToWorkOccurencesMap, TPeriod, TUser } from '@repo/models';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { fetchApi } from '../../utils/fetch-api';
 
@@ -35,6 +35,7 @@ type TOccurrence = {
   id: number;
   enabled: boolean;
   user_reference_trip: number;
+  user_trace: number | null;
 };
 
 export function useCommutesToWorkOccurrences({
@@ -54,7 +55,13 @@ export function useCommutesToWorkOccurrences({
     endDate.toISOString().split('T')[0]?.split('-').reverse().join('-') || '';
 
   return useQuery({
-    queryKey: ['commuteToWorkOccurrences', userId, startDateFormatted, endDateFormatted],
+    queryKey: [
+      'commuteToWorkOccurrences',
+      userId,
+      startDateFormatted,
+      endDateFormatted,
+      commuteToWorkIds,
+    ],
     queryFn: async () => {
       const searchParams = new URLSearchParams({
         period: 'custom',
@@ -95,8 +102,17 @@ type TOccurrencesData = ReturnType<typeof useCommutesToWorkOccurrences>['data'];
 // Occurrences by day and direction, the ones the calendar shows first
 export function toOccurrencesMap(data: TOccurrencesData): TCommuteToWorkOccurencesMap | undefined {
   const occurrences = data?.map<TCommuteToWorkOccurence>(
-    ({ id, user_reference_trip: commuteToWorkId, date, direction, enabled, candidate }) => ({
+    ({
       id,
+      user_reference_trip: commuteToWorkId,
+      user_trace: userTraceId,
+      date,
+      direction,
+      enabled,
+      candidate,
+    }) => ({
+      id,
+      userTraceId,
       commuteToWorkId,
       date: new Date(date),
       direction: direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
@@ -127,4 +143,48 @@ export function toOccurrencesMap(data: TOccurrencesData): TCommuteToWorkOccurenc
 
     return res;
   }, {});
+}
+
+// Only invalidates the occurrence: the backend keeps it, disabled
+export function useDisableOccurrence(user: TUser | null | undefined) {
+  const userId = user?.id;
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, commuteToWorkId }: TCommuteToWorkOccurence) => {
+      await fetchApi(`/api/users/${userId}/reference_trips/${commuteToWorkId}/occurrences/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      });
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['commuteToWorkOccurrences', userId] }),
+  });
+}
+
+export function useTrace({
+  user,
+  traceId,
+}: {
+  traceId: number | null;
+  user: TUser | null | undefined;
+}) {
+  const userId = user?.id;
+
+  return useQuery({
+    queryKey: ['trace', userId, traceId],
+    queryFn: async () => {
+      const response = await fetchApi(`/api/users/${userId}/traces/${traceId}`);
+
+      return response.json() as Promise<{
+        distance: number | null;
+        duration: number;
+        end_datetime: string | null;
+        geometry: GeoJSON.LineString;
+        start_datetime: string | null;
+      }>;
+    },
+    enabled: !!userId && !!traceId,
+  });
 }

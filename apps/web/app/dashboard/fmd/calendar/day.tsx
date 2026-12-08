@@ -3,6 +3,8 @@ import { TCommuteToWorkOccurence } from '@repo/models';
 
 import { Skeleton, Tooltip } from '../../../components';
 
+export type TDirection = TCommuteToWorkOccurence['direction'];
+
 export type TCommuteStatus = 'validated' | 'candidate' | 'missing';
 
 // Occurrences are sorted with the validated ones first, then the candidates
@@ -26,11 +28,13 @@ export function Day({
   commuteToWorkOccurrencesMap,
   day: { date },
   workDay,
+  onSelect,
 }: {
   commuteToWorkOccurrencesMap:
     | { homeToWork: TCommuteToWorkOccurence[]; workToHome: TCommuteToWorkOccurence[] }
     | undefined;
   day: { date: Date; key: string };
+  onSelect: (direction: TDirection) => void;
   workDay: boolean;
 }) {
   return (
@@ -40,6 +44,7 @@ export function Day({
         <>
           <CommuteButton
             direction="aller"
+            onClick={() => onSelect('homeToWork')}
             status={
               commuteToWorkOccurrencesMap &&
               getCommuteStatus(commuteToWorkOccurrencesMap.homeToWork)
@@ -47,6 +52,7 @@ export function Day({
           />
           <CommuteButton
             direction="retour"
+            onClick={() => onSelect('workToHome')}
             status={
               commuteToWorkOccurrencesMap &&
               getCommuteStatus(commuteToWorkOccurrencesMap.workToHome)
@@ -59,7 +65,7 @@ export function Day({
 }
 
 const labels: { [key in TCommuteStatus]: (direction: 'aller' | 'retour') => string } = {
-  validated: (direction) => `Supprimer ${direction === 'aller' ? 'cet aller' : 'ce retour'}`,
+  validated: () => 'Voir le trajet',
   candidate: (direction) => `Valider ${direction === 'aller' ? 'cet aller' : 'ce retour'}`,
   missing: (direction) => `Ajouter ${direction === 'aller' ? "l'aller" : 'le retour'} manuellement`,
 };
@@ -67,8 +73,10 @@ const labels: { [key in TCommuteStatus]: (direction: 'aller' | 'retour') => stri
 function CommuteButton({
   direction,
   status,
+  onClick,
 }: {
   direction: 'aller' | 'retour';
+  onClick: () => void;
   status: TCommuteStatus | undefined;
 }) {
   if (!status) return <Skeleton height="h-7" variant="rounded" width="w-full" />;
@@ -81,6 +89,8 @@ function CommuteButton({
       <button
         aria-label={label}
         className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 ${className}`}
+        // Only validated commutes have something to show for now
+        onClick={status === 'validated' ? onClick : undefined}
         type="button"
       >
         {Icon ? <Icon aria-hidden="true" className="size-4" /> : '?'}

@@ -26,12 +26,6 @@ export default function FMDPage() {
   const { data: fmdConfigs } = useFmdConfigs(signedInUser);
 
   const { data: commutesToWorkData } = useCommutesToWork({ user: signedInUser });
-  const { data: commutesToWorkOccurrencesData } = useCommutesToWorkOccurrences({
-    user: signedInUser,
-    period,
-    commuteToWorkIds: commutesToWorkData?.results.map(({ id }) => id),
-  });
-
   const commutesToWork = useMemo<TCommuteToWork[] | undefined>(() => {
     return commutesToWorkData?.results
       .filter(({ enabled }) => enabled)
@@ -61,6 +55,14 @@ export default function FMDPage() {
         }),
       );
   }, [commutesToWorkData]);
+
+  // Disabled trips are ignored: their occurrences are never fetched
+  const commuteToWorkIds = useMemo(() => commutesToWork?.map(({ id }) => id), [commutesToWork]);
+  const { data: commutesToWorkOccurrencesData } = useCommutesToWorkOccurrences({
+    user: signedInUser,
+    period,
+    commuteToWorkIds,
+  });
 
   const commuteToWorkOccurrencesMap = useMemo(
     () => toOccurrencesMap(commutesToWorkOccurrencesData),
@@ -96,6 +98,7 @@ export default function FMDPage() {
         <div className="flex flex-col lg:flex-row gap-12 items-stretch">
           <section aria-label="Calendrier des trajets" className="min-w-0 lg:grow">
             <Calendar
+              commutesToWork={commutesToWork}
               commuteToWorkOccurrencesMap={commuteToWorkOccurrencesMap}
               configs={fmdConfigs}
               period={period}
@@ -105,7 +108,7 @@ export default function FMDPage() {
             <ConfigCard commutesToWork={commutesToWork} />
             <CompensationCard
               commutesToWork={commutesToWork}
-              commuteToWorkIds={commutesToWorkData?.results.map(({ id }) => id)}
+              commuteToWorkIds={commuteToWorkIds}
               configs={fmdConfigs}
               period={period}
             />
