@@ -1,10 +1,11 @@
-import { TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
-import { useMemo } from 'react';
+import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
+import { useMemo, useState } from 'react';
 
 import { getWeekdays, TFmdConfig } from '../../../utils/fmd';
 import { weekDays, weekDaysMap } from '../../stats/types';
 
-import { Day, statusStyles, TCommuteStatus } from './day';
+import { Day, statusStyles, TCommuteStatus, TDirection } from './day';
+import { OccurrencesDialog } from './occurrences-dialog';
 
 const legend: Array<{ status: TCommuteStatus; label: string }> = [
   { status: 'validated', label: 'Validé' },
@@ -15,12 +16,22 @@ const legend: Array<{ status: TCommuteStatus; label: string }> = [
 export function Calendar({
   period,
   configs,
+  commutesToWork,
   commuteToWorkOccurrencesMap,
 }: {
+  commutesToWork: TCommuteToWork[] | undefined;
   commuteToWorkOccurrencesMap: TCommuteToWorkOccurencesMap | undefined;
   configs: TFmdConfig[] | undefined;
   period: TPeriod;
 }) {
+  const [selected, setSelected] = useState<{ date: Date; direction: TDirection; key: string }>();
+  // Read from the map so the list follows the refetch after a deletion
+  const selectedOccurrences = selected
+    ? commuteToWorkOccurrencesMap?.[selected.key]?.[selected.direction].filter(
+        ({ enabled, candidate }) => enabled && !candidate,
+      )
+    : undefined;
+
   const prevMonthDays = useMemo(() => {
     const firstDay = period.startDate.getDay();
 
@@ -69,6 +80,7 @@ export function Calendar({
             }
             day={day}
             key={day.key}
+            onSelect={(direction) => setSelected({ ...day, direction })}
             workDay={getWeekdays(configs, day.key).includes(day.date.getDay())}
           />
         ))}
@@ -91,6 +103,15 @@ export function Calendar({
           );
         })}
       </div>
+      {selected && selectedOccurrences && selectedOccurrences.length > 0 && (
+        <OccurrencesDialog
+          commutesToWork={commutesToWork}
+          date={selected.date}
+          direction={selected.direction}
+          occurrences={selectedOccurrences}
+          onClose={() => setSelected(undefined)}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,149 @@
+import { TrashIcon } from '@phosphor-icons/react/ssr';
+import { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
+import { useContext, useEffect, useRef } from 'react';
+
+import { Button, Skeleton } from '../../../components';
+import { UserContext } from '../../../context';
+import { useDisableOccurrence, useTrace } from '../../../hooks/queries/use-commutes-to-work';
+import { statsMap } from '../../stats/types';
+
+import { TDirection } from './day';
+import { TraceMap } from './trace-map';
+
+const dayFormat = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' });
+const timeFormat = new Intl.DateTimeFormat('fr', { hour: '2-digit', minute: '2-digit' });
+const { format: formatDistance } = statsMap.distance;
+
+export function OccurrencesDialog({
+  commutesToWork,
+  date,
+  direction,
+  occurrences,
+  onClose,
+}: {
+  commutesToWork: TCommuteToWork[] | undefined;
+  date: Date;
+  direction: TDirection;
+  occurrences: TCommuteToWorkOccurence[];
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Mounted only while open
+  useEffect(() => dialogRef.current?.showModal(), []);
+
+  return (
+    <dialog
+      aria-labelledby="occurrences-dialog-title"
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-md bg-surface p-6 text-foreground backdrop:bg-black/50"
+      onClose={onClose}
+      ref={dialogRef}
+    >
+      <div className="flex flex-col gap-6">
+        <h2 className="font-display text-xl font-semibold" id="occurrences-dialog-title">
+          {direction === 'homeToWork' ? 'Aller' : 'Retour'} du {dayFormat.format(date)}
+        </h2>
+        {occurrences.map((occurrence) => {
+          const index = commutesToWork?.findIndex(({ id }) => id === occurrence.commuteToWorkId);
+
+          return (
+            <Occurrence
+              key={occurrence.id}
+              occurrence={occurrence}
+              title={
+                commutesToWork && commutesToWork.length > 1 && index !== undefined && index > -1
+                  ? `Trajet vélotaf ${index + 1}`
+                  : undefined
+              }
+              // With several trips, the action bar cannot tell which one to delete
+              withDeleteButton={occurrences.length > 1}
+            />
+          );
+        })}
+        <div className="flex items-center justify-between gap-3">
+          {occurrences.length === 1 ? <DeleteButton occurrence={occurrences[0]} /> : <span />}
+          <Button label="Fermer" onClick={() => dialogRef.current?.close()} variant="text" />
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function Occurrence({
+  occurrence,
+  title,
+  withDeleteButton,
+}: {
+  occurrence: TCommuteToWorkOccurence;
+  title: string | undefined;
+  withDeleteButton: boolean;
+}) {
+  const { signedInUser } = useContext(UserContext);
+  const { data: trace, isLoading } = useTrace({
+    user: signedInUser,
+    traceId: occurrence.userTraceId,
+  });
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      {title && <span className="text-sm font-semibold text-muted">{title}</span>}
+      {!occurrence.userTraceId ? (
+        <p className="text-sm text-muted">Pas de trace associée</p>
+      ) : isLoading || !trace ? (
+        <>
+          <Skeleton size="sm" variant="text" width="w-1/2" />
+          <Skeleton height="h-48" variant="rounded" width="w-full" />
+        </>
+      ) : (
+        <>
+          <p className="text-sm">
+            {[
+              formatTimes(trace.start_datetime, trace.end_datetime),
+              trace.distance ? `${formatDistance(trace.distance)} km` : null,
+              `${Math.round(trace.duration / 60)} min`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <TraceMap geometry={trace.geometry} />
+        </>
+      )}
+      {withDeleteButton && <DeleteButton occurrence={occurrence} />}
+    </div>
+  );
+}
+
+function formatTimes(start: string | null, end: string | null) {
+  if (start && end)
+    return `De ${timeFormat.format(new Date(start))} à ${timeFormat.format(new Date(end))}`;
+  if (start) return `À ${timeFormat.format(new Date(start))}`;
+
+  return null;
+}
+
+function DeleteButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
+  const { signedInUser } = useContext(UserContext);
+  const { mutate: disable, isPending, isError } = useDisableOccurrence(signedInUser);
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <button
+        className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-red-700 outline-offset-2 outline-red-700 hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted dark:text-red-300 dark:outline-red-300"
+        disabled={isPending}
+        onClick={() => {
+          if (window.confirm('Supprimer ce trajet du forfait mobilités durables ?'))
+            disable(occurrence);
+        }}
+        type="button"
+      >
+        <TrashIcon aria-hidden="true" className="size-4" />
+        Supprimer le trajet
+      </button>
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          La suppression a échoué.
+        </p>
+      )}
+    </div>
+  );
+}
