@@ -163,6 +163,41 @@ export function useDisableOccurrence(user: TUser | null | undefined) {
   });
 }
 
+// Turns a suggestion into a validated commute: a disabled occurrence is enabled again,
+// a candidate one is confirmed on its trace
+export function useAddOccurrence(user: TUser | null | undefined) {
+  const userId = user?.id;
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      commuteToWorkId,
+      enabled,
+      candidate,
+      userTraceId,
+    }: TCommuteToWorkOccurence) => {
+      if (!enabled)
+        await fetchApi(
+          `/api/users/${userId}/reference_trips/${commuteToWorkId}/occurrences/${id}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: true }),
+          },
+        );
+      if (candidate && userTraceId)
+        await fetchApi(`/api/users/${userId}/traces/${userTraceId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ commuting_status: 'COMMUTING' }),
+        });
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['commuteToWorkOccurrences', userId] }),
+  });
+}
+
 export function useTrace({
   user,
   traceId,

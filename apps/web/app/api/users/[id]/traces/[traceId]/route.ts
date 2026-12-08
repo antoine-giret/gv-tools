@@ -14,3 +14,16 @@ export async function GET(
     `/v6/users/${encodeURIComponent(id)}/traces/${encodeURIComponent(traceId)}`,
   );
 }
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string; traceId: string }> },
+) {
+  const { id, traceId } = await params;
+
+  return proxyToGeovelo(
+    request,
+    id,
+    `/v6/users/${encodeURIComponent(id)}/traces/${encodeURIComponent(traceId)}`,
+  );
+}

@@ -1,13 +1,17 @@
-import { TrashIcon } from '@phosphor-icons/react/ssr';
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
 import { useContext, useEffect, useRef } from 'react';
 
 import { Button, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
-import { useDisableOccurrence, useTrace } from '../../../hooks/queries/use-commutes-to-work';
+import {
+  useAddOccurrence,
+  useDisableOccurrence,
+  useTrace,
+} from '../../../hooks/queries/use-commutes-to-work';
 import { statsMap } from '../../stats/types';
 
-import { TDirection } from './day';
+import { isValidated, TDirection } from './day';
 import { TraceMap } from './trace-map';
 
 const dayFormat = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -55,13 +59,13 @@ export function OccurrencesDialog({
                   ? `Trajet vélotaf ${index + 1}`
                   : undefined
               }
-              // With several trips, the action bar cannot tell which one to delete
-              withDeleteButton={occurrences.length > 1}
+              // With several trips, the action bar cannot tell which one to act on
+              withActionButton={occurrences.length > 1}
             />
           );
         })}
         <div className="flex items-center justify-between gap-3">
-          {occurrences.length === 1 ? <DeleteButton occurrence={occurrences[0]} /> : <span />}
+          {occurrences.length === 1 ? <ActionButton occurrence={occurrences[0]} /> : <span />}
           <Button label="Fermer" onClick={() => dialogRef.current?.close()} variant="text" />
         </div>
       </div>
@@ -72,11 +76,11 @@ export function OccurrencesDialog({
 function Occurrence({
   occurrence,
   title,
-  withDeleteButton,
+  withActionButton,
 }: {
   occurrence: TCommuteToWorkOccurence;
   title: string | undefined;
-  withDeleteButton: boolean;
+  withActionButton: boolean;
 }) {
   const { signedInUser } = useContext(UserContext);
   const { data: trace, isLoading } = useTrace({
@@ -108,7 +112,7 @@ function Occurrence({
           <TraceMap geometry={trace.geometry} />
         </>
       )}
-      {withDeleteButton && <DeleteButton occurrence={occurrence} />}
+      {withActionButton && <ActionButton occurrence={occurrence} />}
     </div>
   );
 }
@@ -119,6 +123,39 @@ function formatTimes(start: string | null, end: string | null) {
   if (start) return `À ${timeFormat.format(new Date(start))}`;
 
   return null;
+}
+
+// Validated trips can be deleted, suggestions added
+function ActionButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
+  if (isValidated(occurrence)) return <DeleteButton occurrence={occurrence} />;
+  // A candidate is confirmed on its trace: without one there is nothing to update
+  if (occurrence.enabled && !occurrence.userTraceId) return <span />;
+
+  return <AddButton occurrence={occurrence} />;
+}
+
+function AddButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
+  const { signedInUser } = useContext(UserContext);
+  const { mutate: add, isPending, isError } = useAddOccurrence(signedInUser);
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <button
+        className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+        disabled={isPending}
+        onClick={() => add(occurrence)}
+        type="button"
+      >
+        <PlusIcon aria-hidden="true" className="size-4" />
+        Ajouter le trajet
+      </button>
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          L'ajout a échoué.
+        </p>
+      )}
+    </div>
+  );
 }
 
 function DeleteButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {

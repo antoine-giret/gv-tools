@@ -7,12 +7,15 @@ export type TDirection = TCommuteToWorkOccurence['direction'];
 
 export type TCommuteStatus = 'validated' | 'candidate' | 'missing';
 
-// Occurrences are sorted with the validated ones first, then the candidates
-export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): TCommuteStatus {
-  const occurrence = occurrences.find(({ enabled }) => enabled);
-  if (!occurrence) return 'missing';
+export function isValidated({ enabled, candidate }: TCommuteToWorkOccurence) {
+  return enabled && !candidate;
+}
 
-  return occurrence.candidate ? 'candidate' : 'validated';
+// Candidate and disabled occurrences are both suggestions the user can add
+export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): TCommuteStatus {
+  if (occurrences.some(isValidated)) return 'validated';
+
+  return occurrences.length > 0 ? 'candidate' : 'missing';
 }
 
 // The three states differ by shape (fill, dashes, outline) and not by color alone
@@ -34,7 +37,7 @@ export function Day({
     | { homeToWork: TCommuteToWorkOccurence[]; workToHome: TCommuteToWorkOccurence[] }
     | undefined;
   day: { date: Date; key: string };
-  onSelect: (direction: TDirection) => void;
+  onSelect: (direction: TDirection, status: TCommuteStatus) => void;
   workDay: boolean;
 }) {
   return (
@@ -44,7 +47,7 @@ export function Day({
         <>
           <CommuteButton
             direction="aller"
-            onClick={() => onSelect('homeToWork')}
+            onSelect={(status) => onSelect('homeToWork', status)}
             status={
               commuteToWorkOccurrencesMap &&
               getCommuteStatus(commuteToWorkOccurrencesMap.homeToWork)
@@ -52,7 +55,7 @@ export function Day({
           />
           <CommuteButton
             direction="retour"
-            onClick={() => onSelect('workToHome')}
+            onSelect={(status) => onSelect('workToHome', status)}
             status={
               commuteToWorkOccurrencesMap &&
               getCommuteStatus(commuteToWorkOccurrencesMap.workToHome)
@@ -66,17 +69,17 @@ export function Day({
 
 const labels: { [key in TCommuteStatus]: (direction: 'aller' | 'retour') => string } = {
   validated: () => 'Voir le trajet',
-  candidate: (direction) => `Valider ${direction === 'aller' ? 'cet aller' : 'ce retour'}`,
+  candidate: () => 'Voir la suggestion',
   missing: (direction) => `Ajouter ${direction === 'aller' ? "l'aller" : 'le retour'} manuellement`,
 };
 
 function CommuteButton({
   direction,
   status,
-  onClick,
+  onSelect,
 }: {
   direction: 'aller' | 'retour';
-  onClick: () => void;
+  onSelect: (status: TCommuteStatus) => void;
   status: TCommuteStatus | undefined;
 }) {
   if (!status) return <Skeleton height="h-7" variant="rounded" width="w-full" />;
@@ -89,8 +92,8 @@ function CommuteButton({
       <button
         aria-label={label}
         className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 ${className}`}
-        // Only validated commutes have something to show for now
-        onClick={status === 'validated' ? onClick : undefined}
+        // Missing commutes have nothing to show for now
+        onClick={status === 'missing' ? undefined : () => onSelect(status)}
         type="button"
       >
         {Icon ? <Icon aria-hidden="true" className="size-4" /> : '?'}
