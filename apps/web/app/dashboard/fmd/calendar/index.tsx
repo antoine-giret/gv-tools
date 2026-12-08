@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { getWeekdays, TFmdConfig } from '../../../utils/fmd';
 import { weekDays, weekDaysMap } from '../../stats/types';
 
-import { Day, statusStyles, TCommuteStatus, TDirection } from './day';
+import { Day, isValidated, statusStyles, TCommuteStatus, TDirection } from './day';
 import { OccurrencesDialog } from './occurrences-dialog';
 
 const legend: Array<{ status: TCommuteStatus; label: string }> = [
@@ -24,11 +24,17 @@ export function Calendar({
   configs: TFmdConfig[] | undefined;
   period: TPeriod;
 }) {
-  const [selected, setSelected] = useState<{ date: Date; direction: TDirection; key: string }>();
-  // Read from the map so the list follows the refetch after a deletion
+  const [selected, setSelected] = useState<{
+    date: Date;
+    direction: TDirection;
+    key: string;
+    validated: boolean;
+  }>();
+  // Read from the map so the list follows the refetch after a change: the dialog closes
+  // once its last occurrence is deleted or added
   const selectedOccurrences = selected
     ? commuteToWorkOccurrencesMap?.[selected.key]?.[selected.direction].filter(
-        ({ enabled, candidate }) => enabled && !candidate,
+        (occurrence) => isValidated(occurrence) === selected.validated,
       )
     : undefined;
 
@@ -80,7 +86,9 @@ export function Calendar({
             }
             day={day}
             key={day.key}
-            onSelect={(direction) => setSelected({ ...day, direction })}
+            onSelect={(direction, status) =>
+              setSelected({ ...day, direction, validated: status === 'validated' })
+            }
             workDay={getWeekdays(configs, day.key).includes(day.date.getDay())}
           />
         ))}
