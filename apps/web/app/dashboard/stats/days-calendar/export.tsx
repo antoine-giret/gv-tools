@@ -26,7 +26,7 @@ export function CalendarExport({
       <ExportHero unit={activeDays.unit} value={activeDays.format(values.activeDays)} />
       <p className="mt-[40px] text-[44px] leading-tight">{activeDays.label} à vélo.</p>
       <div className="my-auto flex flex-col gap-[40px]">
-        <div className="text-[36px] leading-tight">
+        <div className="text-[40px] leading-tight">
           <DaysCalendarDescription exported period={period} values={values} />
         </div>
         <Calendar exported period={period} values={values} />

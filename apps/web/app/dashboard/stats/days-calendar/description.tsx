@@ -24,7 +24,7 @@ export function DaysCalendarDescription({
       <span className="font-semibold text-foreground">
         {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
       </span>{' '}
-      {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel} 🔥
+      {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel}&nbsp;🔥
     </>
   );
 
@@ -40,7 +40,7 @@ export function DaysCalendarDescription({
               {currentActiveDaysInARow} {currentActiveDaysInARow > 1 ? 'jours' : 'jour'}
             </span>{' '}
             {currentActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} en cours
-            {isBest ? " (meilleure série de l'année 🔥)" : ''}
+            {isBest ? " (meilleure série de l'année\u00a0🔥)" : ''}
           </>
         ) : (
           record
@@ -52,7 +52,7 @@ export function DaysCalendarDescription({
           <span className="font-semibold text-foreground">
             {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
           </span>{' '}
-          réalisé cette année 🔥
+          réalisé cette année&nbsp;🔥
         </p>
       )}
     </>
