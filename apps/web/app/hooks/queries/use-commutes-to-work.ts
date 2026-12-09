@@ -34,6 +34,7 @@ type TOccurrence = {
   direction: 'OUTWARD' | 'RETURN';
   id: number;
   enabled: boolean;
+  manually_created: boolean;
   user_reference_trip: number;
   user_trace: number | null;
 };
@@ -110,6 +111,7 @@ export function toOccurrencesMap(data: TOccurrencesData): TCommuteToWorkOccurenc
       direction,
       enabled,
       candidate,
+      manually_created: manual,
     }) => ({
       id,
       userTraceId,
@@ -118,6 +120,7 @@ export function toOccurrencesMap(data: TOccurrencesData): TCommuteToWorkOccurenc
       direction: direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
       enabled,
       candidate,
+      manual,
       order: enabled ? (candidate ? 2 : 1) : 3,
     }),
   );
@@ -145,18 +148,23 @@ export function toOccurrencesMap(data: TOccurrencesData): TCommuteToWorkOccurenc
   }, {});
 }
 
-// Only invalidates the occurrence: the backend keeps it, disabled
+// Detected occurrences are only invalidated: the backend keeps them, disabled. Manual ones
+// are deleted, or they would come back as suggestions
 export function useDisableOccurrence(user: TUser | null | undefined) {
   const userId = user?.id;
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, commuteToWorkId }: TCommuteToWorkOccurence) => {
-      await fetchApi(`/api/users/${userId}/reference_trips/${commuteToWorkId}/occurrences/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: false }),
-      });
+    mutationFn: async ({ id, commuteToWorkId, manual }: TCommuteToWorkOccurence) => {
+      const url = `/api/users/${userId}/reference_trips/${commuteToWorkId}/occurrences/${id}`;
+
+      if (manual) await fetchApi(url, { method: 'DELETE' });
+      else
+        await fetchApi(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: false }),
+        });
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['commuteToWorkOccurrences', userId] }),
@@ -192,6 +200,36 @@ export function useAddOccurrence(user: TUser | null | undefined) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ commuting_status: 'COMMUTING' }),
         });
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['commuteToWorkOccurrences', userId] }),
+  });
+}
+
+// Creates a manual occurrence on a day without any detected trip
+export function useCreateOccurrence(user: TUser | null | undefined) {
+  const userId = user?.id;
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      commuteToWorkId,
+      date,
+      direction,
+    }: {
+      commuteToWorkId: number;
+      date: string;
+      direction: TCommuteToWorkOccurence['direction'];
+    }) => {
+      await fetchApi(`/api/users/${userId}/reference_trips/${commuteToWorkId}/occurrences`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date,
+          direction: direction === 'homeToWork' ? 'OUTWARD' : 'RETURN',
+          enabled: true,
+        }),
+      });
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['commuteToWorkOccurrences', userId] }),

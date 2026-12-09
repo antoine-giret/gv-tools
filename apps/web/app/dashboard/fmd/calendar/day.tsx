@@ -1,11 +1,11 @@
-import { CheckIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWorkOccurence } from '@repo/models';
 
 import { Skeleton, Tooltip } from '../../../components';
 
 export type TDirection = TCommuteToWorkOccurence['direction'];
 
-export type TCommuteStatus = 'validated' | 'candidate' | 'missing';
+export type TCommuteStatus = 'validated' | 'manual' | 'candidate' | 'missing';
 
 export function isValidated({ enabled, candidate }: TCommuteToWorkOccurence) {
   return enabled && !candidate;
@@ -13,16 +13,18 @@ export function isValidated({ enabled, candidate }: TCommuteToWorkOccurence) {
 
 // Candidate and disabled occurrences are both suggestions the user can add
 export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): TCommuteStatus {
-  if (occurrences.some(isValidated)) return 'validated';
+  const validated = occurrences.filter(isValidated);
+  if (validated.length > 0) return validated.every(({ manual }) => manual) ? 'manual' : 'validated';
 
   return occurrences.length > 0 ? 'candidate' : 'missing';
 }
 
-// The three states differ by shape (fill, dashes, outline) and not by color alone
+// The states differ by shape (fill, dashes, outline) and not by color alone
 export const statusStyles: {
   [key in TCommuteStatus]: { className: string; Icon: typeof CheckIcon | null };
 } = {
   validated: { className: 'bg-accent-fill text-[#17211c]', Icon: CheckIcon },
+  manual: { className: 'bg-accent-fill text-[#17211c]', Icon: PencilSimpleIcon },
   candidate: { className: 'border-2 border-dashed border-accent text-accent', Icon: null },
   missing: { className: 'border border-line text-muted', Icon: PlusIcon },
 };
@@ -31,8 +33,10 @@ export function Day({
   commuteToWorkOccurrencesMap,
   day: { date },
   workDay,
+  canAdd,
   onSelect,
 }: {
+  canAdd: boolean;
   commuteToWorkOccurrencesMap:
     | { homeToWork: TCommuteToWorkOccurence[]; workToHome: TCommuteToWorkOccurence[] }
     | undefined;
@@ -46,6 +50,7 @@ export function Day({
       {workDay && (
         <>
           <CommuteButton
+            canAdd={canAdd}
             direction="aller"
             onSelect={(status) => onSelect('homeToWork', status)}
             status={
@@ -54,6 +59,7 @@ export function Day({
             }
           />
           <CommuteButton
+            canAdd={canAdd}
             direction="retour"
             onSelect={(status) => onSelect('workToHome', status)}
             status={
@@ -69,15 +75,18 @@ export function Day({
 
 const labels: { [key in TCommuteStatus]: (direction: 'aller' | 'retour') => string } = {
   validated: () => 'Voir le trajet',
+  manual: () => 'Voir le trajet ajouté manuellement',
   candidate: () => 'Voir la suggestion',
   missing: (direction) => `Ajouter ${direction === 'aller' ? "l'aller" : 'le retour'} manuellement`,
 };
 
 function CommuteButton({
+  canAdd,
   direction,
   status,
   onSelect,
 }: {
+  canAdd: boolean;
   direction: 'aller' | 'retour';
   onSelect: (status: TCommuteStatus) => void;
   status: TCommuteStatus | undefined;
@@ -85,15 +94,17 @@ function CommuteButton({
   if (!status) return <Skeleton height="h-7" variant="rounded" width="w-full" />;
 
   const { className, Icon } = statusStyles[status];
-  const label = labels[status](direction);
+  // A future day cannot be added yet
+  const disabled = status === 'missing' && !canAdd;
+  const label = disabled ? 'Non détecté' : labels[status](direction);
 
   return (
     <Tooltip label={label} position="bottom" style={{ display: 'block' }}>
       <button
         aria-label={label}
-        className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 ${className}`}
-        // Missing commutes have nothing to show for now
-        onClick={status === 'missing' ? undefined : () => onSelect(status)}
+        className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 disabled:cursor-default disabled:opacity-50 ${className}`}
+        disabled={disabled}
+        onClick={() => onSelect(status)}
         type="button"
       >
         {Icon ? <Icon aria-hidden="true" className="size-4" /> : '?'}

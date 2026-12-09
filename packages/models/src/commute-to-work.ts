@@ -15,6 +15,7 @@ export type TCommuteToWorkOccurence = {
   date: Date;
   enabled: boolean;
   id: number;
+  manual: boolean;
   order: number;
   userTraceId: number | null;
 };

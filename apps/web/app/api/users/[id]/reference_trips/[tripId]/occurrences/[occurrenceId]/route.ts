@@ -14,3 +14,6 @@ export async function PUT(
     `/v3/users/${encodeURIComponent(id)}/reference_trips/${encodeURIComponent(tripId)}/occurrences/${encodeURIComponent(occurrenceId)}`,
   );
 }
+
+// Same proxy, without a body
+export const DELETE = PUT;
