@@ -24,11 +24,11 @@ export function CalendarExport({
   return (
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit={activeDays.unit} value={activeDays.format(values.activeDays)} />
-      <div className="mt-[40px] flex flex-col gap-[12px] text-[40px] leading-tight">
-        <p className="text-[44px]">{activeDays.label} à vélo.</p>
-        <DaysCalendarDescription exported period={period} values={values} />
-      </div>
-      <div className="mt-auto flex flex-col gap-[40px]">
+      <p className="mt-[40px] text-[44px] leading-tight">{activeDays.label} à vélo.</p>
+      <div className="my-auto flex flex-col gap-[40px]">
+        <div className="text-[36px] leading-tight">
+          <DaysCalendarDescription exported period={period} values={values} />
+        </div>
         <Calendar exported period={period} values={values} />
         <Legend exported />
       </div>

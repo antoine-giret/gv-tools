@@ -6,7 +6,7 @@ import { statsMap, TValues } from '../types';
 
 import { DistanceChart } from './chart';
 import { getComparison } from './comparison';
-import { DistanceHeader } from './header';
+import { DistanceHeader, getDistanceAverage } from './header';
 
 const { format: formatDistance } = statsMap.distance;
 
@@ -25,15 +25,22 @@ export function DistanceExport({
   setReady?: (ready: boolean) => void;
   values: TValues;
 }) {
+  const average = getDistanceAverage(period, values);
+
   return (
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={formatDistance(values.distance)} />
       <p className="mt-[40px] text-[44px] leading-tight">
-        {getComparison(period, values.distance, prevValues?.distance, true)}
+        {getComparison(period, values.distance, prevValues?.distance, true)}{' '}
+        <span className="text-muted">
+          En moyenne {average.distance} {average.label}.
+        </span>
       </p>
-      <div className="mt-[96px] flex min-h-0 grow flex-col gap-[48px]">
+      <div className="my-auto flex flex-col gap-[48px]">
         <DistanceHeader exported period={period} values={values} />
-        <DistanceChart exported period={period} setReady={setReady} values={values} />
+        <div className="flex h-[720px] flex-col">
+          <DistanceChart exported period={period} setReady={setReady} values={values} />
+        </div>
       </div>
     </ExportLayout>
   );

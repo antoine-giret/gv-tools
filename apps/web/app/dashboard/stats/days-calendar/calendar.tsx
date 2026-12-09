@@ -65,14 +65,15 @@ export function Calendar({
     return result;
   }, [period]);
   const recordIndex = useMemo(() => {
-    if (!values) return -1;
+    // the image only shows the streak: no longest ride
+    if (!values || exported) return -1;
     const best = values.distancesByDays.reduce(
       (best, distance, index) => (distance > values.distancesByDays[best] ? index : best),
       0,
     );
 
     return values.distancesByDays[best] ? best : -1;
-  }, [values]);
+  }, [values, exported]);
 
   return (
     <div
@@ -109,7 +110,7 @@ export function Calendar({
             position="bottom"
           >
             <div
-              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${getShade(distance)} ${index === recordIndex ? (exported ? `border-record ${isMonth ? 'border-[8px]' : 'border-[3px]'}` : 'ring-3 ring-inset ring-record') : ''}`}
+              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${getShade(distance)} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''}`}
             >
               {isMonth && date}
             </div>

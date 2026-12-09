@@ -38,7 +38,7 @@ export function GlobalStatsExport({
       <p className="mt-[40px] text-[44px] leading-tight">
         {getComparison(period, values.distance, prevValues?.distance, true)}
       </p>
-      <div className="mt-auto grid grid-cols-2 gap-x-[64px] gap-y-[120px] border-t-[6px] border-foreground pt-[72px]">
+      <div className="my-auto grid grid-cols-2 gap-x-[64px] gap-y-[120px] border-t-[6px] border-foreground pt-[72px]">
         {rowStats.map(({ key, label, unit, format }) => {
           const value = values[key];
           const prevValue = prevValues?.[key];

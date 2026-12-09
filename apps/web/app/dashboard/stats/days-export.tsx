@@ -25,7 +25,7 @@ export function DaysExport({
         Jour le plus roulé, avec{' '}
         <span className="font-semibold">{statsMap.distance.format(best.distance)} km</span>.
       </p>
-      <div className="mt-auto">
+      <div className="my-auto">
         <WeekDaysBars exported values={values} />
       </div>
     </ExportLayout>
