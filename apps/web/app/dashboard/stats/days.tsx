@@ -53,7 +53,7 @@ export function WeekDaysBars({
             >
               {percentage !== undefined ? (
                 <span
-                  className={`block h-full ${index === best?.index ? 'bg-accent' : 'bg-accent-fill'}`}
+                  className={`block h-full ${index === best?.index ? (exported ? 'bg-record' : 'bg-accent') : 'bg-accent-fill'}`}
                   style={{ width: `${percentage}%` }}
                 />
               ) : (
