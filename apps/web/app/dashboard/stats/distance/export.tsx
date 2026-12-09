@@ -29,7 +29,7 @@ export function DistanceExport({
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={formatDistance(values.distance)} />
       <p className="mt-[40px] text-[44px] leading-tight">
-        {getComparison(period, values.distance, prevValues?.distance)}
+        {getComparison(period, values.distance, prevValues?.distance, true)}
       </p>
       <div className="mt-[96px] flex min-h-0 grow flex-col gap-[48px]">
         <DistanceHeader exported period={period} values={values} />

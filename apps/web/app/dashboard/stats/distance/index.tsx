@@ -15,10 +15,12 @@ import { DistanceHeader } from './header';
 const { format: formatDistance } = statsMap.distance;
 
 export function Distance({
+  fullPrevValues,
   period,
   prevValues,
   values,
 }: {
+  fullPrevValues: TValues | null | undefined;
   period: TPeriod;
   prevValues: TValues | null | undefined;
   values: TValues | undefined;
@@ -56,7 +58,7 @@ export function Distance({
             )}
           </div>
           <Button
-            disabled={!values || downloading}
+            disabled={!values || fullPrevValues === undefined || downloading}
             Icon={ShareNetworkIcon}
             label="Exporter la distance"
             onClick={() => setDownloading(true)}
@@ -70,7 +72,7 @@ export function Distance({
         <DistanceExport
           period={period}
           periodLabel={exportPeriod}
-          prevValues={prevValues}
+          prevValues={fullPrevValues}
           ref={setExportRef}
           setReady={setChartReady}
           values={values}

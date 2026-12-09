@@ -3,9 +3,11 @@ import { TPeriod } from '@repo/models';
 import { TValues } from '../types';
 
 export function DaysCalendarDescription({
+  exported,
   period,
   values: { maxActiveDaysInARow, currentActiveDaysInARow },
 }: {
+  exported?: boolean;
   period: TPeriod;
   values: TValues;
 }) {
@@ -16,6 +18,18 @@ export function DaysCalendarDescription({
   const periodLabel = isYear ? 'cette année' : 'ce mois-ci';
   const isBest = currentActiveDaysInARow === maxActiveDaysInARow;
   const daysForBest = maxActiveDaysInARow - currentActiveDaysInARow + 1;
+  const record = (
+    <>
+      Meilleure série de{' '}
+      <span className="font-semibold text-foreground">
+        {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
+      </span>{' '}
+      {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel} 🔥
+    </>
+  );
+
+  // The image is shared later on: the current streak would already be outdated.
+  if (exported) return <p className="text-muted">{record}</p>;
 
   return (
     <>
@@ -29,13 +43,7 @@ export function DaysCalendarDescription({
             {isBest ? " (meilleure série de l'année 🔥)" : ''}
           </>
         ) : (
-          <>
-            Meilleure série de{' '}
-            <span className="font-semibold text-foreground">
-              {maxActiveDaysInARow} {maxActiveDaysInARow > 1 ? 'jours' : 'jour'}
-            </span>{' '}
-            {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel} 🔥
-          </>
+          record
         )}
       </p>
       {isYear && !isBest && (

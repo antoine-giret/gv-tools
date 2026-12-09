@@ -1,4 +1,4 @@
-import { TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react/ssr';
+import { TrendUpIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { Ref } from 'react';
 
@@ -36,14 +36,14 @@ export function GlobalStatsExport({
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={statsMap.distance.format(values.distance)} />
       <p className="mt-[40px] text-[44px] leading-tight">
-        {getComparison(period, values.distance, prevValues?.distance)}
+        {getComparison(period, values.distance, prevValues?.distance, true)}
       </p>
       <div className="mt-auto grid grid-cols-2 gap-x-[64px] gap-y-[120px] border-t-[6px] border-foreground pt-[72px]">
         {rowStats.map(({ key, label, unit, format }) => {
           const value = values[key];
           const prevValue = prevValues?.[key];
+          // only a gain is worth sharing
           const diff = prevValue === undefined ? 0 : value - prevValue;
-          const DiffIcon = diff < 0 ? TrendDownIcon : TrendUpIcon;
 
           return (
             <div className="flex flex-col gap-[12px]" key={key}>
@@ -53,13 +53,9 @@ export function GlobalStatsExport({
               <span className="text-[40px] text-muted">
                 {unit} {label}
               </span>
-              {format(Math.abs(diff)) !== '0' && (
-                <span
-                  className={`flex items-center gap-[12px] text-[36px] ${diff < 0 ? 'text-red-300' : 'text-accent'}`}
-                >
-                  <DiffIcon className="size-[40px] shrink-0" />
-                  {diff < 0 ? '-' : '+'}
-                  {format(Math.abs(diff))} {unit}
+              {diff > 0 && format(diff) !== '0' && (
+                <span className="flex items-center gap-[12px] text-[36px] text-accent">
+                  <TrendUpIcon className="size-[40px] shrink-0" />+{format(diff)} {unit}
                 </span>
               )}
             </div>

@@ -6,7 +6,13 @@ import { statsMap } from '../types';
 const { format: formatDistance } = statsMap.distance;
 
 // Mirrors how the page builds the previous period: same month or year one year earlier, cut at today's date for the current one.
-export function getComparison(period: TPeriod, distance: number, prevDistance: number | undefined) {
+// Exports compare with the whole previous period and only show a gain.
+export function getComparison(
+  period: TPeriod,
+  distance: number,
+  prevDistance: number | undefined,
+  exported?: boolean,
+) {
   if (period.type === 'allTime') return 'parcourus depuis le début.';
   if (prevDistance === undefined) return 'parcourus.';
 
@@ -21,9 +27,11 @@ export function getComparison(period: TPeriod, distance: number, prevDistance: n
     )
     .with('year', () => `qu'en ${year - 1}`)
     .exhaustive();
-  const suffix = isCurrent && period.type !== 'week' ? ' à la même date' : '';
+  const suffix = isCurrent && !exported && period.type !== 'week' ? ' à la même date' : '';
   const diff = distance - prevDistance;
   const formattedDiff = formatDistance(Math.abs(diff));
+
+  if (exported && (diff < 0 || formattedDiff === '0')) return 'parcourus.';
 
   if (formattedDiff === '0') return `parcourus, autant ${reference}${suffix}.`;
 
