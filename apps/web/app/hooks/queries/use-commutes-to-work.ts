@@ -221,10 +221,11 @@ export function useCreateOccurrence(user: TUser | null | undefined) {
       date: string;
       direction: TCommuteToWorkOccurence['direction'];
     }) => {
-      await fetchApi(`/api/users/${userId}/reference_trips/${commuteToWorkId}/occurrences`, {
+      await fetchApi(`/api/users/${userId}/user_reference_trip_occurrences`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          user_reference_trip: commuteToWorkId,
           date,
           direction: direction === 'homeToWork' ? 'OUTWARD' : 'RETURN',
           enabled: true,
