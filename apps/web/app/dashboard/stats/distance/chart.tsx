@@ -125,8 +125,10 @@ export function DistanceChart({
       const scale = exported ? 2.5 : 1;
       const font = { family: styles.fontFamily, size: exported ? 26 : 12 };
 
+      // exports draw the data in --chart (white on the brand green), the page in the accent
+      const dataColor = color('--chart') || color('--accent');
       const recordColors = data.map((_, index) =>
-        isRecord(index) ? color('--record') : color('--accent'),
+        isRecord(index) ? color('--record') : dataColor,
       );
 
       chartRef.current = new Chart(ctx, {
@@ -149,7 +151,7 @@ export function DistanceChart({
                   data,
                   label: 'Distance roulée',
                   fill: false,
-                  borderColor: color('--accent'),
+                  borderColor: dataColor,
                   borderWidth: 2 * scale,
                   borderJoinStyle: 'round',
                   tension: 0,

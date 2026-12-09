@@ -9,12 +9,13 @@ const {
 } = statsMap;
 
 // Distances are in meters: no trip, then under 10, 20, 30 km, then 30 km and more. More km reads as more contrast with the background, so the dark scale runs the other way.
+// On the brand green of the exports, a white scale (hex alpha: html2canvas does not draw color-mix).
 export const distanceShades = [
   'bg-subtle text-muted',
-  'bg-emerald-200 text-[#1e2622] dark:bg-emerald-800 dark:text-white',
-  'bg-emerald-400 text-[#1e2622] dark:bg-emerald-600 dark:text-white',
-  'bg-emerald-600 text-white dark:bg-emerald-400 dark:text-[#1e2622]',
-  'bg-emerald-900 text-white dark:bg-emerald-200 dark:text-[#1e2622]',
+  'bg-emerald-200 text-[#1e2622] dark:bg-emerald-800 dark:text-white brand:bg-[#ffffff40] brand:text-white',
+  'bg-emerald-400 text-[#1e2622] dark:bg-emerald-600 dark:text-white brand:bg-[#ffffff80] brand:text-[#1e2622]',
+  'bg-emerald-600 text-white dark:bg-emerald-400 dark:text-[#1e2622] brand:bg-[#ffffffbf] brand:text-[#1e2622]',
+  'bg-emerald-900 text-white dark:bg-emerald-200 dark:text-[#1e2622] brand:bg-white brand:text-[#1e2622]',
 ];
 
 function getShade(distance: number) {

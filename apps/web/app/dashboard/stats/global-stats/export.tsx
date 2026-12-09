@@ -56,7 +56,6 @@ export function GlobalStatsExport({
 
   return (
     <ExportLayout
-      brand
       period={
         period.type === 'year' ? `Mon année ${period.startDate.getFullYear()} à vélo` : periodLabel
       }
