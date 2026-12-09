@@ -1,11 +1,11 @@
+import { FireIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { Ref } from 'react';
 
-import { ExportHero, ExportLayout } from '../layouts/export';
+import { ExportHero, ExportHighlight, ExportLayout } from '../layouts/export';
 import { statsMap, TValues } from '../types';
 
 import { Calendar } from './calendar';
-import { DaysCalendarDescription } from './description';
 import { Legend } from './legend';
 
 const { activeDays } = statsMap;
@@ -21,14 +21,19 @@ export function CalendarExport({
   ref: Ref<HTMLDivElement>;
   values: TValues;
 }) {
+  const { maxActiveDaysInARow: record } = values;
+
   return (
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit={activeDays.unit} value={activeDays.format(values.activeDays)} />
-      <div className="mt-[40px] flex flex-col gap-[12px] text-[40px] leading-tight">
-        <p className="text-[44px]">{activeDays.label} à vélo.</p>
-        <DaysCalendarDescription period={period} values={values} />
-      </div>
-      <div className="mt-auto flex flex-col gap-[40px]">
+      <p className="mt-[40px] text-[44px] leading-tight">{activeDays.label} à vélo.</p>
+      {/* Only the record: the image is shared later on and the current streak would already be outdated. The period is on top already. */}
+      {record > 0 && (
+        <ExportHighlight Icon={FireIcon}>
+          Meilleure série de {record} {record > 1 ? 'jours consécutifs' : 'jour consécutif'}
+        </ExportHighlight>
+      )}
+      <div className="my-auto flex flex-col gap-[40px]">
         <Calendar exported period={period} values={values} />
         <Legend exported />
       </div>

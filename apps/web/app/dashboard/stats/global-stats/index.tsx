@@ -9,6 +9,7 @@ import { TValues } from '../types';
 import { GlobalStatsExport, rowStats } from './export';
 
 export function GlobalStats({
+  fullPrevValues,
   period,
   values,
   prevValues,
@@ -16,6 +17,7 @@ export function GlobalStats({
   setDownloading,
 }: {
   downloading: boolean;
+  fullPrevValues: TValues | null | undefined;
   period: TPeriod;
   prevValues: TValues | null | undefined;
   setDownloading: (downloading: boolean) => void;
@@ -31,7 +33,7 @@ export function GlobalStats({
     <section aria-label="Résumé de la période" className="flex flex-col gap-4">
       <div className="flex justify-end">
         <Button
-          disabled={!values || downloading}
+          disabled={!values || fullPrevValues === undefined || downloading}
           Icon={ShareNetworkIcon}
           label="Exporter le résumé"
           onClick={() => setDownloading(true)}
@@ -90,7 +92,7 @@ export function GlobalStats({
         <GlobalStatsExport
           period={period}
           periodLabel={exportPeriod}
-          prevValues={prevValues}
+          prevValues={fullPrevValues}
           ref={setExportRef}
           values={values}
         />

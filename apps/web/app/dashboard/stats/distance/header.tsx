@@ -1,5 +1,6 @@
 import { TPeriod } from '@repo/models';
 import { useMemo } from 'react';
+import { match } from 'ts-pattern';
 
 import { Skeleton } from '../../../components';
 import { statsMap, TValues, weekDays, weekDaysMap } from '../types';
@@ -11,6 +12,30 @@ type THeader = {
   values: TValues | undefined;
   exported?: boolean;
 };
+
+// The average over the elapsed part of the period, per year, month or day.
+export function getDistanceAverage(period: TPeriod, values: TValues) {
+  const today = new Date();
+  const isCurrent = period.endDate.getTime() > today.getTime();
+  const [count, label] = match(period.type)
+    .with('allTime', () => [today.getFullYear() - period.startDate.getFullYear() + 1, 'par an'])
+    .with('year', () => [isCurrent ? today.getMonth() + 1 : 12, 'par mois'])
+    .with('month', () => [
+      isCurrent
+        ? Math.floor((today.getTime() - period.startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1
+        : values.distancesByDays.length,
+      'par jour',
+    ])
+    .with('week', () => {
+      const todayWeekDay = today.getDay() === 0 ? 7 : today.getDay();
+      const isCurrentWeek = period.startDate.getTime() < today.getTime() && isCurrent;
+
+      return [isCurrentWeek ? todayWeekDay : 7, 'par jour'];
+    })
+    .exhaustive() as [number, string];
+
+  return { label, distance: `${formatDistance(values.distance / count)} km` };
+}
 
 function Header({
   exported,
@@ -25,30 +50,27 @@ function Header({
   bestValue: { distance: string; label: string } | null | undefined;
   averageValue: { distance: string; label: string } | null | undefined;
 }) {
-  return (
-    <div className={`flex flex-col ${exported ? 'gap-[16px] text-[36px]' : 'gap-1'}`}>
-      <h2
-        className={`font-display font-semibold ${exported ? 'text-[56px] leading-none' : 'text-2xl leading-tight'}`}
-      >
-        {title}
-      </h2>
-      {bestValue === undefined ? (
-        <Skeleton size="sm" variant="text" width="w-[200px]" />
-      ) : (
-        bestValue && (
-          <p className={`flex items-center ${exported ? 'gap-[16px]' : 'gap-2'}`}>
-            {marker && (
-              <span
-                aria-hidden="true"
-                className={`shrink-0 rounded-full border-foreground bg-record ${exported ? 'size-[32px] border-[5px]' : 'size-3.5 border-2'}`}
-              />
-            )}
-            <span>
-              <span className="font-semibold">{bestValue.distance}</span> {bestValue.label}
-            </span>
-          </p>
-        )
+  const record = bestValue && (
+    <p className={`flex items-center ${exported ? 'gap-[16px] text-[36px]' : 'gap-2'}`}>
+      {marker && (
+        <span
+          aria-hidden="true"
+          className={`shrink-0 rounded-full border-foreground bg-record ${exported ? 'size-[32px] border-[5px]' : 'size-3.5 border-2'}`}
+        />
       )}
+      <span>
+        <span className="font-semibold">{bestValue.distance}</span> {bestValue.label}
+      </span>
+    </p>
+  );
+
+  // On the image, the average sits under the total: only the record is left above the chart.
+  if (exported) return record;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <h2 className="font-display text-2xl font-semibold leading-tight">{title}</h2>
+      {bestValue === undefined ? <Skeleton size="sm" variant="text" width="w-[200px]" /> : record}
       {averageValue === undefined ? (
         <Skeleton size="sm" variant="text" width="w-[200px]" />
       ) : (
@@ -89,14 +111,7 @@ function AllTimeHeader({ period, values, exported }: THeader) {
       distance: `${formatDistance(distance)} km`,
     };
   }, [firstYear, years, values]);
-  const averageYear = useMemo(() => {
-    if (!values) return undefined;
-
-    return {
-      label: 'par an',
-      distance: `${formatDistance(values.distance / years.length)} km`,
-    };
-  }, [period, values]);
+  const averageYear = useMemo(() => values && getDistanceAverage(period, values), [period, values]);
 
   return (
     <Header
@@ -131,20 +146,7 @@ function DayHeader({ period, values, exported }: THeader) {
       distance: `${formatDistance(distance)} km`,
     };
   }, [period, values]);
-  const averageDay = useMemo(() => {
-    if (!values) return undefined;
-
-    const today = new Date();
-    const elapsedDays =
-      period.endDate.getTime() > today.getTime()
-        ? Math.floor((today.getTime() - period.startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1
-        : values.distancesByDays.length;
-
-    return {
-      label: 'par jour',
-      distance: `${formatDistance(values.distance / elapsedDays)} km`,
-    };
-  }, [period, values]);
+  const averageDay = useMemo(() => values && getDistanceAverage(period, values), [period, values]);
 
   return (
     <Header
@@ -175,17 +177,10 @@ function MonthHeader({ period, values, exported }: THeader) {
       distance: `${formatDistance(distance)} km`,
     };
   }, [period, values]);
-  const averageMonth = useMemo(() => {
-    if (!values) return undefined;
-
-    const today = new Date();
-    const elapsedMonths = period.endDate.getTime() > today.getTime() ? today.getMonth() + 1 : 12;
-
-    return {
-      label: 'par mois',
-      distance: `${formatDistance(values.distance / elapsedMonths)} km`,
-    };
-  }, [period, values]);
+  const averageMonth = useMemo(
+    () => values && getDistanceAverage(period, values),
+    [period, values],
+  );
 
   return (
     <Header
@@ -220,19 +215,10 @@ function WeekHeader({ period, values, exported }: THeader) {
       distance: `${formatDistance(distance)} km`,
     };
   }, [period, values]);
-  const averageWeekDay = useMemo(() => {
-    if (!values) return undefined;
-
-    const today = new Date();
-    const todayWeekDay = today.getDay() === 0 ? 7 : today.getDay();
-    const isCurrentWeek =
-      period.startDate.getTime() < today.getTime() && today.getTime() < period.endDate.getTime();
-
-    return {
-      label: 'par jour',
-      distance: `${formatDistance(values.distance / (isCurrentWeek ? todayWeekDay : 7))} km`,
-    };
-  }, [period, values]);
+  const averageWeekDay = useMemo(
+    () => values && getDistanceAverage(period, values),
+    [period, values],
+  );
 
   return (
     <Header

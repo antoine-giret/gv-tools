@@ -145,47 +145,51 @@ function parseStats({
   };
 }
 
+function getPrevPeriod(period: TPeriod, full?: boolean): TPeriod | null {
+  if (period.type === 'allTime') return null;
+
+  const startDate = new Date(period.startDate);
+  const endDate = new Date(period.endDate);
+  const today = new Date();
+  const comparingWithCurrentYear = !full && period.startDate.getFullYear() === today.getFullYear();
+  const comparingWithCurrentMonth =
+    comparingWithCurrentYear && period.startDate.getMonth() === today.getMonth();
+
+  return match(period.type)
+    .with('week', () => {
+      startDate.setDate(startDate.getDate() - 7);
+      endDate.setDate(endDate.getDate() - 7);
+
+      return { type: 'week', startDate, endDate } as const;
+    })
+    .with('month', () => {
+      startDate.setFullYear(startDate.getFullYear() - 1, startDate.getMonth(), 1);
+      if (comparingWithCurrentMonth)
+        endDate.setFullYear(today.getFullYear() - 1, today.getMonth(), today.getDate());
+      else endDate.setFullYear(endDate.getFullYear() - 1, startDate.getMonth() + 1, 0);
+
+      return { type: 'month', startDate, endDate } as const;
+    })
+    .with('year', () => {
+      startDate.setFullYear(startDate.getFullYear() - 1, 0, 1);
+      if (comparingWithCurrentYear)
+        endDate.setFullYear(
+          today.getFullYear() - 1,
+          today.getMonth(),
+          today.getMonth() === 1 && today.getDate() === 29 ? 28 : today.getDate(),
+        );
+      else endDate.setFullYear(endDate.getFullYear() - 1, 11, 31);
+
+      return { type: 'year', startDate, endDate } as const;
+    })
+    .exhaustive();
+}
+
 export default function StatsPage() {
   const [period, setPeriod] = useState(getInitialPeriod('month'));
-  const prevPeriod = useMemo<TPeriod | null>(() => {
-    if (period.type === 'allTime') return null;
-
-    const startDate = new Date(period.startDate);
-    const endDate = new Date(period.endDate);
-    const today = new Date();
-    const comparingWithCurrentYear = period.startDate.getFullYear() === today.getFullYear();
-    const comparingWithCurrentMonth =
-      comparingWithCurrentYear && period.startDate.getMonth() === today.getMonth();
-
-    return match(period.type)
-      .with('week', () => {
-        startDate.setDate(startDate.getDate() - 7);
-        endDate.setDate(endDate.getDate() - 7);
-
-        return { type: 'week', startDate, endDate } as const;
-      })
-      .with('month', () => {
-        startDate.setFullYear(startDate.getFullYear() - 1, startDate.getMonth(), 1);
-        if (comparingWithCurrentMonth)
-          endDate.setFullYear(today.getFullYear() - 1, today.getMonth(), today.getDate());
-        else endDate.setFullYear(endDate.getFullYear() - 1, startDate.getMonth() + 1, 0);
-
-        return { type: 'month', startDate, endDate } as const;
-      })
-      .with('year', () => {
-        startDate.setFullYear(startDate.getFullYear() - 1, 0, 1);
-        if (comparingWithCurrentYear)
-          endDate.setFullYear(
-            today.getFullYear() - 1,
-            today.getMonth(),
-            today.getMonth() === 1 && today.getDate() === 29 ? 28 : today.getDate(),
-          );
-        else endDate.setFullYear(endDate.getFullYear() - 1, 11, 31);
-
-        return { type: 'year', startDate, endDate } as const;
-      })
-      .exhaustive();
-  }, [period]);
+  const prevPeriod = useMemo(() => getPrevPeriod(period), [period]);
+  // Exports compare with the whole previous month or year, not cut at today's date.
+  const fullPrevPeriod = useMemo(() => getPrevPeriod(period, true), [period]);
   const [downloading, setDownloading] = useState(false);
   const { signedInUser } = useContext(UserContext);
 
@@ -195,6 +199,8 @@ export default function StatsPage() {
     isError: prevIsError,
     refetch: refetchPrevious,
   } = useStats({ user: signedInUser, period: prevPeriod });
+  // Same query as above when the period is over, so only fetched again for the current one.
+  const { data: fullPrevData } = useStats({ user: signedInUser, period: fullPrevPeriod });
 
   const values = useMemo<TValues | undefined>(() => {
     return data && parseStats({ currentPeriod: true, period, data });
@@ -203,6 +209,10 @@ export default function StatsPage() {
     if (!prevPeriod) return null;
     return prevData && parseStats({ period: prevPeriod, data: prevData });
   }, [prevPeriod, prevData]);
+  const fullPrevValues = useMemo<TValues | null | undefined>(() => {
+    if (!fullPrevPeriod) return null;
+    return fullPrevData && parseStats({ period: fullPrevPeriod, data: fullPrevData });
+  }, [fullPrevPeriod, fullPrevData]);
   const isEmpty = useMemo(() => values && values.distance === 0, [values]);
 
   return (
@@ -230,9 +240,15 @@ export default function StatsPage() {
           <EmptyState period={period} />
         ) : (
           <>
-            <Distance period={period} prevValues={prevValues} values={values} />
+            <Distance
+              fullPrevValues={fullPrevValues}
+              period={period}
+              prevValues={prevValues}
+              values={values}
+            />
             <GlobalStats
               downloading={downloading}
+              fullPrevValues={fullPrevValues}
               period={period}
               prevValues={prevValues}
               setDownloading={setDownloading}
@@ -243,7 +259,7 @@ export default function StatsPage() {
                 {(period.type === 'year' || period.type === 'month') && (
                   <DaysCalendar period={period} values={values} />
                 )}
-                <Days values={values} />
+                <Days period={period} values={values} />
               </div>
             )}
           </>

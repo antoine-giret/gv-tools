@@ -14,13 +14,15 @@ export function Legend({ exported }: { exported?: boolean }) {
         ))}
         <span>30 km et plus</span>
       </div>
-      <div className={`flex items-center ${exported ? 'gap-[12px]' : 'gap-1.5'}`}>
-        <span
-          aria-hidden="true"
-          className={`${swatch} bg-subtle ${exported ? 'border-[6px] border-record' : 'ring-3 ring-inset ring-record'}`}
-        />
-        <span>Plus longue sortie</span>
-      </div>
+      {!exported && (
+        <div className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={`${swatch} bg-subtle ring-3 ring-inset ring-record`}
+          />
+          <span>Plus longue sortie</span>
+        </div>
+      )}
     </div>
   );
 }

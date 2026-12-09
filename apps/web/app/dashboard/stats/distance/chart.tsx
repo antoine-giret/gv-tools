@@ -170,7 +170,8 @@ export function DistanceChart({
             x: {
               offset: monthly,
               grid: { display: false },
-              border: { color: color('--foreground'), width: 2 * scale },
+              // a softer baseline on the image, where it would draw the eye away from the line
+              border: { color: color(exported ? '--line' : '--foreground'), width: 2 * scale },
               ticks: {
                 color: color('--muted'),
                 font,
