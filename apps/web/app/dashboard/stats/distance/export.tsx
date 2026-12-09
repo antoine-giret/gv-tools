@@ -37,13 +37,15 @@ export function DistanceExport({
       </p>
       {gain && <ExportHighlight Icon={TrendUpIcon}>{gain}</ExportHighlight>}
       <div className="my-auto flex flex-col gap-[48px]">
-        <DistanceHeader exported period={period} values={values} />
         <div className="flex h-[720px] flex-col">
           <DistanceChart exported period={period} setReady={setReady} values={values} />
         </div>
-        <p className="text-[36px] text-muted">
-          En moyenne {average.distance} {average.label}
-        </p>
+        <div className="flex flex-col gap-[16px]">
+          <DistanceHeader exported period={period} values={values} />
+          <p className="text-[36px] text-muted">
+            En moyenne {average.distance} {average.label}
+          </p>
+        </div>
       </div>
     </ExportLayout>
   );
