@@ -2,8 +2,8 @@ import { TrendUpIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { Ref } from 'react';
 
-import { getComparison } from '../distance/comparison';
-import { ExportHero, ExportLayout } from '../layouts/export';
+import { getComparison, getExportGain } from '../distance/comparison';
+import { ExportHero, ExportHighlight, ExportLayout } from '../layouts/export';
 import { statsMap, TValues } from '../types';
 
 // Distance is the hero, so the summary row shows the other figures plus the best streak.
@@ -32,12 +32,15 @@ export function GlobalStatsExport({
   ref: Ref<HTMLDivElement>;
   values: TValues;
 }) {
+  const gain = getExportGain(period, values.distance, prevValues?.distance);
+
   return (
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={statsMap.distance.format(values.distance)} />
       <p className="mt-[40px] text-[44px] leading-tight">
-        {getComparison(period, values.distance, prevValues?.distance, true)}
+        {getComparison(period, values.distance, undefined)}
       </p>
+      {gain && <ExportHighlight Icon={TrendUpIcon}>{gain}</ExportHighlight>}
       <div className="my-auto grid grid-cols-2 gap-x-[64px] gap-y-[120px] border-t-2 border-line pt-[72px]">
         {rowStats.map(({ key, label, unit, format }) => {
           const value = values[key];

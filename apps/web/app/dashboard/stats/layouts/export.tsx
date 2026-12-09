@@ -1,3 +1,4 @@
+import type { Icon as TIcon } from '@phosphor-icons/react';
 import { ReactNode, Ref } from 'react';
 
 // Story format (1080×1920), always dark like a wrapped: the period on top, the content, then the brand.
@@ -41,6 +42,16 @@ export function ExportHero({ value, unit }: { unit: string; value: string }) {
     <p className={`font-display font-extrabold leading-[0.85] tracking-tight ${size}`}>
       {value}
       <span className="ml-[24px] text-[120px]">{unit}</span>
+    </p>
+  );
+}
+
+// A green line under the subtitle: a gain over the previous period or a record.
+export function ExportHighlight({ Icon, children }: { children: ReactNode; Icon: TIcon }) {
+  return (
+    <p className="mt-[16px] flex items-center gap-[16px] text-[44px] leading-tight text-accent">
+      <Icon className="size-[48px] shrink-0" />
+      <span>{children}</span>
     </p>
   );
 }

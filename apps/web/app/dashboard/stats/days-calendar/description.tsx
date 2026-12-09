@@ -3,11 +3,9 @@ import { TPeriod } from '@repo/models';
 import { TValues } from '../types';
 
 export function DaysCalendarDescription({
-  exported,
   period,
   values: { maxActiveDaysInARow, currentActiveDaysInARow },
 }: {
-  exported?: boolean;
   period: TPeriod;
   values: TValues;
 }) {
@@ -27,9 +25,6 @@ export function DaysCalendarDescription({
       {maxActiveDaysInARow > 1 ? 'consécutifs' : 'consécutif'} {periodLabel}&nbsp;🔥
     </>
   );
-
-  // The image is shared later on: the current streak would already be outdated.
-  if (exported) return <p className="text-muted">{record}</p>;
 
   return (
     <>
