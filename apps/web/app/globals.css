@@ -2,6 +2,7 @@
 @import "maplibre-gl";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant brand (&:where(.brand, .brand *));
 
 .light {
   --background: #f4f6f3;
@@ -30,7 +31,7 @@
 }
 
 .brand {
-  /* the logo colors, for the summary export */
+  /* the logo colors, for the exported images: white data, yellow records like the logo's dot */
   --background: #047857;
   --foreground: #ffffff;
   --subtle: #03684b;
@@ -38,6 +39,9 @@
   --muted: #d9eee5;
   --accent: #f2c230;
   --on-accent: #1e2622;
+  --accent-fill: #ffffff;
+  --record: #f2c230;
+  --chart: #ffffff;
 }
 
 @theme inline {
