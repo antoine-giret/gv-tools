@@ -29,6 +29,17 @@
   --record: #f2c230;
 }
 
+.brand {
+  /* the logo colors, for the summary export */
+  --background: #047857;
+  --foreground: #ffffff;
+  --subtle: #03684b;
+  --line: #3a937a;
+  --muted: #d9eee5;
+  --accent: #f2c230;
+  --on-accent: #1e2622;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

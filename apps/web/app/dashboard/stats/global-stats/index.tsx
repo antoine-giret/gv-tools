@@ -1,7 +1,10 @@
 import { TrendUpIcon, TrendDownIcon, ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
+import { useContext } from 'react';
 
 import { Button, Skeleton, StatCard } from '../../../components';
+import { UserContext } from '../../../context';
+import { useNewH3Cells } from '../../../hooks/queries/use-new-h3-cells';
 import { useExport } from '../hooks/export';
 import { SharePrompt } from '../hooks/share-prompt';
 import { TValues } from '../types';
@@ -28,6 +31,9 @@ export function GlobalStats({
     setExportRef,
     pendingShare,
   } = useExport({ ready: true, period, setDownloading });
+  const { signedInUser } = useContext(UserContext);
+  // Not awaited by the export: the tile is left out until the zones are known
+  const { data: newH3Cells } = useNewH3Cells({ user: signedInUser, period });
 
   return (
     <section aria-label="Résumé de la période" className="flex flex-col gap-4">
@@ -90,6 +96,7 @@ export function GlobalStats({
       </div>
       {values && downloading && (
         <GlobalStatsExport
+          newZones={newH3Cells?.size}
           period={period}
           periodLabel={exportPeriod}
           prevValues={fullPrevValues}

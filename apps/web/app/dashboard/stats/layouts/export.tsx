@@ -2,25 +2,35 @@ import type { Icon as TIcon } from '@phosphor-icons/react';
 import { ReactNode, Ref } from 'react';
 
 // Story format (1080×1920), always dark like a wrapped: the period on top, the content, then the brand.
+// brand: the logo colors with a few shapes, for the summary.
 export function ExportLayout({
   ref,
   period,
+  brand,
   children,
 }: {
+  brand?: boolean;
   children: ReactNode;
   period: string;
   ref: Ref<HTMLDivElement>;
 }) {
   return (
     <div
-      className="dark absolute top-[100%] left-0 flex h-[1920px] w-[1080px] flex-col overflow-hidden bg-background px-[88px] pt-[120px] pb-[88px] font-sans text-foreground"
+      className={`${brand ? 'brand' : 'dark'} absolute top-[100%] left-0 flex h-[1920px] w-[1080px] flex-col overflow-hidden bg-background px-[88px] pt-[120px] pb-[88px] font-sans text-foreground`}
       ref={ref}
     >
-      <p className="font-display text-[48px] font-semibold uppercase leading-none tracking-wide text-accent">
+      {brand && (
+        <div aria-hidden="true">
+          <div className="absolute -top-[260px] -right-[300px] size-[760px] rounded-full bg-accent opacity-15" />
+          <div className="absolute top-[120px] -right-[120px] size-[420px] rounded-full border-[6px] border-accent opacity-35" />
+          <div className="absolute bottom-[260px] -left-[180px] size-[360px] rounded-full bg-foreground opacity-10" />
+        </div>
+      )}
+      <p className="relative font-display text-[48px] font-semibold uppercase leading-none tracking-wide text-accent">
         {period}
       </p>
-      <div className="flex min-h-0 grow flex-col pt-[48px] pb-[72px]">{children}</div>
-      <div className="flex items-center justify-between border-t-2 border-line pt-[40px]">
+      <div className="relative flex min-h-0 grow flex-col pt-[48px] pb-[72px]">{children}</div>
+      <div className="relative flex items-center justify-between border-t-2 border-line pt-[40px]">
         <div className="flex items-center gap-[20px]">
           {/* a plain img: html2canvas does not wait for next/image */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
