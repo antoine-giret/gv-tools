@@ -5,10 +5,11 @@ import { getWeekdays, TFmdConfig } from '../../../utils/fmd';
 import { weekDays, weekDaysMap } from '../../stats/types';
 
 import { Day, isValidated, statusStyles, TCommuteStatus, TDirection } from './day';
-import { OccurrencesDialog } from './occurrences-dialog';
+import { AddOccurrenceDialog, OccurrencesDialog } from './occurrences-dialog';
 
 const legend: Array<{ status: TCommuteStatus; label: string }> = [
   { status: 'validated', label: 'Validé' },
+  { status: 'manual', label: 'Ajouté manuellement' },
   { status: 'candidate', label: 'À valider' },
   { status: 'missing', label: 'Non détecté' },
 ];
@@ -28,15 +29,20 @@ export function Calendar({
     date: Date;
     direction: TDirection;
     key: string;
-    validated: boolean;
+    status: TCommuteStatus;
   }>();
+  const validated = selected?.status === 'validated' || selected?.status === 'manual';
   // Read from the map so the list follows the refetch after a change: the dialog closes
   // once its last occurrence is deleted or added
   const selectedOccurrences = selected
     ? commuteToWorkOccurrencesMap?.[selected.key]?.[selected.direction].filter(
-        (occurrence) => isValidated(occurrence) === selected.validated,
+        (occurrence) => isValidated(occurrence) === validated,
       )
     : undefined;
+  // Noon, like the period days, so the key is the local date
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const todayKey = today.toISOString().split('T')[0];
 
   const prevMonthDays = useMemo(() => {
     const firstDay = period.startDate.getDay();
@@ -79,6 +85,7 @@ export function Calendar({
         ))}
         {days.map((day) => (
           <Day
+            canAdd={day.key <= todayKey}
             commuteToWorkOccurrencesMap={
               commuteToWorkOccurrencesMap
                 ? commuteToWorkOccurrencesMap[day.key] || { homeToWork: [], workToHome: [] }
@@ -86,9 +93,7 @@ export function Calendar({
             }
             day={day}
             key={day.key}
-            onSelect={(direction, status) =>
-              setSelected({ ...day, direction, validated: status === 'validated' })
-            }
+            onSelect={(direction, status) => setSelected({ ...day, direction, status })}
             workDay={getWeekdays(configs, day.key).includes(day.date.getDay())}
           />
         ))}
@@ -111,15 +116,27 @@ export function Calendar({
           );
         })}
       </div>
-      {selected && selectedOccurrences && selectedOccurrences.length > 0 && (
-        <OccurrencesDialog
+      {selected?.status === 'missing' && commutesToWork && (
+        <AddOccurrenceDialog
           commutesToWork={commutesToWork}
           date={selected.date}
+          dateKey={selected.key}
           direction={selected.direction}
-          occurrences={selectedOccurrences}
           onClose={() => setSelected(undefined)}
         />
       )}
+      {selected &&
+        selected.status !== 'missing' &&
+        selectedOccurrences &&
+        selectedOccurrences.length > 0 && (
+          <OccurrencesDialog
+            commutesToWork={commutesToWork}
+            date={selected.date}
+            direction={selected.direction}
+            occurrences={selectedOccurrences}
+            onClose={() => setSelected(undefined)}
+          />
+        )}
     </div>
   );
 }

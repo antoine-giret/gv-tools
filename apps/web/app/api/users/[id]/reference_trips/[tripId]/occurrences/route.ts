@@ -14,3 +14,6 @@ export async function GET(
     `/v3/users/${encodeURIComponent(id)}/reference_trips/${encodeURIComponent(tripId)}/occurrences`,
   );
 }
+
+// Same proxy: the body is forwarded as is
+export const POST = GET;

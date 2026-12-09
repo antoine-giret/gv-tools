@@ -1,11 +1,12 @@
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
-import { Button, Skeleton } from '../../../components';
+import { Button, Select, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
 import {
   useAddOccurrence,
+  useCreateOccurrence,
   useDisableOccurrence,
   useTrace,
 } from '../../../hooks/queries/use-commutes-to-work';
@@ -73,6 +74,83 @@ export function OccurrencesDialog({
   );
 }
 
+// For a day where nothing was detected nor suggested
+export function AddOccurrenceDialog({
+  commutesToWork,
+  date,
+  dateKey,
+  direction,
+  onClose,
+}: {
+  commutesToWork: TCommuteToWork[];
+  date: Date;
+  dateKey: string;
+  direction: TDirection;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { signedInUser } = useContext(UserContext);
+  const [commuteToWorkId, setCommuteToWorkId] = useState(commutesToWork[0]?.id);
+  const { mutate: create, isPending, isError } = useCreateOccurrence(signedInUser);
+
+  // Mounted only while open
+  useEffect(() => dialogRef.current?.showModal(), []);
+
+  return (
+    <dialog
+      aria-labelledby="add-occurrence-dialog-title"
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-md bg-surface p-6 text-foreground backdrop:bg-black/50"
+      onClose={onClose}
+      ref={dialogRef}
+    >
+      <div className="flex flex-col gap-6">
+        <h2 className="font-display text-xl font-semibold" id="add-occurrence-dialog-title">
+          {direction === 'homeToWork' ? 'Aller' : 'Retour'} du {dayFormat.format(date)}
+        </h2>
+        <p className="text-sm text-muted">
+          Aucun trajet n'a été détecté ce jour-là. Vous pouvez l'ajouter manuellement.
+        </p>
+        {commutesToWork.length > 1 && commuteToWorkId !== undefined && (
+          <Select
+            id="add-occurrence-commute-to-work"
+            label="Trajet vélotaf"
+            // The select hands back strings whatever the option type
+            onChange={(id) => setCommuteToWorkId(Number(id))}
+            options={commutesToWork.map(({ id }, index) => ({
+              value: id,
+              label: `Trajet vélotaf ${index + 1}`,
+            }))}
+            value={commuteToWorkId}
+          />
+        )}
+        {isError && (
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+            L'ajout a échoué.
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+            disabled={isPending || commuteToWorkId === undefined}
+            onClick={() =>
+              commuteToWorkId !== undefined &&
+              create(
+                { commuteToWorkId, date: dateKey, direction },
+                { onSuccess: () => dialogRef.current?.close() },
+              )
+            }
+            type="button"
+          >
+            <PlusIcon aria-hidden="true" className="size-4" />
+            Ajouter le trajet
+          </button>
+          <Button label="Annuler" onClick={() => dialogRef.current?.close()} variant="text" />
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 function Occurrence({
   occurrence,
   title,
@@ -91,7 +169,9 @@ function Occurrence({
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-4">
       {title && <span className="text-sm font-semibold text-muted">{title}</span>}
-      {!occurrence.userTraceId ? (
+      {occurrence.manual ? (
+        <p className="text-sm text-muted">Trajet ajouté manuellement</p>
+      ) : !occurrence.userTraceId ? (
         <p className="text-sm text-muted">Pas de trace associée</p>
       ) : isLoading || !trace ? (
         <>
