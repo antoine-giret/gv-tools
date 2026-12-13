@@ -2,7 +2,23 @@ import { latLngToCell } from 'h3-js';
 
 import { fetchGeovelo } from '../api/utils';
 
-import { addH3Cells, getStoredTraceIds, getTracesSyncedAt, setTracesSyncedAt } from './db';
+import {
+  deleteConnection,
+  deleteTracesExcept,
+  getDueConnections,
+  getStoredTraces,
+  getTracesSyncedAt,
+  getUser,
+  saveCommuteOccurrences,
+  saveCommutes,
+  saveTrace,
+  setConnectionSynced,
+  setTracesSyncedAt,
+  setTraceTypes,
+  type TTraceType,
+  withAdvisoryLock,
+} from './db';
+import { simplifyLineString } from './geometry';
 
 const H3_RESOLUTION = 8;
 const PAGE_SIZE = 100;
@@ -13,9 +29,36 @@ const CLEANING_DELAY_MS = 7 * DAY_MS;
 
 type TTrace = {
   cleaned_version: number | null;
-  geometry?: GeoJSON.LineString | null;
+  distance: number | null;
+  duration: number | null;
   id: number;
+  label: string | null;
   start_datetime: string | null;
+  title: string | null;
+  vertical_gain: number | null;
+};
+
+type TTraceDetails = { end_datetime: string | null; geometry: GeoJSON.LineString | null };
+
+type TReferenceTrip = {
+  distance_in_meters_end_start: number | null;
+  distance_in_meters_start_end: number | null;
+  enabled: boolean;
+  geo_end: GeoJSON.Point;
+  geo_end_title: string | null;
+  geo_start: GeoJSON.Point;
+  geo_start_title: string | null;
+  id: number;
+};
+
+type TOccurrence = {
+  candidate: boolean;
+  date: string;
+  direction: 'OUTWARD' | 'RETURN';
+  enabled: boolean;
+  id: number;
+  manually_created: boolean;
+  user_trace: number | null;
 };
 
 type TSyncProgress = { page: number; pages: number | null };
@@ -55,43 +98,73 @@ async function fetchJson<T>(endpoint: string, authorizationToken: string, search
   return response.json() as Promise<T>;
 }
 
-// The list endpoint rejects the geometry field, so it is fetched trace by trace
-async function fillGeometries(geoveloId: string, authorizationToken: string, traces: TTrace[]) {
+// Labels of the Geovelo traces: commuting_status is a separate field used by the FMD
+const TRACE_TYPES: Record<string, TTraceType> = {
+  DAILY: 'commute',
+  LEISURE: 'leisure',
+  PRO: 'work',
+  OTHER: 'other',
+};
+
+const toTraceType = ({ label }: TTrace) => TRACE_TYPES[label ?? ''] ?? null;
+
+// The list endpoint rejects the geometry field, so the details are fetched trace by trace
+async function saveTraces(geoveloId: string, authorizationToken: string, traces: TTrace[]) {
   for (let i = 0; i < traces.length; i += DETAILS_CONCURRENCY) {
     await Promise.all(
       traces.slice(i, i + DETAILS_CONCURRENCY).map(async (trace) => {
-        const { geometry } = await fetchJson<Pick<TTrace, 'geometry'>>(
+        const details = await fetchJson<TTraceDetails>(
           `/v6/users/${encodeURIComponent(geoveloId)}/traces/${trace.id}`,
           authorizationToken,
-          `?${new URLSearchParams({ query: '{geometry}' })}`,
+          `?${new URLSearchParams({ query: '{end_datetime, geometry}' })}`,
         );
-        trace.geometry = geometry ?? null;
+        const geometry = details.geometry ? simplifyLineString(details.geometry) : null;
+
+        await saveTrace(
+          geoveloId,
+          {
+            externalId: `${trace.id}`,
+            title: trace.title || null,
+            type: toTraceType(trace),
+            startedAt: trace.start_datetime,
+            endedAt: details.end_datetime,
+            distance: trace.distance,
+            duration: trace.duration,
+            elevationGain: trace.vertical_gain,
+            cleanedVersion: trace.cleaned_version,
+            geometry,
+          },
+          // The heatmap only shows traces cleaned by Geovelo
+          trace.cleaned_version === null ? [] : getTraceCells(details.geometry),
+        );
       }),
     );
   }
 }
 
-function getTraceCells({ id, start_datetime, geometry }: TTrace) {
+// From the raw geometry: simplifying it could skip cells
+function getTraceCells(geometry: GeoJSON.LineString | null | undefined) {
   const h3Indexes = new Set(
     (geometry?.coordinates ?? []).map(([lng, lat]) =>
       latLngToCell(lat as number, lng as number, H3_RESOLUTION),
     ),
   );
 
-  return Array.from(h3Indexes, (h3Index) => ({ h3Index, traceId: id, visitedAt: start_datetime }));
+  return Array.from(h3Indexes);
 }
 
-async function syncUserTraces(geoveloId: string, authorizationToken: string) {
+async function syncUserTraces(geoveloId: string, authorizationToken: string, full: boolean) {
   const syncStartedAt = new Date();
   const tracesSyncedAt = await getTracesSyncedAt(geoveloId);
   // Ordered by creation so that new traces are appended to the last pages
   const search = new URLSearchParams({
-    query: '{id, start_datetime, cleaned_version}',
+    query: '{id, start_datetime, cleaned_version, label, title, distance, duration, vertical_gain}',
     ordering: 'created',
     page_size: `${PAGE_SIZE}`,
   });
 
-  if (tracesSyncedAt) {
+  // The full sync lists every trace to find the deleted ones and the changed types
+  if (tracesSyncedAt && !full) {
     // The filter is on dates only: widen it by a day to absorb timezones,
     // already stored traces are ignored on insert
     search.set('period', 'custom');
@@ -103,6 +176,7 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string) {
   let syncedUntil = 0;
   // Start of the first trace waiting to be cleaned: the sync date must not go past it
   let pendingFrom = Infinity;
+  const listedIds: string[] = [];
   const progress: TSyncProgress = { page: 0, pages: null };
   syncsProgress.set(geoveloId, progress);
 
@@ -115,16 +189,34 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string) {
     }>(`/v6/users/${encodeURIComponent(geoveloId)}/traces`, authorizationToken, `?${search}`);
     if (count !== undefined) progress.pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
-    const storedTraceIds = await getStoredTraceIds(
+    const storedTraces = await getStoredTraces(
       geoveloId,
-      results.map(({ id }) => id),
+      results.map(({ id }) => `${id}`),
     );
-    const traces = results.filter(
-      ({ id, cleaned_version }) => cleaned_version !== null && !storedTraceIds.has(id),
-    );
+    listedIds.push(...results.map(({ id }) => `${id}`));
 
-    await fillGeometries(geoveloId, authorizationToken, traces);
-    await addH3Cells(geoveloId, traces.flatMap(getTraceCells));
+    // New traces, and the ones cleaned since they were stored
+    await saveTraces(
+      geoveloId,
+      authorizationToken,
+      results.filter(
+        ({ id, cleaned_version }) => storedTraces.get(`${id}`)?.cleanedVersion !== cleaned_version,
+      ),
+    );
+    await setTraceTypes(
+      geoveloId,
+      results
+        .filter((trace) => {
+          const stored = storedTraces.get(`${trace.id}`);
+
+          return (
+            stored &&
+            stored.cleanedVersion === trace.cleaned_version &&
+            stored.type !== toTraceType(trace)
+          );
+        })
+        .map((trace) => ({ externalId: `${trace.id}`, type: toTraceType(trace) })),
+    );
 
     // The creation date is not exposed, but a trace is created after it starts: the latest
     // start date processed is a lower bound of the creation of the traces left to sync
@@ -143,17 +235,105 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string) {
     hasNext = !!next;
   }
 
+  if (full) await deleteTracesExcept(geoveloId, listedIds);
   await setTracesSyncedAt(geoveloId, new Date(Math.min(syncStartedAt.getTime(), pendingFrom)));
 
   return syncStartedAt;
 }
 
+async function fetchAllPages<T>(endpoint: string, authorizationToken: string, search = '') {
+  const results: T[] = [];
+
+  for (let page = 1; ; page++) {
+    const params = new URLSearchParams(search);
+    params.set('page', `${page}`);
+    const data = await fetchJson<{ next?: string | null; results: T[] }>(
+      endpoint,
+      authorizationToken,
+      `?${params}`,
+    );
+
+    results.push(...data.results);
+    if (!data.next) return results;
+  }
+}
+
+const toDay = (date: Date) => date.toISOString().slice(0, 10);
+
+// Geovelo detects and updates occurrences afterwards: the recent ones are synced every time
+async function syncUserCommutes(geoveloId: string, authorizationToken: string, full: boolean) {
+  const userPath = `/v3/users/${encodeURIComponent(geoveloId)}`;
+  const trips = await fetchAllPages<TReferenceTrip>(
+    `${userPath}/reference_trips`,
+    authorizationToken,
+  );
+
+  await saveCommutes(
+    geoveloId,
+    trips.map((trip) => ({
+      externalId: `${trip.id}`,
+      home: trip.geo_start,
+      homeTitle: trip.geo_start_title,
+      work: trip.geo_end,
+      workTitle: trip.geo_end_title,
+      homeToWorkDistance: trip.distance_in_meters_start_end,
+      workToHomeDistance: trip.distance_in_meters_end_start,
+      enabled: trip.enabled,
+    })),
+  );
+
+  const now = Date.now();
+  const createdAt = full ? (await getUser(geoveloId))?.createdAt : null;
+  const start = new Date(createdAt ? createdAt : now - (full ? 20 * 365 : 30) * DAY_MS);
+  // Widened by a day to absorb timezones
+  const end = new Date(now + DAY_MS);
+  const search = new URLSearchParams({
+    period: 'custom',
+    date_start: formatDate(start),
+    date_end: formatDate(end),
+  });
+
+  // Disabled trips are not shown: their occurrences are not synced
+  for (const trip of trips.filter(({ enabled }) => enabled)) {
+    const occurrences = await fetchAllPages<TOccurrence>(
+      `${userPath}/reference_trips/${trip.id}/occurrences`,
+      authorizationToken,
+      `${search}`,
+    );
+
+    await saveCommuteOccurrences(
+      geoveloId,
+      `${trip.id}`,
+      toDay(start),
+      toDay(end),
+      occurrences.map((occurrence) => ({
+        externalId: `${occurrence.id}`,
+        // shortcut: keeps the day as written by Geovelo, assumed to be local
+        date: occurrence.date.slice(0, 10),
+        direction: occurrence.direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
+        enabled: occurrence.enabled,
+        candidate: occurrence.candidate,
+        manual: occurrence.manually_created,
+        traceExternalId: occurrence.user_trace === null ? null : `${occurrence.user_trace}`,
+      })),
+    );
+  }
+}
+
+async function syncUser(geoveloId: string, authorizationToken: string, full: boolean) {
+  const syncedAt = await syncUserTraces(geoveloId, authorizationToken, full);
+  await syncUserCommutes(geoveloId, authorizationToken, full);
+  await setConnectionSynced(geoveloId, full);
+
+  return syncedAt;
+}
+
 // Concurrent calls for the same user share the sync in progress
-export function syncTraces(geoveloId: string, authorizationToken: string) {
+export function syncTraces(geoveloId: string, authorizationToken: string, full = false) {
   let sync = inProgressSyncs.get(geoveloId);
 
   if (!sync) {
-    sync = syncUserTraces(geoveloId, authorizationToken).finally(() => {
+    sync = syncUser(geoveloId, authorizationToken, full).finally(() => {
       inProgressSyncs.delete(geoveloId);
       syncsProgress.delete(geoveloId);
     });
@@ -165,4 +345,53 @@ export function syncTraces(geoveloId: string, authorizationToken: string) {
 
 export function getTracesSyncProgress(geoveloId: string) {
   return syncsProgress.get(geoveloId) ?? null;
+}
+
+const SCHEDULED_SYNC_LOCK_ID = 727275;
+const SCHEDULER_INTERVAL_MS = 5 * 60 * 1000;
+const SYNC_INTERVAL_MS = 60 * 60 * 1000;
+
+// Syncs the users not synced for an hour, and fully once a day. One process at a time
+async function runScheduledSyncs() {
+  const now = Date.now();
+
+  await withAdvisoryLock(SCHEDULED_SYNC_LOCK_ID, async () => {
+    const connections = await getDueConnections(
+      new Date(now - SYNC_INTERVAL_MS),
+      new Date(now - DAY_MS),
+    );
+
+    // One user at a time to spare the Geovelo API
+    for (const { geoveloId, token, full } of connections) {
+      try {
+        if (!token) throw new GeoveloSyncError(401, 'Stored token cannot be decrypted');
+        await syncTraces(geoveloId, token, full);
+      } catch (err) {
+        if (err instanceof GeoveloSyncError && err.status === 401) {
+          await deleteConnection(geoveloId);
+        } else {
+          console.error('Scheduled traces sync failed', err);
+          // Retried in an hour rather than at every run
+          await setConnectionSynced(geoveloId, false);
+        }
+      }
+    }
+  });
+}
+
+export function startScheduledSyncs() {
+  const globalForScheduler = globalThis as unknown as { tracesSyncScheduler?: NodeJS.Timeout };
+  if (globalForScheduler.tracesSyncScheduler) return;
+
+  let running = false;
+  const run = () => {
+    if (running) return;
+    running = true;
+    runScheduledSyncs()
+      .catch((err) => console.error('Scheduled traces syncs failed', err))
+      .finally(() => (running = false));
+  };
+
+  globalForScheduler.tracesSyncScheduler = setInterval(run, SCHEDULER_INTERVAL_MS);
+  run();
 }

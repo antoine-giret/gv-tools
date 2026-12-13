@@ -10,6 +10,7 @@ import {
   addOrUpdateUser,
   createSession,
   getTracesSyncedAt,
+  saveConnection,
   SESSION_MAX_AGE_SECONDS,
 } from '../../../utils/db';
 import { syncTraces } from '../../../utils/traces-sync';
@@ -54,6 +55,8 @@ async function signIn(request: NextRequest) {
         profilePicture: user.profile_picture ?? null,
         createdAt: user.created ?? null,
       });
+
+      await saveConnection(userId, authorizationToken);
 
       // First sign-in: fetch the whole history without delaying the redirect
       if (!(await getTracesSyncedAt(userId)))
