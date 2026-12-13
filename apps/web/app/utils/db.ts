@@ -112,6 +112,12 @@ const MIGRATIONS: string[] = [
      UNIQUE ("commuteId", source, "externalId")
    );
    CREATE INDEX commute_occurrences_date ON commute_occurrences ("commuteId", date);`,
+  // DAILY becomes its own type, PRO joins the commutes
+  `ALTER TABLE traces DROP CONSTRAINT traces_type_check;
+   UPDATE traces SET type = CASE type WHEN 'commute' THEN 'daily' WHEN 'work' THEN 'commute' END
+     WHERE type IN ('commute', 'work');
+   ALTER TABLE traces ADD CONSTRAINT traces_type_check
+     CHECK (type IN ('daily', 'commute', 'leisure', 'other'));`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -343,7 +349,7 @@ export async function setConnectionSynced(geoveloId: string, full: boolean) {
   );
 }
 
-export type TTraceType = 'commute' | 'leisure' | 'work' | 'other';
+export type TTraceType = 'daily' | 'commute' | 'leisure' | 'other';
 
 export type TTraceInput = {
   externalId: string;

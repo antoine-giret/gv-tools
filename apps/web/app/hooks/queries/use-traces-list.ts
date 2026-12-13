@@ -6,7 +6,7 @@ import { getPeriodBounds } from '../../utils/period';
 
 import { useTracesSync } from './use-traces-sync';
 
-export const traceTypes = ['commute', 'leisure', 'work', 'other'] as const;
+export const traceTypes = ['daily', 'commute', 'leisure', 'other'] as const;
 
 export type TTraceType = (typeof traceTypes)[number];
 

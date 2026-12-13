@@ -3,9 +3,9 @@ import { statsMap } from '../stats/types';
 
 // 'other' also covers the traces without a type
 export const traceTypesLabels: { [key in TTraceType]: string } = {
+  daily: 'Quotidien',
   commute: 'Domicile-travail',
   leisure: 'Loisir',
-  work: 'Professionnel',
   other: 'Autre',
 };
 
@@ -14,15 +14,27 @@ const dateTimeFormat = new Intl.DateTimeFormat('fr', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-  hour: '2-digit',
+  hour: 'numeric',
   minute: '2-digit',
+  hourCycle: 'h23',
 });
+
+// "Dim. 13 déc. à 18h04", the year only outside the current one
+function formatDateTime(date: Date) {
+  const parts = Object.fromEntries(
+    dateTimeFormat.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  const weekday = parts.weekday.charAt(0).toUpperCase() + parts.weekday.slice(1);
+  const year = date.getFullYear() === new Date().getFullYear() ? '' : ` ${parts.year}`;
+
+  return `${weekday} ${parts.day} ${parts.month}${year} à ${parts.hour}h${parts.minute}`;
+}
 
 export function formatTraceDetails({ startedAt, distance, duration }: TTraceItem) {
   const minutes = duration ? Math.round(duration / 60) : null;
 
   return [
-    startedAt ? dateTimeFormat.format(new Date(startedAt)) : null,
+    startedAt ? formatDateTime(new Date(startedAt)) : null,
     distance ? `${statsMap.distance.format(distance)} km` : null,
     minutes === null
       ? null

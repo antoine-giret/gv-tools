@@ -1,31 +1,21 @@
 'use client';
 
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretLeftIcon, CaretRightIcon, FunnelIcon } from '@phosphor-icons/react/ssr';
 import dynamic from 'next/dynamic';
 import { useContext, useEffect, useState } from 'react';
 
-import { IconButton, Input, PeriodSelector, Select, Skeleton } from '../../components';
+import { Button, IconButton, PeriodSelector, Skeleton } from '../../components';
 import { EmptyState } from '../../components/empty-state';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
-import {
-  traceTypes,
-  TTraceItem,
-  TTraceType,
-  useTracesList,
-} from '../../hooks/queries/use-traces-list';
+import { TTraceItem, TTraceType, useTracesList } from '../../hooks/queries/use-traces-list';
 import { getInitialPeriod } from '../../utils/period';
 
-import { traceTypesLabels } from './format';
+import { FiltersDialog, TraceFilters } from './filters';
 import { TraceCard } from './trace-card';
 
 // Loads MapLibre only once a trace is opened
 const TraceDialog = dynamic(() => import('./trace-dialog').then(({ TraceDialog }) => TraceDialog));
-
-const typeOptions: Array<{ label: string; value: TTraceType | 'all' }> = [
-  { value: 'all', label: 'Tous les types' },
-  ...traceTypes.map((value) => ({ value, label: traceTypesLabels[value] })),
-];
 
 export default function TracesPage() {
   const { signedInUser } = useContext(UserContext);
@@ -35,6 +25,7 @@ export default function TracesPage() {
   const [type, setType] = useState<TTraceType | 'all'>('all');
   const [page, setPage] = useState(1);
   const [openTrace, setOpenTrace] = useState<TTraceItem | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const { data, isLoading, isError, isPlaceholderData } = useTracesList({
     user: signedInUser,
     period,
@@ -56,40 +47,42 @@ export default function TracesPage() {
   // A page past the end, once its only trace was deleted, counts no trace at all
   if (data && !isPlaceholderData && data.results.length === 0 && page > 1) setPage(1);
 
-  const filtered = title !== '' || type !== 'all';
+  const filtersCount = Number(title !== '') + Number(type !== 'all');
+  const filtered = filtersCount > 0;
+  const filtersProps = {
+    title: titleInput,
+    type,
+    onTitleChange: setTitleInput,
+    onTypeChange: (value: TTraceType | 'all') => {
+      setType(value);
+      setPage(1);
+    },
+  };
 
   return (
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-6 grow">
         <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
-        <div className="flex flex-wrap items-end gap-6">
-          <PeriodSelector
-            period={period}
-            setPeriod={(value) => {
-              setPeriod(value);
-              setPage(1);
-            }}
-          />
-          <div className="w-full sm:w-60">
-            <Input
-              id="traces-title"
-              label="Titre"
-              onChange={setTitleInput}
-              placeholder="Rechercher un titre"
-              value={titleInput}
-            />
-          </div>
-          <div className="w-full sm:w-48">
-            <Select
-              id="traces-type"
-              label="Type"
-              onChange={(value) => {
-                setType(value);
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <PeriodSelector
+              period={period}
+              setPeriod={(value) => {
+                setPeriod(value);
                 setPage(1);
               }}
-              options={typeOptions}
-              value={type}
             />
+            <div className="sm:hidden">
+              <Button
+                Icon={FunnelIcon}
+                label={filtered ? `Filtres (${filtersCount})` : 'Filtres'}
+                onClick={() => setFiltersOpen(true)}
+                variant="outlined"
+              />
+            </div>
+          </div>
+          <div className="hidden items-end gap-6 sm:flex">
+            <TraceFilters idPrefix="traces" {...filtersProps} />
           </div>
         </div>
         {isError ? (
@@ -97,7 +90,7 @@ export default function TracesPage() {
             Impossible de charger les traces. Vérifiez votre connexion et réessayez.
           </p>
         ) : isLoading || !data ? (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <div className="flex flex-col gap-3">
             {Array.from({ length: 6 }, (_, index) => (
               <Skeleton height="h-[106px]" key={index} variant="rounded" width="w-full" />
             ))}
@@ -114,7 +107,7 @@ export default function TracesPage() {
           <>
             <ul
               aria-busy={isPlaceholderData}
-              className={`grid grid-cols-1 gap-3 lg:grid-cols-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
+              className={`flex flex-col gap-3 ${isPlaceholderData ? 'opacity-60' : ''}`}
             >
               {data.results.map((trace) => (
                 <li key={trace.id}>
@@ -144,6 +137,16 @@ export default function TracesPage() {
           </>
         )}
       </div>
+      {filtersOpen && (
+        <FiltersDialog
+          onClose={() => setFiltersOpen(false)}
+          onReset={() => {
+            setTitleInput('');
+            filtersProps.onTypeChange('all');
+          }}
+          {...filtersProps}
+        />
+      )}
       {openTrace && <TraceDialog onClose={() => setOpenTrace(null)} trace={openTrace} />}
     </PrivatePage>
   );
