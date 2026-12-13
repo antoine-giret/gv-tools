@@ -551,6 +551,50 @@ export async function saveCommuteOccurrences(
   });
 }
 
+// Traces starting within [startDate, endDate), from every source
+const TRACES_IN_PERIOD = `FROM traces JOIN users ON users.id = traces."userId"
+  WHERE users."geoveloId" = $1 AND traces."startedAt" >= $2 AND traces."startedAt" < $3`;
+
+// Per local day: the app is only used in France
+export async function getTracesStats(geoveloId: string, startDate: Date, endDate: Date) {
+  const { rows } = await query<{ unit: string; count: number; distance: number; duration: number }>(
+    `SELECT to_char(traces."startedAt" AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS unit,
+       count(*)::int AS count, COALESCE(sum(traces.distance), 0)::float8 AS distance,
+       COALESCE(sum(traces.duration), 0)::float8 AS duration
+     ${TRACES_IN_PERIOD}
+     GROUP BY unit ORDER BY unit`,
+    [geoveloId, startDate, endDate],
+  );
+
+  return rows;
+}
+
+export async function getTracesGeometries(geoveloId: string, startDate: Date, endDate: Date) {
+  const { rows } = await query<{ id: number; geometry: GeoJSON.LineString }>(
+    `SELECT traces.id, traces.geometry ${TRACES_IN_PERIOD} AND traces.geometry IS NOT NULL`,
+    [geoveloId, startDate, endDate],
+  );
+
+  return rows;
+}
+
+export async function getTrace(geoveloId: string, externalId: string) {
+  const { rows } = await query<{
+    startedAt: Date | null;
+    endedAt: Date | null;
+    distance: number | null;
+    duration: number | null;
+    geometry: GeoJSON.LineString | null;
+  }>(
+    `SELECT traces."startedAt", traces."endedAt", traces.distance, traces.duration, traces.geometry
+     FROM traces JOIN users ON users.id = traces."userId"
+     WHERE users."geoveloId" = $1 AND traces.source = 'geovelo' AND traces."externalId" = $2`,
+    [geoveloId, externalId],
+  );
+
+  return rows[0];
+}
+
 export async function getH3Cells(geoveloId: string, startDate?: Date, endDate?: Date) {
   const { rows } = await query<{ h3Index: string }>(
     `SELECT DISTINCT cells."h3Index"

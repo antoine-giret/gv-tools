@@ -17,6 +17,20 @@ export async function unauthorized(request: NextRequest, userId: string) {
   return null;
 }
 
+// Period bounds sent as ISO instants: null when invalid, undefined when both are missing
+export function parseBounds(searchParams: URLSearchParams) {
+  const start = searchParams.get('start');
+  const end = searchParams.get('end');
+  if (start === null && end === null) return undefined;
+
+  const startDate = new Date(start ?? '');
+  const endDate = new Date(end ?? '');
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate)
+    return null;
+
+  return { startDate, endDate };
+}
+
 export function fetchGeovelo(
   endpoint: string,
   authorizationToken?: string,
