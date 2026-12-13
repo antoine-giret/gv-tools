@@ -64,7 +64,10 @@ test('lists the best months and week days of a year', () => {
 
 test('lists only the best days of a week', () => {
   const week = { type: 'week', startDate: new Date(2026, 11, 7), endDate: new Date(2026, 11, 13) };
-  const tops = getTops(week, { ...values({ 1: 10, 3: 20 }), distancesByDays: [10, 0, 20, 0, 0, 0, 0] });
+  const tops = getTops(week, {
+    ...values({ 1: 10, 3: 20 }),
+    distancesByDays: [10, 0, 20, 0, 0, 0, 0],
+  });
 
   assert.deepEqual(tops, [
     {

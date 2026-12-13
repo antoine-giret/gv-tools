@@ -1,3 +1,4 @@
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { Suspense } from 'react';
@@ -52,6 +53,7 @@ export default function RootLayout({
         <Suspense fallback={<Loading />}>
           <Wrapper>{children}</Wrapper>
         </Suspense>
+        <SpeedInsights />
       </body>
     </html>
   );
