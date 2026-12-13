@@ -6,7 +6,7 @@ import { getCommute, getCommuteOccurrence } from './db';
 import { GeoveloSyncError, syncCommuteOccurrences } from './traces-sync';
 
 // Changes are written on Geovelo, which still detects the commutes, then read back from it
-async function writeGeovelo(endpoint: string, token: string, method: string, body?: object) {
+export async function writeGeovelo(endpoint: string, token: string, method: string, body?: object) {
   const response = await fetchGeovelo(endpoint, token, '', {
     method,
     body: body && JSON.stringify(body),

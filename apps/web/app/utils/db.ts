@@ -579,15 +579,70 @@ export async function getTracesGeometries(geoveloId: string, startDate: Date, en
   return rows;
 }
 
+export type TTraceRow = {
+  id: number;
+  title: string | null;
+  type: TTraceType | null;
+  startedAt: Date | null;
+  endedAt: Date | null;
+  distance: number | null;
+  duration: number | null;
+  geometry: GeoJSON.LineString | null;
+};
+
+const TRACE_COLUMNS = `traces.id, traces.title, traces.type, traces."startedAt", traces."endedAt",
+  traces.distance, traces.duration, traces.geometry`;
+
+// The traces of the period, latest first. 'other' also matches the traces without a type
+export async function getTracesPage(
+  geoveloId: string,
+  startDate: Date,
+  endDate: Date,
+  {
+    title,
+    type,
+    limit,
+    offset,
+  }: { title: string; type: TTraceType | null; limit: number; offset: number },
+) {
+  const { rows } = await query<TTraceRow & { count: number }>(
+    `SELECT ${TRACE_COLUMNS}, count(*) OVER ()::int AS count
+     ${TRACES_IN_PERIOD}
+       AND ($4 = '' OR traces.title ILIKE '%' || $4 || '%')
+       AND ($5::text IS NULL OR traces.type = $5 OR ($5 = 'other' AND traces.type IS NULL))
+     ORDER BY traces."startedAt" DESC, traces.id DESC
+     LIMIT $6 OFFSET $7`,
+    // LIKE wildcards typed by the user are searched as is
+    [geoveloId, startDate, endDate, title.replace(/[\\%_]/g, '\\$&'), type, limit, offset],
+  );
+
+  return { count: rows[0]?.count ?? 0, traces: rows.map(({ count: _, ...trace }) => trace) };
+}
+
+export async function updateTrace(
+  geoveloId: string,
+  traceId: number,
+  { title, type }: { title: string | null; type: TTraceType },
+) {
+  await query(
+    `UPDATE traces SET title = $3, type = $4 FROM users
+     WHERE users."geoveloId" = $1 AND traces."userId" = users.id AND traces.id = $2`,
+    [geoveloId, traceId, title, type],
+  );
+}
+
+// With its heatmap cells
+export async function deleteTrace(geoveloId: string, traceId: number) {
+  await query(
+    `DELETE FROM traces USING users
+     WHERE users."geoveloId" = $1 AND traces."userId" = users.id AND traces.id = $2`,
+    [geoveloId, traceId],
+  );
+}
+
 export async function getTrace(geoveloId: string, traceId: number) {
-  const { rows } = await query<{
-    startedAt: Date | null;
-    endedAt: Date | null;
-    distance: number | null;
-    duration: number | null;
-    geometry: GeoJSON.LineString | null;
-  }>(
-    `SELECT traces."startedAt", traces."endedAt", traces.distance, traces.duration, traces.geometry
+  const { rows } = await query<TTraceRow & { source: string; externalId: string }>(
+    `SELECT ${TRACE_COLUMNS}, traces.source, traces."externalId"
      FROM traces JOIN users ON users.id = traces."userId"
      WHERE users."geoveloId" = $1 AND traces.id = $2`,
     [geoveloId, traceId],

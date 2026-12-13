@@ -53,3 +53,35 @@ export function simplifyLineString(line: GeoJSON.LineString, toleranceM = 5): Ge
 
   return { type: 'LineString', coordinates: points.filter((_, i) => keep[i]) };
 }
+
+export const SILHOUETTE_SIZE = 80;
+const SILHOUETTE_PADDING = 6;
+
+// The trace projected into a square, without a base map: cheap enough for a whole page of cards
+export function getSilhouettePath(geometry: GeoJSON.LineString | null) {
+  const coordinates = geometry?.coordinates ?? [];
+  if (coordinates.length < 2) return null;
+
+  const lats = coordinates.map(([, lat]) => lat as number);
+  const midLat = ((Math.min(...lats) + Math.max(...lats)) / 2) * (Math.PI / 180);
+  // Equirectangular: longitudes shrink with the latitude, y grows downwards
+  const points = coordinates.map(([lng, lat]) => [
+    (lng as number) * Math.cos(midLat),
+    -(lat as number),
+  ]);
+  const xs = points.map(([x]) => x as number);
+  const ys = points.map(([, y]) => y as number);
+  const [minX, minY] = [Math.min(...xs), Math.min(...ys)];
+  const span = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY) || 1;
+  const scale = (SILHOUETTE_SIZE - 2 * SILHOUETTE_PADDING) / span;
+  // Centered on the shorter axis
+  const offsetX = (SILHOUETTE_SIZE - (Math.max(...xs) - minX) * scale) / 2;
+  const offsetY = (SILHOUETTE_SIZE - (Math.max(...ys) - minY) * scale) / 2;
+
+  return points
+    .map(
+      ([x, y], index) =>
+        `${index ? 'L' : 'M'}${(((x as number) - minX) * scale + offsetX).toFixed(1)} ${(((y as number) - minY) * scale + offsetY).toFixed(1)}`,
+    )
+    .join('');
+}
