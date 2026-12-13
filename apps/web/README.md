@@ -57,6 +57,9 @@ token: it is stored encrypted with `TOKEN_ENCRYPTION_KEY` (any long random
 string), removed on logout or when Geovelo refuses it. Without the key, no token
 is stored and only the syncs started by the app run.
 
+The stats, the traces shown on the heatmap and the trace of a commute are read
+from the database. Stats are grouped by day in the Europe/Paris time zone.
+
 ## Heatmap
 
 Explored zones are read from the synchronized database cells, independently of

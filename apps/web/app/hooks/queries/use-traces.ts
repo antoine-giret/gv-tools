@@ -2,26 +2,27 @@ import { TPeriod, TUser } from '@repo/models';
 import { useQuery } from '@tanstack/react-query';
 
 import { fetchApi } from '../../utils/fetch-api';
+import { getPeriodBounds } from '../../utils/period';
+
+import { useTracesSync } from './use-traces-sync';
 
 export function useTraces({ user, period }: { user: TUser | null | undefined; period: TPeriod }) {
   const userId = user?.id;
-  const { startDate, endDate } = period;
-  const startDateFormatted = startDate.toISOString().split('T')[0]?.split('-').join('-') || '';
-  const endDateFormatted = endDate.toISOString().split('T')[0]?.split('-').join('-') || '';
+  // Refetched once the sync stored the new traces
+  const { data: syncedAt } = useTracesSync(user);
+  const { start, end } = getPeriodBounds(period);
 
   return useQuery<GeoJSON.FeatureCollection<GeoJSON.LineString>>({
-    queryKey: ['traces', userId, startDateFormatted, endDateFormatted],
+    queryKey: ['traces', userId, start.toISOString(), end.toISOString(), syncedAt?.getTime()],
     queryFn: async () => {
       const searchParams = new URLSearchParams({
-        date_start: startDateFormatted,
-        date_end: endDateFormatted,
-        unit: 'day',
+        start: start.toISOString(),
+        end: end.toISOString(),
       });
 
       const response = await fetchApi(`/api/users/${userId}/simplified_traces?${searchParams}`);
-      const res = (await response.json()) as GeoJSON.FeatureCollection<GeoJSON.LineString>;
 
-      return { type: 'FeatureCollection', features: res.features || [] };
+      return response.json() as Promise<GeoJSON.FeatureCollection<GeoJSON.LineString>>;
     },
     enabled: !!userId,
   });
