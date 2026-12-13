@@ -287,37 +287,42 @@ async function syncUserCommutes(geoveloId: string, authorizationToken: string, f
   const start = new Date(createdAt ? createdAt : now - (full ? 20 * 365 : 30) * DAY_MS);
   // Widened by a day to absorb timezones
   const end = new Date(now + DAY_MS);
-  const search = new URLSearchParams({
-    period: 'custom',
-    date_start: formatDate(start),
-    date_end: formatDate(end),
-  });
 
   // Disabled trips are not shown: their occurrences are not synced
-  for (const trip of trips.filter(({ enabled }) => enabled)) {
-    const occurrences = await fetchAllPages<TOccurrence>(
-      `${userPath}/reference_trips/${trip.id}/occurrences`,
-      authorizationToken,
-      `${search}`,
-    );
+  for (const trip of trips.filter(({ enabled }) => enabled))
+    await syncCommuteOccurrences(geoveloId, authorizationToken, `${trip.id}`, start, end);
+}
 
-    await saveCommuteOccurrences(
-      geoveloId,
-      `${trip.id}`,
-      toDay(start),
-      toDay(end),
-      occurrences.map((occurrence) => ({
-        externalId: `${occurrence.id}`,
-        // shortcut: keeps the day as written by Geovelo, assumed to be local
-        date: occurrence.date.slice(0, 10),
-        direction: occurrence.direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
-        enabled: occurrence.enabled,
-        candidate: occurrence.candidate,
-        manual: occurrence.manually_created,
-        traceExternalId: occurrence.user_trace === null ? null : `${occurrence.user_trace}`,
-      })),
-    );
-  }
+// Replaces the occurrences of the commute between the two dates, both days included
+export async function syncCommuteOccurrences(
+  geoveloId: string,
+  authorizationToken: string,
+  commuteExternalId: string,
+  start: Date,
+  end: Date,
+) {
+  const occurrences = await fetchAllPages<TOccurrence>(
+    `/v3/users/${encodeURIComponent(geoveloId)}/reference_trips/${commuteExternalId}/occurrences`,
+    authorizationToken,
+    `${new URLSearchParams({ period: 'custom', date_start: formatDate(start), date_end: formatDate(end) })}`,
+  );
+
+  await saveCommuteOccurrences(
+    geoveloId,
+    commuteExternalId,
+    toDay(start),
+    toDay(end),
+    occurrences.map((occurrence) => ({
+      externalId: `${occurrence.id}`,
+      // shortcut: keeps the day as written by Geovelo, assumed to be local
+      date: occurrence.date.slice(0, 10),
+      direction: occurrence.direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
+      enabled: occurrence.enabled,
+      candidate: occurrence.candidate,
+      manual: occurrence.manually_created,
+      traceExternalId: occurrence.user_trace === null ? null : `${occurrence.user_trace}`,
+    })),
+  );
 }
 
 async function syncUser(geoveloId: string, authorizationToken: string, full: boolean) {

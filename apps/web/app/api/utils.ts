@@ -48,23 +48,3 @@ export function fetchGeovelo(
     },
   });
 }
-
-export async function proxyToGeovelo(request: NextRequest, userId: string, endpoint: string) {
-  const error = await unauthorized(request, userId);
-  if (error) return error;
-
-  const response = await fetchGeovelo(
-    endpoint,
-    request.cookies.get(AUTHORIZATION_COOKIE)?.value,
-    request.nextUrl.search,
-    {
-      method: request.method,
-      body: request.method === 'GET' ? undefined : await request.text(),
-    },
-  );
-
-  return new NextResponse(response.body, {
-    status: response.status,
-    headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json' },
-  });
-}

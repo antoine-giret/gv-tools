@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+import type { TCommuteToWork } from '@repo/models';
 import { Pool, type PoolClient } from 'pg';
 
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
@@ -578,7 +579,7 @@ export async function getTracesGeometries(geoveloId: string, startDate: Date, en
   return rows;
 }
 
-export async function getTrace(geoveloId: string, externalId: string) {
+export async function getTrace(geoveloId: string, traceId: number) {
   const { rows } = await query<{
     startedAt: Date | null;
     endedAt: Date | null;
@@ -588,8 +589,93 @@ export async function getTrace(geoveloId: string, externalId: string) {
   }>(
     `SELECT traces."startedAt", traces."endedAt", traces.distance, traces.duration, traces.geometry
      FROM traces JOIN users ON users.id = traces."userId"
-     WHERE users."geoveloId" = $1 AND traces.source = 'geovelo' AND traces."externalId" = $2`,
-    [geoveloId, externalId],
+     WHERE users."geoveloId" = $1 AND traces.id = $2`,
+    [geoveloId, traceId],
+  );
+
+  return rows[0];
+}
+
+// The enabled commutes, in the shape of TCommuteToWork
+export async function getCommutes(geoveloId: string) {
+  const { rows } = await query<TCommuteToWork>(
+    `SELECT commutes.id,
+       jsonb_build_object('type', 'Feature', 'geometry', commutes.home,
+         'properties', jsonb_build_object('title', commutes."homeTitle")) AS home,
+       jsonb_build_object('type', 'Feature', 'geometry', commutes.work,
+         'properties', jsonb_build_object('title', commutes."workTitle")) AS work,
+       commutes."homeToWorkDistance", commutes."workToHomeDistance"
+     FROM commutes JOIN users ON users.id = commutes."userId"
+     WHERE users."geoveloId" = $1 AND commutes.enabled
+     ORDER BY commutes.id`,
+    [geoveloId],
+  );
+
+  return rows;
+}
+
+const OCCURRENCE_COLUMNS = `commute_occurrences.id,
+  commute_occurrences."commuteId" AS "commuteToWorkId",
+  to_char(commute_occurrences.date, 'YYYY-MM-DD') AS date, commute_occurrences.direction,
+  commute_occurrences.enabled, commute_occurrences.candidate, commute_occurrences.manual,
+  commute_occurrences."traceId" AS "userTraceId"`;
+
+export type TCommuteOccurrenceRow = {
+  id: number;
+  commuteToWorkId: number;
+  date: string;
+  direction: 'homeToWork' | 'workToHome';
+  enabled: boolean;
+  candidate: boolean;
+  manual: boolean;
+  userTraceId: number | null;
+};
+
+// Occurrences of the enabled commutes on the local days within [startDate, endDate)
+export async function getCommuteOccurrences(geoveloId: string, startDate: Date, endDate: Date) {
+  const { rows } = await query<TCommuteOccurrenceRow>(
+    `SELECT ${OCCURRENCE_COLUMNS}
+     FROM commute_occurrences
+     JOIN commutes ON commutes.id = commute_occurrences."commuteId"
+     JOIN users ON users.id = commutes."userId"
+     WHERE users."geoveloId" = $1 AND commutes.enabled
+       AND commute_occurrences.date >= ($2::timestamptz AT TIME ZONE 'Europe/Paris')::date
+       AND commute_occurrences.date < ($3::timestamptz AT TIME ZONE 'Europe/Paris')::date
+     ORDER BY commute_occurrences.date`,
+    [geoveloId, startDate, endDate],
+  );
+
+  return rows;
+}
+
+// With the ids the source knows it by, to write it there
+export async function getCommuteOccurrence(geoveloId: string, occurrenceId: number) {
+  const { rows } = await query<
+    TCommuteOccurrenceRow & {
+      externalId: string;
+      commuteExternalId: string;
+      traceExternalId: string | null;
+    }
+  >(
+    `SELECT ${OCCURRENCE_COLUMNS}, commute_occurrences."externalId",
+       commutes."externalId" AS "commuteExternalId", traces."externalId" AS "traceExternalId"
+     FROM commute_occurrences
+     JOIN commutes ON commutes.id = commute_occurrences."commuteId"
+     JOIN users ON users.id = commutes."userId"
+     LEFT JOIN traces ON traces.id = commute_occurrences."traceId"
+     WHERE users."geoveloId" = $1 AND commute_occurrences.id = $2`,
+    [geoveloId, occurrenceId],
+  );
+
+  return rows[0];
+}
+
+export async function getCommute(geoveloId: string, commuteId: number) {
+  const { rows } = await query<{ externalId: string }>(
+    `SELECT commutes."externalId"
+     FROM commutes JOIN users ON users.id = commutes."userId"
+     WHERE users."geoveloId" = $1 AND commutes.id = $2`,
+    [geoveloId, commuteId],
   );
 
   return rows[0];

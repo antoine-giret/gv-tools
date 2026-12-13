@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getTrace } from '../../../../../utils/db';
-import { proxyToGeovelo, unauthorized } from '../../../../utils';
+import { unauthorized } from '../../../../utils';
 
-// traceId is the Geovelo id, as the commute occurrences give it
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; traceId: string }> },
@@ -12,7 +11,7 @@ export async function GET(
   const error = await unauthorized(request, id);
   if (error) return error;
 
-  const trace = await getTrace(id, traceId);
+  const trace = /^\d{1,9}$/.test(traceId) ? await getTrace(id, Number(traceId)) : undefined;
   if (!trace) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
 
   return NextResponse.json({
@@ -22,19 +21,4 @@ export async function GET(
     duration: trace.duration,
     geometry: trace.geometry,
   });
-}
-
-// Validating a commute marks its trace as commuting on Geovelo
-
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string; traceId: string }> },
-) {
-  const { id, traceId } = await params;
-
-  return proxyToGeovelo(
-    request,
-    id,
-    `/v6/users/${encodeURIComponent(id)}/traces/${encodeURIComponent(traceId)}`,
-  );
 }

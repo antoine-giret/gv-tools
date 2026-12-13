@@ -23,7 +23,7 @@ export type TFmdConfig = TFmdConfigInput & { id: number };
 // Days used when no config applies, as before configs existed
 export const defaultWeekdays = [1, 2, 3, 4, 5];
 
-const dayRegex = /^\d{4}-\d{2}-\d{2}$/;
+export const dayRegex = /^\d{4}-\d{2}-\d{2}$/;
 
 const isAmount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
