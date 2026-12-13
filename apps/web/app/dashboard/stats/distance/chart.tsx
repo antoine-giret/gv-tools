@@ -36,7 +36,7 @@ const formatters = {
   fullMonth: new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }),
 };
 
-// Daily points for week and month, the 12 months for year, chronological months since the first one for allTime.
+// Daily points for week and month, the 12 months for year, months or years since the first one for allTime.
 function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | undefined) {
   const labels: string[] = [];
   const tooltipLabels: string[] = [];
@@ -56,7 +56,23 @@ function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | unde
   }
 
   if (type === 'allTime') {
-    const month = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+    // One bar per calendar year from 5 years of history, one per month below.
+    const firstYear = startDate.getFullYear();
+    if (endDate.getFullYear() - firstYear + 1 >= 5) {
+      for (let year = firstYear; year <= endDate.getFullYear(); ++year) {
+        labels.push(`${year}`);
+        tooltipLabels.push(`${year}`);
+        data.push(values ? 0 : null);
+      }
+      values?.distancesByMonthsSinceStart.forEach((distance, index) => {
+        const yearIndex = Math.floor((startDate.getMonth() + index) / 12);
+        if (yearIndex < data.length) data[yearIndex] = (data[yearIndex] ?? 0) + distance;
+      });
+
+      return { labels, tooltipLabels, data };
+    }
+
+    const month = new Date(firstYear, startDate.getMonth(), 1);
     for (let index = 0; month.getTime() <= endDate.getTime(); ++index) {
       labels.push(month.getMonth() === 0 ? `${month.getFullYear()}` : '');
       tooltipLabels.push(formatters.fullMonth.format(month));
@@ -119,8 +135,9 @@ export function DistanceChart({
         0,
       );
       const isRecord = (index: number) => !!data[recordIndex] && index === recordIndex;
-      const monthly = period.type === 'year';
-      const sparseLabels = period.type === 'allTime';
+      const bars = period.type === 'year' || period.type === 'allTime';
+      // Monthly allTime bars only label January
+      const sparseLabels = period.type === 'allTime' && labels.some((label) => !label);
       // Exports are 1080px wide images seen on a phone: everything is drawn bigger.
       const scale = exported ? 2.5 : 1;
       const font = { family: styles.fontFamily, size: exported ? 26 : 12 };
@@ -134,7 +151,7 @@ export function DistanceChart({
         data: {
           labels,
           datasets: [
-            monthly
+            bars
               ? {
                   type: 'bar' as const,
                   data,
@@ -168,7 +185,7 @@ export function DistanceChart({
           interaction: { mode: 'index', intersect: false },
           scales: {
             x: {
-              offset: monthly,
+              offset: bars,
               grid: { display: false },
               // a softer baseline on the image, where it would draw the eye away from the line
               border: { color: color(exported ? '--line' : '--foreground'), width: 2 * scale },
@@ -223,7 +240,9 @@ export function DistanceChart({
         aria-label={
           period.type === 'year'
             ? 'Distance parcourue par mois sur l’année'
-            : 'Profil de la distance parcourue sur la période'
+            : period.type === 'allTime'
+              ? 'Distance parcourue depuis le début'
+              : 'Profil de la distance parcourue sur la période'
         }
         className="w-full h-full"
         id={chartId}
