@@ -72,6 +72,7 @@ const MIGRATIONS: string[] = [
      "endedAt" TIMESTAMPTZ,
      distance DOUBLE PRECISION,
      duration DOUBLE PRECISION,
+     "elevationGain" DOUBLE PRECISION,
      "cleanedVersion" INTEGER,
      geometry JSONB,
      UNIQUE ("userId", source, "externalId")
@@ -351,6 +352,7 @@ export type TTraceInput = {
   endedAt: string | null;
   distance: number | null;
   duration: number | null;
+  elevationGain: number | null;
   cleanedVersion: number | null;
   geometry: GeoJSON.LineString | null;
 };
@@ -376,11 +378,13 @@ export async function saveTrace(geoveloId: string, trace: TTraceInput, h3Indexes
   await transaction(async (client) => {
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
-         distance, duration, "cleanedVersion", geometry)
-       SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM users WHERE "geoveloId" = $1
+         distance, duration, "elevationGain", "cleanedVersion", geometry)
+       SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM users
+       WHERE "geoveloId" = $1
        ON CONFLICT ("userId", source, "externalId") DO UPDATE SET
          type = EXCLUDED.type, "startedAt" = EXCLUDED."startedAt", "endedAt" = EXCLUDED."endedAt",
          distance = EXCLUDED.distance, duration = EXCLUDED.duration,
+         "elevationGain" = EXCLUDED."elevationGain",
          "cleanedVersion" = EXCLUDED."cleanedVersion", geometry = EXCLUDED.geometry
        RETURNING id, "userId"`,
       [
@@ -392,6 +396,7 @@ export async function saveTrace(geoveloId: string, trace: TTraceInput, h3Indexes
         trace.endedAt,
         trace.distance,
         trace.duration,
+        trace.elevationGain,
         trace.cleanedVersion,
         trace.geometry && JSON.stringify(trace.geometry),
       ],

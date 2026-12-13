@@ -29,18 +29,16 @@ const CLEANING_DELAY_MS = 7 * DAY_MS;
 
 type TTrace = {
   cleaned_version: number | null;
-  commuting_status?: string | null;
+  distance: number | null;
+  duration: number | null;
   id: number;
+  label: string | null;
   start_datetime: string | null;
+  title: string | null;
+  vertical_gain: number | null;
 };
 
-type TTraceDetails = {
-  distance?: number | null;
-  duration?: number | null;
-  end_datetime?: string | null;
-  geometry?: GeoJSON.LineString | null;
-  title?: string | null;
-};
+type TTraceDetails = { end_datetime: string | null; geometry: GeoJSON.LineString | null };
 
 type TReferenceTrip = {
   distance_in_meters_end_start: number | null;
@@ -100,16 +98,15 @@ async function fetchJson<T>(endpoint: string, authorizationToken: string, search
   return response.json() as Promise<T>;
 }
 
-// shortcut: the type is assumed to be commuting_status with these values, unverified against
-// the API; check with a real trace, other values are stored as no type
+// Labels of the Geovelo traces: commuting_status is a separate field used by the FMD
 const TRACE_TYPES: Record<string, TTraceType> = {
-  COMMUTING: 'commute',
+  DAILY: 'commute',
   LEISURE: 'leisure',
-  PROFESSIONAL: 'work',
+  PRO: 'work',
   OTHER: 'other',
 };
 
-const toTraceType = ({ commuting_status }: TTrace) => TRACE_TYPES[commuting_status ?? ''] ?? null;
+const toTraceType = ({ label }: TTrace) => TRACE_TYPES[label ?? ''] ?? null;
 
 // The list endpoint rejects the geometry field, so the details are fetched trace by trace
 async function saveTraces(geoveloId: string, authorizationToken: string, traces: TTrace[]) {
@@ -119,7 +116,7 @@ async function saveTraces(geoveloId: string, authorizationToken: string, traces:
         const details = await fetchJson<TTraceDetails>(
           `/v6/users/${encodeURIComponent(geoveloId)}/traces/${trace.id}`,
           authorizationToken,
-          '',
+          `?${new URLSearchParams({ query: '{end_datetime, geometry}' })}`,
         );
         const geometry = details.geometry ? simplifyLineString(details.geometry) : null;
 
@@ -127,12 +124,13 @@ async function saveTraces(geoveloId: string, authorizationToken: string, traces:
           geoveloId,
           {
             externalId: `${trace.id}`,
-            title: details.title || null,
+            title: trace.title || null,
             type: toTraceType(trace),
             startedAt: trace.start_datetime,
-            endedAt: details.end_datetime ?? null,
-            distance: details.distance ?? null,
-            duration: details.duration ?? null,
+            endedAt: details.end_datetime,
+            distance: trace.distance,
+            duration: trace.duration,
+            elevationGain: trace.vertical_gain,
             cleanedVersion: trace.cleaned_version,
             geometry,
           },
@@ -160,7 +158,7 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string, ful
   const tracesSyncedAt = await getTracesSyncedAt(geoveloId);
   // Ordered by creation so that new traces are appended to the last pages
   const search = new URLSearchParams({
-    query: '{id, start_datetime, cleaned_version, commuting_status}',
+    query: '{id, start_datetime, cleaned_version, label, title, distance, duration, vertical_gain}',
     ordering: 'created',
     page_size: `${PAGE_SIZE}`,
   });
