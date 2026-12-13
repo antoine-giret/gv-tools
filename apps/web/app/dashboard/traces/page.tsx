@@ -1,31 +1,52 @@
 'use client';
 
 import { CaretLeftIcon, CaretRightIcon, FunnelIcon } from '@phosphor-icons/react/ssr';
-import dynamic from 'next/dynamic';
+import { TPeriod } from '@repo/models';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
 
 import { Button, IconButton, PeriodSelector, Skeleton } from '../../components';
 import { EmptyState } from '../../components/empty-state';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
-import { TTraceItem, TTraceType, useTracesList } from '../../hooks/queries/use-traces-list';
-import { getInitialPeriod } from '../../utils/period';
+import { traceTypes, TTraceType, useTracesList } from '../../hooks/queries/use-traces-list';
+import { periodFromSearchParams, periodToSearchParams } from '../../utils/period';
 
-import { FiltersDialog, TraceFilters } from './filters';
+import { FiltersDialog } from './filters';
 import { TraceCard } from './trace-card';
-
-// Loads MapLibre only once a trace is opened
-const TraceDialog = dynamic(() => import('./trace-dialog').then(({ TraceDialog }) => TraceDialog));
 
 export default function TracesPage() {
   const { signedInUser } = useContext(UserContext);
-  const [period, setPeriod] = useState(getInitialPeriod('month'));
-  const [titleInput, setTitleInput] = useState('');
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<TTraceType | 'all'>('all');
-  const [page, setPage] = useState(1);
-  const [openTrace, setOpenTrace] = useState<TTraceItem | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // Kept in the URL to find them back when returning from a trace
+  const period = periodFromSearchParams(
+    searchParams.get('period'),
+    searchParams.get('start'),
+    signedInUser?.created ?? new Date(),
+  );
+  const title = searchParams.get('title') ?? '';
+  const typeParam = searchParams.get('type') as TTraceType;
+  const type: TTraceType | 'all' = traceTypes.includes(typeParam) ? typeParam : 'all';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const [titleInput, setTitleInput] = useState(title);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Replaced, not pushed: the back button leaves the list instead of undoing a filter
+  function setParams(params: Record<string, string>) {
+    // Read at call time: the debounced title search may run after another filter changed
+    const next = new URLSearchParams(window.location.search);
+    Object.entries(params).forEach(([key, value]) => next.set(key, value));
+    if (!params.page) next.delete('page');
+    for (const [key, value] of [...next])
+      if (!value || (key === 'type' && value === 'all')) next.delete(key);
+
+    router.replace(`${pathname}?${next}`, { scroll: false });
+  }
+
+  const setPeriod = (value: TPeriod) => setParams(periodToSearchParams(value));
+  const setPage = (value: number) => setParams({ page: value > 1 ? `${value}` : '' });
   const { data, isLoading, isError, isPlaceholderData } = useTracesList({
     user: signedInUser,
     period,
@@ -36,16 +57,19 @@ export default function TracesPage() {
 
   // Searched once the user stops typing
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      setTitle(titleInput.trim());
-      setPage(1);
-    }, 300);
+    const value = titleInput.trim();
+    if (value === title) return;
+
+    const timeout = setTimeout(() => setParams({ title: value }), 300);
 
     return () => clearTimeout(timeout);
   }, [titleInput]);
 
   // A page past the end, once its only trace was deleted, counts no trace at all
-  if (data && !isPlaceholderData && data.results.length === 0 && page > 1) setPage(1);
+  const pastTheEnd = !!data && !isPlaceholderData && data.results.length === 0 && page > 1;
+  useEffect(() => {
+    if (pastTheEnd) setPage(1);
+  }, [pastTheEnd]);
 
   const filtersCount = Number(title !== '') + Number(type !== 'all');
   const filtered = filtersCount > 0;
@@ -53,36 +77,23 @@ export default function TracesPage() {
     title: titleInput,
     type,
     onTitleChange: setTitleInput,
-    onTypeChange: (value: TTraceType | 'all') => {
-      setType(value);
-      setPage(1);
-    },
+    onTypeChange: (value: TTraceType | 'all') => setParams({ type: value }),
   };
 
   return (
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-6 grow">
         <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <PeriodSelector
-              period={period}
-              setPeriod={(value) => {
-                setPeriod(value);
-                setPage(1);
-              }}
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <PeriodSelector period={period} setPeriod={setPeriod} />
+          {/* Stays on the right once wrapped under the period */}
+          <div className="ml-auto">
+            <Button
+              Icon={FunnelIcon}
+              label={filtered ? `Filtres (${filtersCount})` : 'Filtres'}
+              onClick={() => setFiltersOpen(true)}
+              variant="outlined"
             />
-            <div className="sm:hidden">
-              <Button
-                Icon={FunnelIcon}
-                label={filtered ? `Filtres (${filtersCount})` : 'Filtres'}
-                onClick={() => setFiltersOpen(true)}
-                variant="outlined"
-              />
-            </div>
-          </div>
-          <div className="hidden items-end gap-6 sm:flex">
-            <TraceFilters idPrefix="traces" {...filtersProps} />
           </div>
         </div>
         {isError ? (
@@ -111,7 +122,7 @@ export default function TracesPage() {
             >
               {data.results.map((trace) => (
                 <li key={trace.id}>
-                  <TraceCard onOpen={() => setOpenTrace(trace)} trace={trace} />
+                  <TraceCard trace={trace} />
                 </li>
               ))}
             </ul>
@@ -147,7 +158,6 @@ export default function TracesPage() {
           {...filtersProps}
         />
       )}
-      {openTrace && <TraceDialog onClose={() => setOpenTrace(null)} trace={openTrace} />}
     </PrivatePage>
   );
 }

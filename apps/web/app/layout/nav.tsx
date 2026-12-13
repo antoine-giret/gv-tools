@@ -12,17 +12,22 @@ import { useContext } from 'react';
 
 import { IconButton, Tooltip } from '../components';
 import { UserContext } from '../context';
-import { useTracesSync, useTracesSyncProgress } from '../hooks/queries/use-traces-sync';
+import {
+  getSyncPercent,
+  useTracesSync,
+  useTracesSyncProgress,
+} from '../hooks/queries/use-traces-sync';
 
 function TracesSyncStatus() {
   const { signedInUser } = useContext(UserContext);
   const { data: syncedAt, isFetching, isError } = useTracesSync(signedInUser);
   const { data: progress } = useTracesSyncProgress(signedInUser, isFetching);
+  const percent = getSyncPercent(progress);
 
   if (isFetching)
     return (
       <Tooltip
-        label={`Synchronisation des traces…${progress?.pages ? ` (${Math.round((progress.page / progress.pages) * 100)}\u00a0%)` : ''}`}
+        label={`Synchronisation des traces…${percent !== null ? ` (${percent}\u00a0%)` : ''}`}
         position="bottom"
       >
         <ArrowsClockwiseIcon

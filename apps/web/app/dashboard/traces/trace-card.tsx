@@ -1,16 +1,21 @@
+import Link from 'next/link';
+
 import { TTraceItem } from '../../hooks/queries/use-traces-list';
 import { getSilhouettePath, SILHOUETTE_SIZE } from '../../utils/geometry';
 
 import { formatTraceDetails, traceTypesLabels } from './format';
 
-export function TraceCard({ trace, onOpen }: { onOpen: () => void; trace: TTraceItem }) {
+// Lets the trace page go back to the list as it was left, filters and scroll included
+export const openedFromList = { current: false };
+
+export function TraceCard({ trace }: { trace: TTraceItem }) {
   const path = getSilhouettePath(trace.geometry);
 
   return (
-    <button
+    <Link
       className="flex w-full cursor-pointer items-center gap-4 rounded-md border border-line bg-surface p-3 text-left outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2"
-      onClick={onOpen}
-      type="button"
+      href={`/dashboard/traces/${trace.id}`}
+      onClick={() => (openedFromList.current = true)}
     >
       <svg
         aria-hidden="true"
@@ -37,6 +42,6 @@ export function TraceCard({ trace, onOpen }: { onOpen: () => void; trace: TTrace
           {traceTypesLabels[trace.type ?? 'other']}
         </span>
       </div>
-    </button>
+    </Link>
   );
 }

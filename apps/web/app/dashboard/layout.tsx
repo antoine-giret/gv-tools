@@ -18,6 +18,10 @@ export default function DashboardLayout({
 }>) {
   const pathname = usePathname();
 
+  // A trace page shows its own header instead of the navigation
+  if (/^\/dashboard\/traces\/[^/]+$/.test(pathname))
+    return <div className="flex min-w-0 grow flex-col">{children}</div>;
+
   return (
     <div className="flex flex-grow flex-col md:flex-row">
       <div className="hidden md:block w-64 shrink-0 border-r-1 border-line" />

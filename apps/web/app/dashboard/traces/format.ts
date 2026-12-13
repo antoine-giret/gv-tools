@@ -20,7 +20,7 @@ const dateTimeFormat = new Intl.DateTimeFormat('fr', {
 });
 
 // "Dim. 13 déc. à 18h04", the year only outside the current one
-function formatDateTime(date: Date) {
+export function formatDateTime(date: Date) {
   const parts = Object.fromEntries(
     dateTimeFormat.formatToParts(date).map(({ type, value }) => [type, value]),
   );
@@ -30,17 +30,20 @@ function formatDateTime(date: Date) {
   return `${weekday} ${parts.day} ${parts.month}${year} à ${parts.hour}h${parts.minute}`;
 }
 
-export function formatTraceDetails({ startedAt, distance, duration }: TTraceItem) {
-  const minutes = duration ? Math.round(duration / 60) : null;
+// "45 min" or "1 h 05"
+export function formatDuration(duration: number) {
+  const minutes = Math.round(duration / 60);
 
+  return minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h ${`${minutes % 60}`.padStart(2, '0')}`;
+}
+
+export function formatTraceDetails({ startedAt, distance, duration }: TTraceItem) {
   return [
     startedAt ? formatDateTime(new Date(startedAt)) : null,
     distance ? `${statsMap.distance.format(distance)} km` : null,
-    minutes === null
-      ? null
-      : minutes < 60
-        ? `${minutes} min`
-        : `${Math.floor(minutes / 60)} h ${`${minutes % 60}`.padStart(2, '0')}`,
+    duration ? formatDuration(duration) : null,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -7,9 +7,10 @@ import {
 } from '@repo/models';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { fetchApi } from '../../utils/fetch-api';
+import { ApiError, fetchApi } from '../../utils/fetch-api';
 import { getPeriodBounds } from '../../utils/period';
 
+import type { TTraceType } from './use-traces-list';
 import { useTracesSync } from './use-traces-sync';
 
 // The enabled commutes only
@@ -152,8 +153,13 @@ export function useTrace({
         end_datetime: string | null;
         geometry: GeoJSON.LineString;
         start_datetime: string | null;
+        title: string | null;
+        type: TTraceType | null;
       }>;
     },
+    // A deleted trace stays deleted
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && [401, 404].includes(error.status)) && failureCount < 3,
     enabled: !!userId && !!traceId,
   });
 }

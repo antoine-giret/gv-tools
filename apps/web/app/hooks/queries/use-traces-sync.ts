@@ -41,3 +41,10 @@ export function useTracesSyncProgress(user: TUser | null | undefined, syncing: b
     refetchInterval: 2000,
   });
 }
+
+// null until the sync knows how many pages it reads
+export function getSyncPercent(
+  progress: { page: number; pages: number | null } | null | undefined,
+) {
+  return progress?.pages ? Math.round((progress.page / progress.pages) * 100) : null;
+}
