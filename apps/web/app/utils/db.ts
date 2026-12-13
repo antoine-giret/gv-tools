@@ -12,6 +12,9 @@ const pool =
   globalForPg.pgPool ??
   new Pool({
     connectionString: process.env.DATABASE_URL || 'postgres://localhost:5432/geovelo_tools',
+    // Fail fast rather than wait forever for a free connection, and detect dropped sockets
+    connectionTimeoutMillis: 10_000,
+    keepAlive: true,
   });
 
 globalForPg.pgPool = pool;

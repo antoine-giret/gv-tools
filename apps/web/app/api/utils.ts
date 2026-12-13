@@ -40,6 +40,8 @@ export function fetchGeovelo(
   return fetch(`${process.env.NEXT_PUBLIC_GV_BACKEND_URL}/api${endpoint}${search}`, {
     method,
     body,
+    // A hanging Geovelo call must not block a request or the scheduled sync forever
+    signal: AbortSignal.timeout(30_000),
     headers: {
       'Api-Key': process.env.GV_API_KEY || '',
       source: process.env.GV_SOURCE || '',
