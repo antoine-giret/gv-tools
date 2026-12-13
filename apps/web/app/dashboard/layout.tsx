@@ -1,11 +1,12 @@
 'use client';
 
-import { ChartBarIcon, CurrencyEurIcon, MapTrifoldIcon } from '@phosphor-icons/react/ssr';
+import { ChartBarIcon, CurrencyEurIcon, MapTrifoldIcon, PathIcon } from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const navItems = [
   { Icon: ChartBarIcon, key: 'stats', label: 'Stats', path: '/dashboard/stats' },
+  { Icon: PathIcon, key: 'traces', label: 'Traces', path: '/dashboard/traces' },
   { Icon: MapTrifoldIcon, key: 'heatmap', label: 'Heatmap', path: '/dashboard/heatmap' },
   { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
 ];
