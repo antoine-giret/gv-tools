@@ -14,6 +14,7 @@
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",
     "@tanstack/react-query": "5.90.21",
+    "@vercel/speed-insights": "^2.1.1",
     "chart.js": "4.5.1",
     "file-saver": "2.0.5",
     "h3-js": "4.5.0",
