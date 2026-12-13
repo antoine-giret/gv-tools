@@ -32,7 +32,7 @@ export function PeriodSelector({
 }) {
   const { signedInUser } = useContext(UserContext);
   const [periodTypes] = useState(customPeriodTypes || defaultPeriodTypes);
-  const [periodType, setPeriodType] = useState<TPeriodType>('month');
+  const [periodType, setPeriodType] = useState<TPeriodType>(period.type);
   const [periodTypesOptions] = useState<Array<{ label: string; value: TPeriodType }>>(
     periodTypes.map((value) => ({ value, label: periodTypesLabels[value] })),
   );

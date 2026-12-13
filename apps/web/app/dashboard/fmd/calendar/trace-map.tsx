@@ -6,7 +6,13 @@ import { useEffect, useRef } from 'react';
 
 import { getBounds } from '../../../utils/map';
 
-export function TraceMap({ geometry }: { geometry: GeoJSON.LineString }) {
+export function TraceMap({
+  className = 'h-48',
+  geometry,
+}: {
+  className?: string;
+  geometry: GeoJSON.LineString;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
@@ -44,7 +50,7 @@ export function TraceMap({ geometry }: { geometry: GeoJSON.LineString }) {
   return (
     <div
       aria-label="Carte du trajet"
-      className="h-48 w-full rounded-md"
+      className={`w-full rounded-md ${className}`}
       ref={containerRef}
       role="img"
     />

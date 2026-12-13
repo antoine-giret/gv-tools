@@ -17,42 +17,13 @@ type TFiltersProps = {
   type: TTraceType | 'all';
 };
 
-// Rendered inline on desktop and in the dialog on mobile, hence the id prefix
-export function TraceFilters({
-  idPrefix,
+export function FiltersDialog({
+  onClose,
+  onReset,
   title,
   type,
   onTitleChange,
   onTypeChange,
-}: TFiltersProps & { idPrefix: string }) {
-  return (
-    <>
-      <div className="grow">
-        <Input
-          id={`${idPrefix}-title`}
-          label="Titre"
-          onChange={onTitleChange}
-          placeholder="Rechercher un titre"
-          value={title}
-        />
-      </div>
-      <div className="sm:w-48 sm:shrink-0">
-        <Select
-          id={`${idPrefix}-type`}
-          label="Type"
-          onChange={onTypeChange}
-          options={typeOptions}
-          value={type}
-        />
-      </div>
-    </>
-  );
-}
-
-export function FiltersDialog({
-  onClose,
-  onReset,
-  ...props
 }: TFiltersProps & { onClose: () => void; onReset: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -70,7 +41,20 @@ export function FiltersDialog({
         <h2 className="font-display text-xl font-semibold" id="traces-filters-title">
           Filtres
         </h2>
-        <TraceFilters idPrefix="traces-dialog" {...props} />
+        <Input
+          id="traces-filter-title"
+          label="Titre"
+          onChange={onTitleChange}
+          placeholder="Rechercher un titre"
+          value={title}
+        />
+        <Select
+          id="traces-filter-type"
+          label="Type"
+          onChange={onTypeChange}
+          options={typeOptions}
+          value={type}
+        />
         <div className="flex items-center justify-between gap-3">
           <Button label="Réinitialiser" onClick={onReset} variant="text" />
           <Button label="Fermer" onClick={() => dialogRef.current?.close()} />

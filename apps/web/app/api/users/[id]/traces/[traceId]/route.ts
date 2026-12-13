@@ -31,6 +31,8 @@ export async function GET(request: NextRequest, { params }: TParams) {
   if (error) return error;
 
   return NextResponse.json({
+    title: trace.title,
+    type: trace.type,
     start_datetime: trace.startedAt,
     end_datetime: trace.endedAt,
     distance: trace.distance,
