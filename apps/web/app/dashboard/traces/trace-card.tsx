@@ -14,7 +14,7 @@ export function TraceCard({ trace, onOpen }: { onOpen: () => void; trace: TTrace
     >
       <svg
         aria-hidden="true"
-        className="size-20 shrink-0 rounded-sm bg-subtle"
+        className="size-14 shrink-0 sm:size-20 rounded-sm bg-subtle"
         viewBox={`0 0 ${SILHOUETTE_SIZE} ${SILHOUETTE_SIZE}`}
       >
         {path && (

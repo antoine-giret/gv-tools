@@ -100,9 +100,9 @@ async function fetchJson<T>(endpoint: string, authorizationToken: string, search
 
 // Labels of the Geovelo traces: commuting_status is a separate field used by the FMD
 export const TRACE_TYPES: Record<string, TTraceType> = {
-  DAILY: 'commute',
+  DAILY: 'daily',
+  PRO: 'commute',
   LEISURE: 'leisure',
-  PRO: 'work',
   OTHER: 'other',
 };
 
