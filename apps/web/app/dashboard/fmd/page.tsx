@@ -1,7 +1,6 @@
 'use client';
 
 import { GearSixIcon } from '@phosphor-icons/react/ssr';
-import { TCommuteToWork } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 
 import { IconButton, PeriodSelector } from '../../components';
@@ -25,38 +24,9 @@ export default function FMDPage() {
   const { signedInUser } = useContext(UserContext);
   const { data: fmdConfigs } = useFmdConfigs(signedInUser);
 
-  const { data: commutesToWorkData } = useCommutesToWork({ user: signedInUser });
-  const commutesToWork = useMemo<TCommuteToWork[] | undefined>(() => {
-    return commutesToWorkData?.results
-      .filter(({ enabled }) => enabled)
-      .map(
-        ({
-          id,
-          distance_in_meters_start_end: homeToWorkDistance,
-          distance_in_meters_end_start: workToHomeDistance,
-          geo_start,
-          geo_start_title,
-          geo_end,
-          geo_end_title,
-        }) => ({
-          id,
-          home: {
-            type: 'Feature',
-            geometry: geo_start,
-            properties: { title: geo_start_title },
-          },
-          work: {
-            type: 'Feature',
-            geometry: geo_end,
-            properties: { title: geo_end_title },
-          },
-          homeToWorkDistance,
-          workToHomeDistance,
-        }),
-      );
-  }, [commutesToWorkData]);
+  const { data: commutesToWork } = useCommutesToWork({ user: signedInUser });
 
-  // Disabled trips are ignored: their occurrences are never fetched
+  // Waits for the commutes: the calendar needs both
   const commuteToWorkIds = useMemo(() => commutesToWork?.map(({ id }) => id), [commutesToWork]);
   const { data: commutesToWorkOccurrencesData } = useCommutesToWorkOccurrences({
     user: signedInUser,
