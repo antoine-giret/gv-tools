@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
+import { decryptToken, encryptToken } from './token-crypto';
 
 const globalForPg = globalThis as unknown as { pgPool?: Pool; pgMigration?: Promise<void> };
 
@@ -51,6 +52,64 @@ const MIGRATIONS: string[] = [
      weekdays SMALLINT[] NOT NULL
    );
    CREATE INDEX IF NOT EXISTS fmd_configs_user ON fmd_configs ("userId");`,
+  // Traces and commutes are stored per source so that other apps can be synced later
+  `CREATE TABLE connections (
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     token TEXT NOT NULL,
+     "syncedAt" TIMESTAMPTZ,
+     "fullSyncedAt" TIMESTAMPTZ,
+     PRIMARY KEY ("userId", source)
+   );
+   CREATE TABLE traces (
+     id SERIAL PRIMARY KEY,
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     "externalId" TEXT NOT NULL,
+     title TEXT,
+     type TEXT CHECK (type IN ('commute', 'leisure', 'work', 'other')),
+     "startedAt" TIMESTAMPTZ,
+     "endedAt" TIMESTAMPTZ,
+     distance DOUBLE PRECISION,
+     duration DOUBLE PRECISION,
+     "cleanedVersion" INTEGER,
+     geometry JSONB,
+     UNIQUE ("userId", source, "externalId")
+   );
+   CREATE INDEX traces_user_started ON traces ("userId", "startedAt");
+   -- Cells now point to the stored traces: start over with a full sync
+   DELETE FROM user_h3_cells;
+   UPDATE users SET "tracesSyncedAt" = NULL;
+   ALTER TABLE user_h3_cells ALTER COLUMN "traceId" TYPE INTEGER,
+     ADD FOREIGN KEY ("traceId") REFERENCES traces(id) ON DELETE CASCADE;
+   CREATE TABLE commutes (
+     id SERIAL PRIMARY KEY,
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     "externalId" TEXT NOT NULL,
+     home JSONB NOT NULL,
+     "homeTitle" TEXT,
+     work JSONB NOT NULL,
+     "workTitle" TEXT,
+     "homeToWorkDistance" DOUBLE PRECISION,
+     "workToHomeDistance" DOUBLE PRECISION,
+     enabled BOOLEAN NOT NULL,
+     UNIQUE ("userId", source, "externalId")
+   );
+   CREATE TABLE commute_occurrences (
+     id SERIAL PRIMARY KEY,
+     "commuteId" INTEGER NOT NULL REFERENCES commutes(id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     "externalId" TEXT NOT NULL,
+     date DATE NOT NULL,
+     direction TEXT NOT NULL CHECK (direction IN ('homeToWork', 'workToHome')),
+     enabled BOOLEAN NOT NULL,
+     candidate BOOLEAN NOT NULL,
+     manual BOOLEAN NOT NULL,
+     "traceId" INTEGER REFERENCES traces(id) ON DELETE SET NULL,
+     UNIQUE ("commuteId", source, "externalId")
+   );
+   CREATE INDEX commute_occurrences_date ON commute_occurrences ("commuteId", date);`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -99,6 +158,48 @@ async function query<T extends object = Record<string, unknown>>(text: string, v
   await ready();
 
   return pool.query<T>(text, values);
+}
+
+async function transaction<T>(fn: (client: PoolClient) => Promise<T>) {
+  await ready();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Runs fn unless another process holds the lock, and returns whether it ran
+export async function withAdvisoryLock(lockId: number, fn: () => Promise<void>) {
+  await ready();
+  const client = await pool.connect();
+
+  try {
+    const { rows } = await client.query<{ locked: boolean }>(
+      'SELECT pg_try_advisory_lock($1) AS locked',
+      [lockId],
+    );
+    if (!rows[0]?.locked) return false;
+
+    try {
+      await fn();
+    } finally {
+      await client.query('SELECT pg_advisory_unlock($1)', [lockId]);
+    }
+
+    return true;
+  } finally {
+    client.release();
+  }
 }
 
 export async function addOrUpdateUser({
@@ -190,39 +291,259 @@ export async function setTracesSyncedAt(geoveloId: string, tracesSyncedAt: Date)
   );
 }
 
-export async function getStoredTraceIds(geoveloId: string, traceIds: number[]) {
-  const { rows } = await query<{ traceId: string }>(
-    `SELECT DISTINCT cells."traceId" FROM user_h3_cells AS cells
-     JOIN users ON users.id = cells."userId"
-     WHERE users."geoveloId" = $1 AND cells."traceId" = ANY($2::bigint[])`,
-    [geoveloId, traceIds],
-  );
+// Scheduled syncs need the user's token while they are away: it is stored encrypted
+export async function saveConnection(geoveloId: string, token: string) {
+  const encrypted = encryptToken(token);
+  if (!encrypted) return;
 
-  // BIGINT columns are returned as strings
-  return new Set(rows.map(({ traceId }) => Number(traceId)));
+  await query(
+    `INSERT INTO connections ("userId", source, token)
+     SELECT id, 'geovelo', $2 FROM users WHERE "geoveloId" = $1
+     ON CONFLICT ("userId", source) DO UPDATE SET token = EXCLUDED.token`,
+    [geoveloId, encrypted],
+  );
 }
 
-export async function addH3Cells(
-  geoveloId: string,
-  cells: { h3Index: string; traceId: number; visitedAt: string | null }[],
-) {
-  if (cells.length === 0) return;
-
-  // Re-synced traces are ignored thanks to the primary key
+// On logout or when Geovelo refuses the token: scheduled syncs stop until the next sign-in
+export async function deleteConnection(geoveloId: string) {
   await query(
-    `INSERT INTO user_h3_cells ("userId", "h3Index", "traceId", "visitedAt")
-     SELECT users.id, cells."h3Index", cells."traceId", cells."visitedAt"
-     FROM users, unnest($2::text[], $3::bigint[], $4::timestamptz[])
-       AS cells("h3Index", "traceId", "visitedAt")
-     WHERE users."geoveloId" = $1
-     ON CONFLICT DO NOTHING`,
-    [
-      geoveloId,
-      cells.map(({ h3Index }) => h3Index),
-      cells.map(({ traceId }) => traceId),
-      cells.map(({ visitedAt }) => visitedAt),
-    ],
+    `DELETE FROM connections USING users
+     WHERE connections."userId" = users.id AND users."geoveloId" = $1`,
+    [geoveloId],
   );
+}
+
+// Connections of users signed in on a device, not synced since syncBefore
+export async function getDueConnections(syncBefore: Date, fullSyncBefore: Date) {
+  const { rows } = await query<{ geoveloId: string; token: string; full: boolean }>(
+    `SELECT users."geoveloId", connections.token,
+       COALESCE(connections."fullSyncedAt" < $2, true) AS full
+     FROM connections JOIN users ON users.id = connections."userId"
+     WHERE connections.source = 'geovelo'
+       AND COALESCE(connections."syncedAt" < $1, true)
+       AND EXISTS (
+         SELECT 1 FROM sessions WHERE sessions."userId" = users.id AND sessions."createdAt" >= $3
+       )`,
+    [syncBefore, fullSyncBefore, Math.floor(Date.now() / 1000) - SESSION_MAX_AGE_SECONDS],
+  );
+
+  return rows.map(({ token, ...connection }) => ({ ...connection, token: decryptToken(token) }));
+}
+
+export async function setConnectionSynced(geoveloId: string, full: boolean) {
+  await query(
+    `UPDATE connections SET "syncedAt" = now(),
+       "fullSyncedAt" = CASE WHEN $2 THEN now() ELSE "fullSyncedAt" END
+     FROM users
+     WHERE connections."userId" = users.id AND users."geoveloId" = $1
+       AND connections.source = 'geovelo'`,
+    [geoveloId, full],
+  );
+}
+
+export type TTraceType = 'commute' | 'leisure' | 'work' | 'other';
+
+export type TTraceInput = {
+  externalId: string;
+  title: string | null;
+  type: TTraceType | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  distance: number | null;
+  duration: number | null;
+  cleanedVersion: number | null;
+  geometry: GeoJSON.LineString | null;
+};
+
+export async function getStoredTraces(geoveloId: string, externalIds: string[]) {
+  const { rows } = await query<{
+    externalId: string;
+    cleanedVersion: number | null;
+    type: TTraceType | null;
+  }>(
+    `SELECT traces."externalId", traces."cleanedVersion", traces.type
+     FROM traces JOIN users ON users.id = traces."userId"
+     WHERE users."geoveloId" = $1 AND traces.source = 'geovelo'
+       AND traces."externalId" = ANY($2::text[])`,
+    [geoveloId, externalIds],
+  );
+
+  return new Map(rows.map((row) => [row.externalId, row]));
+}
+
+// Upserts the trace and replaces its heatmap cells. The title is only set on creation
+export async function saveTrace(geoveloId: string, trace: TTraceInput, h3Indexes: string[]) {
+  await transaction(async (client) => {
+    const { rows } = await client.query<{ id: number }>(
+      `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
+         distance, duration, "cleanedVersion", geometry)
+       SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM users WHERE "geoveloId" = $1
+       ON CONFLICT ("userId", source, "externalId") DO UPDATE SET
+         type = EXCLUDED.type, "startedAt" = EXCLUDED."startedAt", "endedAt" = EXCLUDED."endedAt",
+         distance = EXCLUDED.distance, duration = EXCLUDED.duration,
+         "cleanedVersion" = EXCLUDED."cleanedVersion", geometry = EXCLUDED.geometry
+       RETURNING id, "userId"`,
+      [
+        geoveloId,
+        trace.externalId,
+        trace.title,
+        trace.type,
+        trace.startedAt,
+        trace.endedAt,
+        trace.distance,
+        trace.duration,
+        trace.cleanedVersion,
+        trace.geometry && JSON.stringify(trace.geometry),
+      ],
+    );
+    const traceId = rows[0]?.id;
+    if (traceId === undefined) return;
+
+    await client.query('DELETE FROM user_h3_cells WHERE "traceId" = $1', [traceId]);
+    await client.query(
+      `INSERT INTO user_h3_cells ("userId", "h3Index", "traceId", "visitedAt")
+       SELECT traces."userId", cells."h3Index", traces.id, traces."startedAt"
+       FROM traces, unnest($2::text[]) AS cells("h3Index")
+       WHERE traces.id = $1`,
+      [traceId, h3Indexes],
+    );
+  });
+}
+
+export async function setTraceTypes(
+  geoveloId: string,
+  traces: { externalId: string; type: TTraceType | null }[],
+) {
+  if (traces.length === 0) return;
+
+  await query(
+    `UPDATE traces SET type = updates.type
+     FROM users, unnest($2::text[], $3::text[]) AS updates("externalId", type)
+     WHERE users."geoveloId" = $1 AND traces."userId" = users.id AND traces.source = 'geovelo'
+       AND traces."externalId" = updates."externalId"`,
+    [geoveloId, traces.map(({ externalId }) => externalId), traces.map(({ type }) => type)],
+  );
+}
+
+// Traces deleted on Geovelo, with their cells
+export async function deleteTracesExcept(geoveloId: string, externalIds: string[]) {
+  await query(
+    `DELETE FROM traces USING users
+     WHERE users."geoveloId" = $1 AND traces."userId" = users.id AND traces.source = 'geovelo'
+       AND NOT traces."externalId" = ANY($2::text[])`,
+    [geoveloId, externalIds],
+  );
+}
+
+export type TCommuteInput = {
+  externalId: string;
+  home: GeoJSON.Point;
+  homeTitle: string | null;
+  work: GeoJSON.Point;
+  workTitle: string | null;
+  homeToWorkDistance: number | null;
+  workToHomeDistance: number | null;
+  enabled: boolean;
+};
+
+// Replaces all the user's commutes: the missing ones are deleted with their occurrences
+export async function saveCommutes(geoveloId: string, commutes: TCommuteInput[]) {
+  await transaction(async (client) => {
+    await client.query(
+      `DELETE FROM commutes USING users
+       WHERE users."geoveloId" = $1 AND commutes."userId" = users.id
+         AND commutes.source = 'geovelo' AND NOT commutes."externalId" = ANY($2::text[])`,
+      [geoveloId, commutes.map(({ externalId }) => externalId)],
+    );
+
+    for (const commute of commutes)
+      await client.query(
+        `INSERT INTO commutes ("userId", source, "externalId", home, "homeTitle", work,
+           "workTitle", "homeToWorkDistance", "workToHomeDistance", enabled)
+         SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9 FROM users WHERE "geoveloId" = $1
+         ON CONFLICT ("userId", source, "externalId") DO UPDATE SET
+           home = EXCLUDED.home, "homeTitle" = EXCLUDED."homeTitle", work = EXCLUDED.work,
+           "workTitle" = EXCLUDED."workTitle",
+           "homeToWorkDistance" = EXCLUDED."homeToWorkDistance",
+           "workToHomeDistance" = EXCLUDED."workToHomeDistance", enabled = EXCLUDED.enabled`,
+        [
+          geoveloId,
+          commute.externalId,
+          JSON.stringify(commute.home),
+          commute.homeTitle,
+          JSON.stringify(commute.work),
+          commute.workTitle,
+          commute.homeToWorkDistance,
+          commute.workToHomeDistance,
+          commute.enabled,
+        ],
+      );
+  });
+}
+
+export type TCommuteOccurrenceInput = {
+  externalId: string;
+  date: string;
+  direction: 'homeToWork' | 'workToHome';
+  enabled: boolean;
+  candidate: boolean;
+  manual: boolean;
+  traceExternalId: string | null;
+};
+
+// Replaces the commute's occurrences between the two days, both included
+export async function saveCommuteOccurrences(
+  geoveloId: string,
+  commuteExternalId: string,
+  startDate: string,
+  endDate: string,
+  occurrences: TCommuteOccurrenceInput[],
+) {
+  const column = <K extends keyof TCommuteOccurrenceInput>(key: K) =>
+    occurrences.map((occurrence) => occurrence[key]);
+
+  await transaction(async (client) => {
+    const { rows } = await client.query<{ id: number; userId: number }>(
+      `SELECT commutes.id, commutes."userId" FROM commutes JOIN users ON users.id = commutes."userId"
+       WHERE users."geoveloId" = $1 AND commutes.source = 'geovelo' AND commutes."externalId" = $2`,
+      [geoveloId, commuteExternalId],
+    );
+    const commute = rows[0];
+    if (!commute) return;
+
+    await client.query(
+      `DELETE FROM commute_occurrences
+       WHERE "commuteId" = $1 AND date BETWEEN $2 AND $3
+         AND NOT (source = 'geovelo' AND "externalId" = ANY($4::text[]))`,
+      [commute.id, startDate, endDate, column('externalId')],
+    );
+    // The trace is linked once synced: traces are synced before the occurrences
+    await client.query(
+      `INSERT INTO commute_occurrences ("commuteId", source, "externalId", date, direction,
+         enabled, candidate, manual, "traceId")
+       SELECT $1, 'geovelo', o."externalId", o.date, o.direction, o.enabled, o.candidate,
+         o.manual, traces.id
+       FROM unnest($3::text[], $4::date[], $5::text[], $6::boolean[], $7::boolean[],
+         $8::boolean[], $9::text[])
+         AS o("externalId", date, direction, enabled, candidate, manual, "traceExternalId")
+       LEFT JOIN traces ON traces."userId" = $2 AND traces.source = 'geovelo'
+         AND traces."externalId" = o."traceExternalId"
+       ON CONFLICT ("commuteId", source, "externalId") DO UPDATE SET
+         date = EXCLUDED.date, direction = EXCLUDED.direction, enabled = EXCLUDED.enabled,
+         candidate = EXCLUDED.candidate, manual = EXCLUDED.manual, "traceId" = EXCLUDED."traceId"`,
+      [
+        commute.id,
+        commute.userId,
+        column('externalId'),
+        column('date'),
+        column('direction'),
+        column('enabled'),
+        column('candidate'),
+        column('manual'),
+        column('traceExternalId'),
+      ],
+    );
+  });
 }
 
 export async function getH3Cells(geoveloId: string, startDate?: Date, endDate?: Date) {

@@ -48,6 +48,15 @@ The server session and the browser's Geovelo credentials expire after 30 days.
 If either is missing or the server rejects the credentials, the app asks the user
 to sign in again. Network and server errors do not sign the user out.
 
+## Traces sync
+
+The server syncs the Geovelo traces, commutes and commute occurrences into the
+database every hour for users signed in during the last 30 days, and lists all of
+them once a day to drop what was deleted on Geovelo. It needs the user's Geovelo
+token: it is stored encrypted with `TOKEN_ENCRYPTION_KEY` (any long random
+string), removed on logout or when Geovelo refuses it. Without the key, no token
+is stored and only the syncs started by the app run.
+
 ## Heatmap
 
 Explored zones are read from the synchronized database cells, independently of
@@ -58,5 +67,5 @@ stored cells. New zones are those first visited during the selected period.
 Run the request error handling and heatmap tests with Node.js 22:
 
 ```bash
-node --experimental-strip-types --test tests/fetch-api.test.mjs tests/heatmap-cells.test.mjs
+node --experimental-strip-types --test tests/fetch-api.test.mjs tests/heatmap-cells.test.mjs tests/traces-sync.test.mjs
 ```
