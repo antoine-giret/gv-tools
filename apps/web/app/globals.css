@@ -3,6 +3,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The page does not scroll behind an open modal */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 .light {
   --background: #f4f6f3;
   --foreground: #1e2622;

@@ -27,6 +27,7 @@ function TracesSyncStatus() {
   if (isFetching)
     return (
       <Tooltip
+        focusable
         label={`Synchronisation des traces…${percent !== null ? ` (${percent}\u00a0%)` : ''}`}
         position="bottom"
       >
@@ -39,7 +40,7 @@ function TracesSyncStatus() {
 
   if (isError)
     return (
-      <Tooltip label="Échec de la synchronisation" position="bottom">
+      <Tooltip focusable label="Échec de la synchronisation" position="bottom">
         <WarningIcon
           aria-label="Échec de la synchronisation"
           className="size-4 text-red-700 dark:text-red-300"
@@ -51,6 +52,7 @@ function TracesSyncStatus() {
 
   return (
     <Tooltip
+      focusable
       label={`Synchronisé le ${syncedAt.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`}
       position="bottom"
     >
