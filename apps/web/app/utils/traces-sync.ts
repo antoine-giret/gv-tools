@@ -1,4 +1,5 @@
 import { latLngToCell } from 'h3-js';
+import { after } from 'next/server';
 
 import { fetchGeovelo } from '../api/utils';
 
@@ -6,6 +7,9 @@ import {
   deleteConnection,
   deleteTracesExcept,
   getDueConnections,
+  getGeoveloAccount,
+  getPendingCommuteOccurrences,
+  getPendingTraces,
   getStoredTraces,
   getTracesSyncedAt,
   getUser,
@@ -15,6 +19,8 @@ import {
   setConnectionSynced,
   setTracesSyncedAt,
   setTraceTypes,
+  settlePendingCommuteOccurrence,
+  settlePendingTrace,
   type TGeoveloAccount,
   type TTraceType,
   withAdvisoryLock,
@@ -321,7 +327,101 @@ export async function syncCommuteOccurrences(
   );
 }
 
+async function writeGeovelo(endpoint: string, token: string, method: string, body?: object) {
+  const response = await fetchGeovelo(endpoint, token, '', {
+    method,
+    body: body && JSON.stringify(body),
+  });
+  if (!response.ok)
+    throw new GeoveloSyncError(
+      response.status,
+      `Geovelo ${method} ${endpoint} responded ${response.status}: ${await response.text()}`,
+    );
+}
+
+const GEOVELO_LABELS = Object.fromEntries(
+  Object.entries(TRACE_TYPES).map(([label, type]) => [type, label]),
+) as Record<TTraceType, string>;
+
+// Runs one change: a 404 drops it, a refused token stops the sync, other errors keep it for
+// the next sync
+async function pushChange(write: () => Promise<void>, settle: () => Promise<void>) {
+  try {
+    await write();
+  } catch (err) {
+    if (err instanceof GeoveloSyncError && err.status === 401) throw err;
+    if (!(err instanceof GeoveloSyncError && err.status === 404)) {
+      console.error('Pending change not sent to Geovelo', err);
+      return false;
+    }
+  }
+  await settle();
+
+  return true;
+}
+
+// Sends the changes made in the app, before the sync reads Geovelo back
+async function pushPendingChanges(account: TGeoveloAccount) {
+  const { userId, token } = account;
+  const userPath = (version: string) =>
+    `/${version}/users/${encodeURIComponent(account.geoveloId)}`;
+
+  for (const trace of await getPendingTraces(userId)) {
+    const url = `${userPath('v6')}/traces/${trace.externalId}`;
+
+    await pushChange(
+      () =>
+        trace.deleted
+          ? writeGeovelo(url, token, 'DELETE')
+          : writeGeovelo(url, token, 'PATCH', {
+              title: trace.title ?? '',
+              label: trace.type && GEOVELO_LABELS[trace.type],
+            }),
+      () => settlePendingTrace(trace.id, trace.pendingAt),
+    );
+  }
+
+  for (const occurrence of await getPendingCommuteOccurrences(userId)) {
+    const tripPath = `${userPath('v3')}/reference_trips/${occurrence.commuteExternalId}`;
+    const url = `${tripPath}/occurrences/${occurrence.externalId}`;
+
+    const pushed = await pushChange(
+      async () => {
+        // v4, the v3 create endpoint answers permission_denied
+        if (occurrence.externalId === null)
+          await writeGeovelo(`${userPath('v4')}/user_reference_trip_occurrences`, token, 'POST', {
+            user_reference_trip: Number(occurrence.commuteExternalId),
+            date: occurrence.date,
+            direction: occurrence.direction === 'homeToWork' ? 'OUTWARD' : 'RETURN',
+            enabled: true,
+          });
+        // Detected occurrences are only invalidated: Geovelo keeps them, disabled. Manual
+        // ones are deleted, or they would come back as suggestions
+        else if (!occurrence.enabled && occurrence.manual) await writeGeovelo(url, token, 'DELETE');
+        else if (!occurrence.enabled) await writeGeovelo(url, token, 'PUT', { enabled: false });
+        else {
+          await writeGeovelo(url, token, 'PUT', { enabled: true });
+          // A suggestion is confirmed on its trace
+          if (occurrence.traceExternalId && !occurrence.manual)
+            await writeGeovelo(
+              `${userPath('v6')}/traces/${occurrence.traceExternalId}`,
+              token,
+              'PATCH',
+              { commuting_status: 'COMMUTING' },
+            );
+        }
+      },
+      () => settlePendingCommuteOccurrence(occurrence.id, occurrence.pendingAt),
+    );
+
+    // Geovelo may change other occurrences of the day: read it back
+    const day = new Date(`${occurrence.date}T00:00:00Z`);
+    if (pushed) await syncCommuteOccurrences(account, occurrence.commuteExternalId, day, day);
+  }
+}
+
 async function syncUser(account: TGeoveloAccount, full: boolean) {
+  await pushPendingChanges(account);
   const syncedAt = await syncUserTraces(account, full);
   await syncUserCommutes(account, full);
   await setConnectionSynced(account.userId, full);
@@ -342,6 +442,15 @@ export function syncTraces(account: TGeoveloAccount, full = false) {
   }
 
   return sync;
+}
+
+// Sends the changes made in the app right away when Geovelo is linked, after the response
+export function syncInBackground(userId: string) {
+  after(() =>
+    getGeoveloAccount(userId)
+      .then((account) => account && syncTraces(account))
+      .catch((err) => console.error('Background sync failed', err)),
+  );
 }
 
 export function getTracesSyncProgress(userId: string) {

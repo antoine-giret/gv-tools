@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { createOccurrence } from '../../../../utils/commutes';
-import { getCommuteOccurrences } from '../../../../utils/db';
+import { addCommuteOccurrence, getCommuteOccurrences } from '../../../../utils/db';
 import { dayRegex } from '../../../../utils/fmd';
-import { GeoveloSyncError } from '../../../../utils/traces-sync';
-import { authorizeGeovelo, parseBounds, unauthorized } from '../../../utils';
+import { syncInBackground } from '../../../../utils/traces-sync';
+import { parseBounds, unauthorized } from '../../../utils';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,10 +16,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json(await getCommuteOccurrences(id, bounds.startDate, bounds.endDate));
 }
 
-// Adds a commute on a day without any detected trip
+// Adds a commute on a day without any detected trip, sent to Geovelo by the sync
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { error, account } = await authorizeGeovelo(request, id);
+  const error = await unauthorized(request, id);
   if (error) return error;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -34,19 +33,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   )
     return NextResponse.json({ detail: 'Invalid occurrence.' }, { status: 400 });
 
-  try {
-    const created = await createOccurrence(account, {
-      commuteId: commuteToWorkId as number,
-      date,
-      direction,
-    });
-    if (!created) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
+  const created = await addCommuteOccurrence(id, {
+    commuteId: commuteToWorkId as number,
+    date,
+    direction,
+  });
+  if (!created) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
+  syncInBackground(id);
 
-    return new NextResponse(null, { status: 204 });
-  } catch (err) {
-    console.error('Commute occurrence creation failed', err);
-
-    const status = err instanceof GeoveloSyncError && err.status === 401 ? 401 : 502;
-    return NextResponse.json({ detail: 'Commute occurrence creation failed.' }, { status });
-  }
+  return new NextResponse(null, { status: 204 });
 }
