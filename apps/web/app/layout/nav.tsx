@@ -29,7 +29,7 @@ function TracesSyncStatus() {
       <Tooltip
         focusable
         label={`Synchronisation des traces…${percent !== null ? ` (${percent}\u00a0%)` : ''}`}
-        position="bottom"
+        position="bottom-left"
       >
         <ArrowsClockwiseIcon
           aria-label="Synchronisation en cours"
@@ -40,7 +40,7 @@ function TracesSyncStatus() {
 
   if (isError)
     return (
-      <Tooltip focusable label="Échec de la synchronisation" position="bottom">
+      <Tooltip focusable label="Échec de la synchronisation" position="bottom-left">
         <WarningIcon
           aria-label="Échec de la synchronisation"
           className="size-4 text-red-700 dark:text-red-300"
@@ -54,7 +54,7 @@ function TracesSyncStatus() {
     <Tooltip
       focusable
       label={`Synchronisé le ${syncedAt.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`}
-      position="bottom"
+      position="bottom-left"
     >
       <CheckCircleIcon aria-label="Traces synchronisées" className="size-4 text-accent" />
     </Tooltip>

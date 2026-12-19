@@ -23,8 +23,7 @@ export function Tooltip({
     );
     if (position === 'bottom')
       positionClassNames.push('left-[50%] -ml-15 after:left-[50%] after:-ml-[5px]');
-    if (position === 'bottom-left')
-      positionClassNames.push('right-0 after:right-[14px] after:-ml-[5px]');
+    if (position === 'bottom-left') positionClassNames.push('-right-2 after:right-[11px]');
   }
 
   return (
