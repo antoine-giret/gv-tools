@@ -59,16 +59,16 @@ function UserProvider({
 }
 
 export function Providers({
-  cookiesStoreUserId,
+  sessionUserId,
   children,
 }: Readonly<{
   children: React.ReactNode;
-  cookiesStoreUserId: string | undefined;
+  sessionUserId: string | undefined;
 }>) {
   const [signedInUser, setSignedInUser] = useState<TUser | null | undefined>();
   const [sessionExpired, setSessionExpired] = useState(false);
   const [userId, setUserId] = useState(() => {
-    const parsedUserId = Number(cookiesStoreUserId);
+    const parsedUserId = Number(sessionUserId);
 
     return parsedUserId && Number.isInteger(parsedUserId) ? parsedUserId : null;
   });

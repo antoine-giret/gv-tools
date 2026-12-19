@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { setOccurrenceEnabled } from '../../../../../utils/commutes';
-import { AUTHORIZATION_COOKIE } from '../../../../../utils/cookies';
 import { GeoveloSyncError } from '../../../../../utils/traces-sync';
-import { unauthorized } from '../../../../utils';
+import { authorizeGeovelo } from '../../../../utils';
 
 // Validates ({ enabled: true }) or invalidates ({ enabled: false }) a commute
 export async function PATCH(
@@ -11,7 +10,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string; occurrenceId: string }> },
 ) {
   const { id, occurrenceId } = await params;
-  const error = await unauthorized(request, id);
+  const { error, account } = await authorizeGeovelo(request, id);
   if (error) return error;
 
   const body = (await request.json().catch(() => null)) as { enabled?: unknown } | null;
@@ -19,12 +18,7 @@ export async function PATCH(
     return NextResponse.json({ detail: 'Invalid occurrence.' }, { status: 400 });
 
   try {
-    const updated = await setOccurrenceEnabled(
-      id,
-      request.cookies.get(AUTHORIZATION_COOKIE)?.value || '',
-      Number(occurrenceId),
-      body.enabled,
-    );
+    const updated = await setOccurrenceEnabled(account, Number(occurrenceId), body.enabled);
     if (!updated) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
 
     return new NextResponse(null, { status: 204 });
