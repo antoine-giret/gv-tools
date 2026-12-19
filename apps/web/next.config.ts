@@ -10,13 +10,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  images: {
-    remotePatterns: [
-      new URL('https://backend.geovelo.fr/media/**'),
-      // Google profile pictures
-      new URL('https://lh3.googleusercontent.com/**'),
-    ],
-  },
 };
 
 export default nextConfig;

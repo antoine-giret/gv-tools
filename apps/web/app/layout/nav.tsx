@@ -71,8 +71,10 @@ export function Nav() {
             href="/dashboard/account"
             title="Mon compte"
           >
+            {/* Served by the API to the signed-in user only: the optimizer cannot fetch it */}
             {signedInUser.profilePicture ? (
               <Image
+                unoptimized
                 alt=""
                 height={24}
                 src={signedInUser.profilePicture}

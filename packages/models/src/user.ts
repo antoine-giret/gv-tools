@@ -9,3 +9,5 @@ export type TUser = {
   profilePicture: string | null;
   username: string;
 };
+
+export const USERNAME_MAX_LENGTH = 50;

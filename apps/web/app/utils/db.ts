@@ -129,6 +129,10 @@ const MIGRATIONS: string[] = [
   // Accounts can be created with Google, then linked to Geovelo or not
   `ALTER TABLE users ALTER COLUMN "geoveloId" DROP NOT NULL, ADD COLUMN email TEXT,
      ADD COLUMN "googleId" TEXT UNIQUE;`,
+  // Avatars are stored here, not linked: "profilePicture" only holds the provider URLs of
+  // accounts created before, until they are downloaded at startup
+  `ALTER TABLE users ADD COLUMN avatar BYTEA, ADD COLUMN "avatarType" TEXT,
+     ADD COLUMN "avatarVersion" INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -231,13 +235,14 @@ export type TUserRow = {
   googleId: string | null;
   email: string | null;
   username: string | null;
-  profilePicture: string | null;
+  hasAvatar: boolean;
+  avatarVersion: number;
   createdAt: string | null;
   geoveloLinked: boolean;
 };
 
 const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
-  users.username, users."profilePicture", users."createdAt",
+  users.username, users.avatar IS NOT NULL AS "hasAvatar", users."avatarVersion", users."createdAt",
   EXISTS (SELECT 1 FROM connections WHERE connections."userId" = users.id) AS "geoveloLinked"`;
 
 export async function getUser(userId: string) {
@@ -269,57 +274,84 @@ export async function findUserByEmail(provider: TProvider, email: string) {
   return rows[0];
 }
 
-export async function createUser() {
+export type TAvatar = { data: Buffer; type: string };
+
+// The profile is only set here: neither later sign-ins nor linked providers change it
+export async function createUser(username: string | null, avatar: TAvatar | null) {
   const { rows } = await query<{ id: string }>(
-    'INSERT INTO users ("createdAt") VALUES ($1) RETURNING id::text',
-    [new Date().toISOString()],
+    `INSERT INTO users ("createdAt", username, avatar, "avatarType")
+     VALUES ($1, $2, $3, $4) RETURNING id::text`,
+    [new Date().toISOString(), username, avatar?.data ?? null, avatar?.type ?? null],
   );
 
   return (rows[0] as { id: string }).id;
 }
 
-// The Geovelo profile is shown whenever Geovelo is linked
-export async function setGeoveloProfile(
+export async function linkGeovelo(
   userId: string,
-  profile: {
-    geoveloId: string;
-    email: string | null;
-    username: string | null;
-    profilePicture: string | null;
-    createdAt: string | null;
-  },
+  account: { geoveloId: string; email: string | null; createdAt: string | null },
 ) {
   await query(
-    `UPDATE users SET "geoveloId" = $2, email = COALESCE(email, $3), username = $4,
-       "profilePicture" = $5, "createdAt" = COALESCE($6, "createdAt")
+    `UPDATE users SET "geoveloId" = $2, email = COALESCE(email, $3),
+       "createdAt" = COALESCE($4, "createdAt")
      WHERE id = $1`,
-    [
-      userId,
-      profile.geoveloId,
-      profile.email,
-      profile.username,
-      profile.profilePicture,
-      profile.createdAt,
-    ],
+    [userId, account.geoveloId, account.email, account.createdAt],
   );
 }
 
-// The Google profile is only shown as long as Geovelo was never linked
-export async function setGoogleProfile(
+export async function linkGoogle(
   userId: string,
-  profile: {
-    googleId: string;
-    email: string | null;
-    username: string | null;
-    profilePicture: string | null;
-  },
+  account: { googleId: string; email: string | null },
+) {
+  await query('UPDATE users SET "googleId" = $2, email = COALESCE(email, $3) WHERE id = $1', [
+    userId,
+    account.googleId,
+    account.email,
+  ]);
+}
+
+export async function setUsername(userId: string, username: string) {
+  await query('UPDATE users SET username = $2 WHERE id = $1', [userId, username]);
+}
+
+// The version changes the avatar URL, so browsers can cache each one for good
+export async function setAvatar(userId: string, avatar: TAvatar | null) {
+  await query(
+    `UPDATE users SET avatar = $2, "avatarType" = $3, "avatarVersion" = "avatarVersion" + 1,
+       "profilePicture" = NULL
+     WHERE id = $1`,
+    [userId, avatar?.data ?? null, avatar?.type ?? null],
+  );
+}
+
+export async function getAvatar(userId: string) {
+  const { rows } = await query<{ avatar: Buffer; avatarType: string }>(
+    'SELECT avatar, "avatarType" FROM users WHERE id = $1 AND avatar IS NOT NULL',
+    [userId],
+  );
+
+  return rows[0];
+}
+
+export async function getLegacyProfilePictures() {
+  const { rows } = await query<{ id: string; profilePicture: string }>(
+    'SELECT id::text, "profilePicture" FROM users WHERE "profilePicture" IS NOT NULL',
+  );
+
+  return rows;
+}
+
+// Unless the user changed the avatar meanwhile
+export async function replaceLegacyProfilePicture(
+  userId: string,
+  profilePicture: string,
+  avatar: TAvatar | null,
 ) {
   await query(
-    `UPDATE users SET "googleId" = $2, email = COALESCE(email, $3),
-       username = CASE WHEN "geoveloId" IS NULL THEN $4 ELSE username END,
-       "profilePicture" = CASE WHEN "geoveloId" IS NULL THEN $5 ELSE "profilePicture" END
-     WHERE id = $1`,
-    [userId, profile.googleId, profile.email, profile.username, profile.profilePicture],
+    `UPDATE users SET avatar = $3, "avatarType" = $4, "avatarVersion" = "avatarVersion" + 1,
+       "profilePicture" = NULL
+     WHERE id = $1 AND "profilePicture" = $2`,
+    [userId, profilePicture, avatar?.data ?? null, avatar?.type ?? null],
   );
 }
 

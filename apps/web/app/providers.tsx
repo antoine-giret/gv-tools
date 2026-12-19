@@ -30,10 +30,7 @@ function UserProvider({
       setSignedInUser({
         id,
         username,
-        // Geovelo pictures are paths on its backend, Google ones full URLs
-        profilePicture: profile_picture?.startsWith('/')
-          ? `${process.env.NEXT_PUBLIC_GV_BACKEND_URL}${profile_picture}`
-          : profile_picture,
+        profilePicture: profile_picture,
         created: new Date(created),
         email,
         geoveloId: userData.geovelo_id ? Number(userData.geovelo_id) : null,
