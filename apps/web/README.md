@@ -44,18 +44,17 @@ responses. The service worker is disabled during development.
 
 ## Session
 
-The server session and the browser's Geovelo credentials expire after 30 days.
-If either is missing or the server rejects the credentials, the app asks the user
-to sign in again. Network and server errors do not sign the user out.
+The server session expires after 30 days. The Geovelo token never reaches the
+browser: the server stores it encrypted with `TOKEN_ENCRYPTION_KEY` (required, any
+long random string). If the session is missing, or the stored token is missing or
+rejected by Geovelo, the app asks the user to sign in again. Network and server errors do not sign the user out.
 
 ## Traces sync
 
 The server syncs the Geovelo traces, commutes and commute occurrences into the
 database every hour for users signed in during the last 30 days, and lists all of
-them once a day to drop what was deleted on Geovelo. It needs the user's Geovelo
-token: it is stored encrypted with `TOKEN_ENCRYPTION_KEY` (any long random
-string), removed on logout or when Geovelo refuses it. Without the key, no token
-is stored and only the syncs started by the app run.
+them once a day to drop what was deleted on Geovelo. It uses the stored Geovelo
+token, removed on logout or when Geovelo refuses it.
 
 The stats, the traces shown on the heatmap and the commutes are read from the
 database. Changes to the commutes are written on Geovelo, which still detects

@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { createOccurrence } from '../../../../utils/commutes';
-import { AUTHORIZATION_COOKIE } from '../../../../utils/cookies';
 import { getCommuteOccurrences } from '../../../../utils/db';
 import { dayRegex } from '../../../../utils/fmd';
 import { GeoveloSyncError } from '../../../../utils/traces-sync';
-import { parseBounds, unauthorized } from '../../../utils';
+import { authorizeGeovelo, parseBounds, unauthorized } from '../../../utils';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 // Adds a commute on a day without any detected trip
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const error = await unauthorized(request, id);
+  const { error, account } = await authorizeGeovelo(request, id);
   if (error) return error;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -36,11 +35,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ detail: 'Invalid occurrence.' }, { status: 400 });
 
   try {
-    const created = await createOccurrence(
-      id,
-      request.cookies.get(AUTHORIZATION_COOKIE)?.value || '',
-      { commuteId: commuteToWorkId as number, date, direction },
-    );
+    const created = await createOccurrence(account, {
+      commuteId: commuteToWorkId as number,
+      date,
+      direction,
+    });
     if (!created) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
 
     return new NextResponse(null, { status: 204 });

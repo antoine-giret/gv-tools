@@ -15,6 +15,7 @@ import {
   setConnectionSynced,
   setTracesSyncedAt,
   setTraceTypes,
+  type TGeoveloAccount,
   type TTraceType,
   withAdvisoryLock,
 } from './db';
@@ -109,19 +110,19 @@ export const TRACE_TYPES: Record<string, TTraceType> = {
 const toTraceType = ({ label }: TTrace) => TRACE_TYPES[label ?? ''] ?? null;
 
 // The list endpoint rejects the geometry field, so the details are fetched trace by trace
-async function saveTraces(geoveloId: string, authorizationToken: string, traces: TTrace[]) {
+async function saveTraces(account: TGeoveloAccount, traces: TTrace[]) {
   for (let i = 0; i < traces.length; i += DETAILS_CONCURRENCY) {
     await Promise.all(
       traces.slice(i, i + DETAILS_CONCURRENCY).map(async (trace) => {
         const details = await fetchJson<TTraceDetails>(
-          `/v6/users/${encodeURIComponent(geoveloId)}/traces/${trace.id}`,
-          authorizationToken,
+          `/v6/users/${encodeURIComponent(account.geoveloId)}/traces/${trace.id}`,
+          account.token,
           `?${new URLSearchParams({ query: '{end_datetime, geometry}' })}`,
         );
         const geometry = details.geometry ? simplifyLineString(details.geometry) : null;
 
         await saveTrace(
-          geoveloId,
+          account.userId,
           {
             externalId: `${trace.id}`,
             title: trace.title || null,
@@ -153,9 +154,9 @@ function getTraceCells(geometry: GeoJSON.LineString | null | undefined) {
   return Array.from(h3Indexes);
 }
 
-async function syncUserTraces(geoveloId: string, authorizationToken: string, full: boolean) {
+async function syncUserTraces(account: TGeoveloAccount, full: boolean) {
   const syncStartedAt = new Date();
-  const tracesSyncedAt = await getTracesSyncedAt(geoveloId);
+  const tracesSyncedAt = await getTracesSyncedAt(account.userId);
   // Ordered by creation so that new traces are appended to the last pages
   const search = new URLSearchParams({
     query: '{id, start_datetime, cleaned_version, label, title, distance, duration, vertical_gain}',
@@ -178,7 +179,7 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string, ful
   let pendingFrom = Infinity;
   const listedIds: string[] = [];
   const progress: TSyncProgress = { page: 0, pages: null };
-  syncsProgress.set(geoveloId, progress);
+  syncsProgress.set(account.userId, progress);
 
   for (let page = 1, hasNext = true; hasNext; page++) {
     search.set('page', `${page}`);
@@ -186,25 +187,24 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string, ful
       count?: number;
       next: string | null;
       results: TTrace[];
-    }>(`/v6/users/${encodeURIComponent(geoveloId)}/traces`, authorizationToken, `?${search}`);
+    }>(`/v6/users/${encodeURIComponent(account.geoveloId)}/traces`, account.token, `?${search}`);
     if (count !== undefined) progress.pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
     const storedTraces = await getStoredTraces(
-      geoveloId,
+      account.userId,
       results.map(({ id }) => `${id}`),
     );
     listedIds.push(...results.map(({ id }) => `${id}`));
 
     // New traces, and the ones cleaned since they were stored
     await saveTraces(
-      geoveloId,
-      authorizationToken,
+      account,
       results.filter(
         ({ id, cleaned_version }) => storedTraces.get(`${id}`)?.cleanedVersion !== cleaned_version,
       ),
     );
     await setTraceTypes(
-      geoveloId,
+      account.userId,
       results
         .filter((trace) => {
           const stored = storedTraces.get(`${trace.id}`);
@@ -229,14 +229,14 @@ async function syncUserTraces(geoveloId: string, authorizationToken: string, ful
       else syncedUntil = Math.max(syncedUntil, startTime);
     }
     if (syncedUntil)
-      await setTracesSyncedAt(geoveloId, new Date(Math.min(syncedUntil, pendingFrom)));
+      await setTracesSyncedAt(account.userId, new Date(Math.min(syncedUntil, pendingFrom)));
 
     progress.page = page;
     hasNext = !!next;
   }
 
-  if (full) await deleteTracesExcept(geoveloId, listedIds);
-  await setTracesSyncedAt(geoveloId, new Date(Math.min(syncStartedAt.getTime(), pendingFrom)));
+  if (full) await deleteTracesExcept(account.userId, listedIds);
+  await setTracesSyncedAt(account.userId, new Date(Math.min(syncStartedAt.getTime(), pendingFrom)));
 
   return syncStartedAt;
 }
@@ -261,15 +261,12 @@ async function fetchAllPages<T>(endpoint: string, authorizationToken: string, se
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
 
 // Geovelo detects and updates occurrences afterwards: the recent ones are synced every time
-async function syncUserCommutes(geoveloId: string, authorizationToken: string, full: boolean) {
-  const userPath = `/v3/users/${encodeURIComponent(geoveloId)}`;
-  const trips = await fetchAllPages<TReferenceTrip>(
-    `${userPath}/reference_trips`,
-    authorizationToken,
-  );
+async function syncUserCommutes(account: TGeoveloAccount, full: boolean) {
+  const userPath = `/v3/users/${encodeURIComponent(account.geoveloId)}`;
+  const trips = await fetchAllPages<TReferenceTrip>(`${userPath}/reference_trips`, account.token);
 
   await saveCommutes(
-    geoveloId,
+    account.userId,
     trips.map((trip) => ({
       externalId: `${trip.id}`,
       home: trip.geo_start,
@@ -283,32 +280,31 @@ async function syncUserCommutes(geoveloId: string, authorizationToken: string, f
   );
 
   const now = Date.now();
-  const createdAt = full ? (await getUser(geoveloId))?.createdAt : null;
+  const createdAt = full ? (await getUser(account.userId))?.createdAt : null;
   const start = new Date(createdAt ? createdAt : now - (full ? 20 * 365 : 30) * DAY_MS);
   // Widened by a day to absorb timezones
   const end = new Date(now + DAY_MS);
 
   // Disabled trips are not shown: their occurrences are not synced
   for (const trip of trips.filter(({ enabled }) => enabled))
-    await syncCommuteOccurrences(geoveloId, authorizationToken, `${trip.id}`, start, end);
+    await syncCommuteOccurrences(account, `${trip.id}`, start, end);
 }
 
 // Replaces the occurrences of the commute between the two dates, both days included
 export async function syncCommuteOccurrences(
-  geoveloId: string,
-  authorizationToken: string,
+  account: TGeoveloAccount,
   commuteExternalId: string,
   start: Date,
   end: Date,
 ) {
   const occurrences = await fetchAllPages<TOccurrence>(
-    `/v3/users/${encodeURIComponent(geoveloId)}/reference_trips/${commuteExternalId}/occurrences`,
-    authorizationToken,
+    `/v3/users/${encodeURIComponent(account.geoveloId)}/reference_trips/${commuteExternalId}/occurrences`,
+    account.token,
     `${new URLSearchParams({ period: 'custom', date_start: formatDate(start), date_end: formatDate(end) })}`,
   );
 
   await saveCommuteOccurrences(
-    geoveloId,
+    account.userId,
     commuteExternalId,
     toDay(start),
     toDay(end),
@@ -325,31 +321,31 @@ export async function syncCommuteOccurrences(
   );
 }
 
-async function syncUser(geoveloId: string, authorizationToken: string, full: boolean) {
-  const syncedAt = await syncUserTraces(geoveloId, authorizationToken, full);
-  await syncUserCommutes(geoveloId, authorizationToken, full);
-  await setConnectionSynced(geoveloId, full);
+async function syncUser(account: TGeoveloAccount, full: boolean) {
+  const syncedAt = await syncUserTraces(account, full);
+  await syncUserCommutes(account, full);
+  await setConnectionSynced(account.userId, full);
 
   return syncedAt;
 }
 
 // Concurrent calls for the same user share the sync in progress
-export function syncTraces(geoveloId: string, authorizationToken: string, full = false) {
-  let sync = inProgressSyncs.get(geoveloId);
+export function syncTraces(account: TGeoveloAccount, full = false) {
+  let sync = inProgressSyncs.get(account.userId);
 
   if (!sync) {
-    sync = syncUser(geoveloId, authorizationToken, full).finally(() => {
-      inProgressSyncs.delete(geoveloId);
-      syncsProgress.delete(geoveloId);
+    sync = syncUser(account, full).finally(() => {
+      inProgressSyncs.delete(account.userId);
+      syncsProgress.delete(account.userId);
     });
-    inProgressSyncs.set(geoveloId, sync);
+    inProgressSyncs.set(account.userId, sync);
   }
 
   return sync;
 }
 
-export function getTracesSyncProgress(geoveloId: string) {
-  return syncsProgress.get(geoveloId) ?? null;
+export function getTracesSyncProgress(userId: string) {
+  return syncsProgress.get(userId) ?? null;
 }
 
 const SCHEDULED_SYNC_LOCK_ID = 727275;
@@ -367,17 +363,17 @@ async function runScheduledSyncs() {
     );
 
     // One user at a time to spare the Geovelo API
-    for (const { geoveloId, token, full } of connections) {
+    for (const { userId, geoveloId, token, full } of connections) {
       try {
         if (!token) throw new GeoveloSyncError(401, 'Stored token cannot be decrypted');
-        await syncTraces(geoveloId, token, full);
+        await syncTraces({ userId, geoveloId, token }, full);
       } catch (err) {
         if (err instanceof GeoveloSyncError && err.status === 401) {
-          await deleteConnection(geoveloId);
+          await deleteConnection(userId);
         } else {
           console.error('Scheduled traces sync failed', err);
           // Retried in an hour rather than at every run
-          await setConnectionSynced(geoveloId, false);
+          await setConnectionSynced(userId, false);
         }
       }
     }

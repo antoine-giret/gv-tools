@@ -1,11 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 
-import {
-  AUTHORIZATION_COOKIE,
-  LOGIN_PENDING_COOKIE,
-  SESSION_COOKIE,
-  USER_ID_COOKIE,
-} from '../../../utils/cookies';
+import { LOGIN_PENDING_COOKIE, SESSION_COOKIE } from '../../../utils/cookies';
 import {
   addOrUpdateUser,
   createSession,
@@ -49,36 +44,33 @@ async function signIn(request: NextRequest) {
         created?: string;
       };
 
-      await addOrUpdateUser({
+      const id = await addOrUpdateUser({
         geoveloId: userId,
         username: user.username ?? null,
         profilePicture: user.profile_picture ?? null,
         createdAt: user.created ?? null,
       });
 
-      await saveConnection(userId, authorizationToken);
+      // The Geovelo token is only used by the server: never expose it to the browser
+      await saveConnection(id, authorizationToken);
 
       // First sign-in: fetch the whole history without delaying the redirect
-      if (!(await getTracesSyncedAt(userId)))
+      if (!(await getTracesSyncedAt(id)))
         after(() =>
-          syncTraces(userId, authorizationToken).catch((err) =>
+          syncTraces({ userId: id, geoveloId: userId, token: authorizationToken }).catch((err) =>
             console.error('Traces sync failed', err),
           ),
         );
 
       const response = NextResponse.redirect(frontendUrl('/dashboard/stats', request));
 
-      const cookieOptions = {
+      response.cookies.set(SESSION_COOKIE, await createSession(id), {
         httpOnly: true,
-        sameSite: 'lax' as const,
+        sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
         maxAge: SESSION_MAX_AGE_SECONDS,
         path: '/',
-      };
-      response.cookies.set(SESSION_COOKIE, await createSession(userId), cookieOptions);
-      // The Geovelo token is only used by the API routes: never expose it to the browser
-      response.cookies.set(AUTHORIZATION_COOKIE, authorizationToken, cookieOptions);
-      response.cookies.set(USER_ID_COOKIE, userId, cookieOptions);
+      });
 
       return response;
     }

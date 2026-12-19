@@ -13,7 +13,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!user) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
 
   return NextResponse.json({
-    id: Number(user.geoveloId),
+    id: Number(user.id),
     username: user.username,
     profile_picture: user.profilePicture,
     created: user.createdAt,

@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers';
 
 import { Providers } from '../providers';
-import { USER_ID_COOKIE } from '../utils/cookies';
+import { SESSION_COOKIE } from '../utils/cookies';
+import { getSessionUserId } from '../utils/db';
 
 import { Footer } from './footer';
 import { Header } from './header';
@@ -11,10 +12,14 @@ export async function Wrapper({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookiesStore = await cookies();
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  // Shown as signed out when the database is unreachable, rather than failing every page
+  const userId = token
+    ? await getSessionUserId(token).catch((err) => console.error('Session lookup failed', err))
+    : undefined;
 
   return (
-    <Providers cookiesStoreUserId={cookiesStore.get(USER_ID_COOKIE)?.value}>
+    <Providers sessionUserId={userId ?? undefined}>
       <div className="relative min-h-screen flex flex-col overflow-hidden">
         <Header />
         {children}
