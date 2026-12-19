@@ -25,15 +25,20 @@ function UserProvider({
 
   useEffect(() => {
     if (userData && userId) {
-      const { id, username, profile_picture, created } = userData;
+      const { id, username, profile_picture, created, email } = userData;
 
       setSignedInUser({
         id,
         username,
-        profilePicture: profile_picture
+        // Geovelo pictures are paths on its backend, Google ones full URLs
+        profilePicture: profile_picture?.startsWith('/')
           ? `${process.env.NEXT_PUBLIC_GV_BACKEND_URL}${profile_picture}`
-          : null,
+          : profile_picture,
         created: new Date(created),
+        email,
+        geoveloId: userData.geovelo_id ? Number(userData.geovelo_id) : null,
+        geoveloLinked: userData.geovelo_linked,
+        googleLinked: userData.google_linked,
       });
     } else if (userId === null) setSignedInUser(null);
   }, [userData, userId, setSignedInUser]);

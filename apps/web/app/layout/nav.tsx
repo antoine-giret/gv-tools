@@ -2,15 +2,15 @@
 
 import {
   ArrowsClockwiseIcon,
-  SignOutIcon,
   CheckCircleIcon,
   WarningIcon,
   UserIcon,
 } from '@phosphor-icons/react/ssr';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useContext } from 'react';
 
-import { IconButton, Tooltip } from '../components';
+import { Tooltip } from '../components';
 import { UserContext } from '../context';
 import {
   getSyncPercent,
@@ -60,20 +60,20 @@ function TracesSyncStatus() {
 }
 
 export function Nav() {
-  const { signedInUser, signOut } = useContext(UserContext);
-
-  function handleSignOut() {
-    signOut();
-  }
+  const { signedInUser } = useContext(UserContext);
 
   return (
     <div className="shrink-0 flex items-center gap-3">
       {signedInUser && (
-        <>
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          <Link
+            className="flex items-center gap-2 rounded-md px-2 py-1 outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2"
+            href="/dashboard/account"
+            title="Mon compte"
+          >
             {signedInUser.profilePicture ? (
               <Image
-                alt="Profile picture"
+                alt=""
                 height={24}
                 src={signedInUser.profilePicture}
                 style={{ borderRadius: 12 }}
@@ -85,12 +85,9 @@ export function Nav() {
               </div>
             )}
             <span className="text-md">{signedInUser.username}</span>
-            <TracesSyncStatus />
-          </div>
-          <Tooltip label="Se déconnecter" position="bottom-left">
-            <IconButton Icon={SignOutIcon} label="Se déconnecter" onClick={handleSignOut} />
-          </Tooltip>
-        </>
+          </Link>
+          {signedInUser.geoveloLinked && <TracesSyncStatus />}
+        </div>
       )}
     </div>
   );

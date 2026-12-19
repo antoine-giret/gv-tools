@@ -1,8 +1,18 @@
 'use client';
 
-import { ChartBarIcon, CurrencyEurIcon, MapTrifoldIcon, PathIcon } from '@phosphor-icons/react/ssr';
+import {
+  ChartBarIcon,
+  CurrencyEurIcon,
+  LinkIcon,
+  MapTrifoldIcon,
+  PathIcon,
+} from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useContext } from 'react';
+
+import { Button } from '../components';
+import { UserContext } from '../context';
 
 const navItems = [
   { Icon: ChartBarIcon, key: 'stats', label: 'Stats', path: '/dashboard/stats' },
@@ -17,6 +27,9 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
+  const { signedInUser } = useContext(UserContext);
+  // Signed up with Google and never linked Geovelo: no data to show anywhere
+  const withoutData = signedInUser?.geoveloId === null && pathname !== '/dashboard/account';
 
   // A trace page shows its own header instead of the navigation
   if (/^\/dashboard\/traces\/[^/]+$/.test(pathname))
@@ -50,7 +63,26 @@ export default function DashboardLayout({
           );
         })}
       </nav>
-      <div className="grow flex flex-col p-6 min-w-0">{children}</div>
+      <div className="grow flex flex-col p-6 min-w-0">
+        {withoutData ? <LinkGeoveloPrompt /> : children}
+      </div>
+    </div>
+  );
+}
+
+function LinkGeoveloPrompt() {
+  return (
+    <div className="flex flex-col items-center gap-3 py-12">
+      <LinkIcon aria-hidden="true" className="size-12 text-muted" />
+      <div className="flex flex-col items-center">
+        <span className="text-center font-display text-2xl font-semibold">
+          Liez votre compte Geovelo
+        </span>
+        <span className="text-center text-muted">
+          Vos trajets enregistrés avec Geovelo apparaîtront ici.
+        </span>
+      </div>
+      <Button href="/api/login?mode=link" label="Lier mon compte Geovelo" />
     </div>
   );
 }

@@ -44,17 +44,31 @@ responses. The service worker is disabled during development.
 
 ## Session
 
-The server session expires after 30 days. The Geovelo token never reaches the
-browser: the server stores it encrypted with `TOKEN_ENCRYPTION_KEY` (required, any
-long random string). If the session is missing, or the stored token is missing or
-rejected by Geovelo, the app asks the user to sign in again. Network and server errors do not sign the user out.
+The server session expires after 30 days; logging out only ends it. If it is
+missing, the app asks the user to sign in again. Network and server errors do not
+sign the user out.
+
+## Accounts
+
+Users sign in with Geovelo or, when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+are set, with Google. Signing in with one links the account of the other that has
+the same email (Google's only when Google verified it). From "Mon compte", a user
+links the other provider; linking an account that already has its own user merges
+the two, unless both have Geovelo or both have Google. Google cannot be unlinked;
+Geovelo can be once Google is linked, which keeps the data and stops the syncs.
+Linking another Geovelo account than the previous one deletes or archives the
+previous account's data (the archive is never synced again).
+
+The Geovelo token never reaches the browser: the server stores it encrypted with
+`TOKEN_ENCRYPTION_KEY` (required, any long random string). When Geovelo refuses
+it, Geovelo shows as unlinked until it is linked again.
 
 ## Traces sync
 
 The server syncs the Geovelo traces, commutes and commute occurrences into the
 database every hour for users signed in during the last 30 days, and lists all of
 them once a day to drop what was deleted on Geovelo. It uses the stored Geovelo
-token, removed on logout or when Geovelo refuses it.
+token.
 
 The stats, the traces shown on the heatmap and the commutes are read from the
 database. Changes made in the app (trace title, type or
