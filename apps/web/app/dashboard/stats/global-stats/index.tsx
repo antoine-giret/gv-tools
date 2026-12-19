@@ -1,51 +1,19 @@
-import { TrendUpIcon, TrendDownIcon, ShareNetworkIcon } from '@phosphor-icons/react/ssr';
-import { TPeriod } from '@repo/models';
-import { useContext } from 'react';
+import { TrendUpIcon, TrendDownIcon } from '@phosphor-icons/react/ssr';
 
-import { Button, Skeleton, StatCard } from '../../../components';
-import { UserContext } from '../../../context';
-import { useNewH3Cells } from '../../../hooks/queries/use-new-h3-cells';
-import { useExport } from '../hooks/export';
-import { SharePrompt } from '../hooks/share-prompt';
+import { Skeleton, StatCard } from '../../../components';
 import { TValues } from '../types';
 
-import { GlobalStatsExport, rowStats } from './export';
+import { rowStats } from './export';
 
 export function GlobalStats({
-  fullPrevValues,
-  period,
   values,
   prevValues,
-  downloading,
-  setDownloading,
 }: {
-  downloading: boolean;
-  fullPrevValues: TValues | null | undefined;
-  period: TPeriod;
   prevValues: TValues | null | undefined;
-  setDownloading: (downloading: boolean) => void;
   values: TValues | undefined;
 }) {
-  const {
-    subtitle: exportPeriod,
-    setExportRef,
-    pendingShare,
-  } = useExport({ ready: true, period, setDownloading });
-  const { signedInUser } = useContext(UserContext);
-  // Not awaited by the export: the tile is left out until the zones are known
-  const { data: newH3Cells } = useNewH3Cells({ user: signedInUser, period });
-
   return (
-    <section aria-label="Résumé de la période" className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button
-          disabled={!values || fullPrevValues === undefined || downloading}
-          Icon={ShareNetworkIcon}
-          label="Exporter le résumé"
-          onClick={() => setDownloading(true)}
-          variant="outlined"
-        />
-      </div>
+    <section aria-label="Résumé de la période">
       <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-x-8 gap-y-6 border-t-2 border-foreground pt-6">
         {rowStats.map(({ key, label, unit, format }) => {
           const value = values?.[key];
@@ -94,17 +62,6 @@ export function GlobalStats({
           );
         })}
       </div>
-      {values && downloading && (
-        <GlobalStatsExport
-          newZones={newH3Cells?.size}
-          period={period}
-          periodLabel={exportPeriod}
-          prevValues={fullPrevValues}
-          ref={setExportRef}
-          values={values}
-        />
-      )}
-      {pendingShare && <SharePrompt {...pendingShare} />}
     </section>
   );
 }

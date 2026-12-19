@@ -1,5 +1,6 @@
 'use client';
 
+import { ShareNetworkIcon } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -14,6 +15,7 @@ import { getInitialPeriod } from '../../utils/period';
 import { Days } from './days';
 import { DaysCalendar } from './days-calendar';
 import { Distance } from './distance';
+import { ExportDialog } from './export-dialog';
 import { GlobalStats } from './global-stats';
 import { months, TStat, TValues } from './types';
 
@@ -190,7 +192,7 @@ export default function StatsPage() {
   const prevPeriod = useMemo(() => getPrevPeriod(period), [period]);
   // Exports compare with the whole previous month or year, not cut at today's date.
   const fullPrevPeriod = useMemo(() => getPrevPeriod(period, true), [period]);
-  const [downloading, setDownloading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { signedInUser } = useContext(UserContext);
 
   const { data, isError, refetch } = useStats({ user: signedInUser, period });
@@ -219,7 +221,18 @@ export default function StatsPage() {
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-12 @container">
         <div className="flex flex-col gap-6">
-          <h1 className="font-display text-xl font-semibold text-muted">Mes statistiques</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="font-display text-xl font-semibold text-muted">Mes statistiques</h1>
+            {!isEmpty && (
+              <Button
+                disabled={!values || fullPrevValues === undefined}
+                Icon={ShareNetworkIcon}
+                label="Exporter"
+                onClick={() => setExporting(true)}
+                variant="outlined"
+              />
+            )}
+          </div>
           <PeriodSelector period={period} setPeriod={setPeriod} />
         </div>
         {(isError || prevIsError) && (
@@ -240,29 +253,25 @@ export default function StatsPage() {
           <EmptyState period={period} />
         ) : (
           <>
-            <Distance
-              fullPrevValues={fullPrevValues}
-              period={period}
-              prevValues={prevValues}
-              values={values}
-            />
-            <GlobalStats
-              downloading={downloading}
-              fullPrevValues={fullPrevValues}
-              period={period}
-              prevValues={prevValues}
-              setDownloading={setDownloading}
-              values={values}
-            />
+            <Distance period={period} prevValues={prevValues} values={values} />
+            <GlobalStats prevValues={prevValues} values={values} />
             {period.type !== 'week' && (
               <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-12">
                 {(period.type === 'year' || period.type === 'month') && (
                   <DaysCalendar period={period} values={values} />
                 )}
-                <Days period={period} values={values} />
+                <Days values={values} />
               </div>
             )}
           </>
+        )}
+        {exporting && values && fullPrevValues !== undefined && (
+          <ExportDialog
+            fullPrevValues={fullPrevValues}
+            onClose={() => setExporting(false)}
+            period={period}
+            values={values}
+          />
         )}
       </div>
     </PrivatePage>

@@ -11,7 +11,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { useTheme } from 'next-themes';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { statsMap, TValues } from '../types';
 
@@ -114,18 +114,16 @@ export function DistanceChart({
   setReady?: (ready: boolean) => void;
   values: TValues | undefined;
 }) {
-  const chartId = useMemo(
-    () => (exported ? 'exported-distance-chart' : 'distance-chart'),
-    [exported],
-  );
+  // A ref, not an id: the export preview and the captured export draw this chart at the same time
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart>(null);
   const { resolvedTheme: theme } = useTheme();
 
   useEffect(() => {
     let timeout: NodeJS.Timeout;
 
-    const ctx = document.getElementById(chartId);
-    if (ctx && ctx instanceof HTMLCanvasElement) {
+    const ctx = canvasRef.current;
+    if (ctx) {
       // Read the palette from the canvas so exports, rendered inside a `.dark` box, get dark colors.
       const styles = getComputedStyle(ctx);
       const color = (name: string) => styles.getPropertyValue(name).trim();
@@ -245,7 +243,7 @@ export function DistanceChart({
               : 'Profil de la distance parcourue sur la période'
         }
         className="w-full h-full"
-        id={chartId}
+        ref={canvasRef}
         role="img"
       />
     </div>
