@@ -126,6 +126,9 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE traces ADD COLUMN "pendingAt" TIMESTAMPTZ, ADD COLUMN "deletedAt" TIMESTAMPTZ;
    ALTER TABLE commute_occurrences ADD COLUMN "pendingAt" TIMESTAMPTZ,
      ALTER COLUMN "externalId" DROP NOT NULL;`,
+  // Accounts can be created with Google, then linked to Geovelo or not
+  `ALTER TABLE users ALTER COLUMN "geoveloId" DROP NOT NULL, ADD COLUMN email TEXT,
+     ADD COLUMN "googleId" TEXT UNIQUE;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -218,30 +221,168 @@ export async function withAdvisoryLock(lockId: number, fn: () => Promise<void>) 
   }
 }
 
-// Returns the internal id the app knows the user by
-export async function addOrUpdateUser({
-  geoveloId,
-  username,
-  profilePicture,
-  createdAt,
-}: {
-  geoveloId: string;
+export type TProvider = 'geovelo' | 'google';
+
+const PROVIDER_COLUMNS = { geovelo: '"geoveloId"', google: '"googleId"' };
+
+export type TUserRow = {
+  id: string;
+  geoveloId: string | null;
+  googleId: string | null;
+  email: string | null;
   username: string | null;
   profilePicture: string | null;
   createdAt: string | null;
-}) {
-  const { rows } = await query<{ id: string }>(
-    `INSERT INTO users ("geoveloId", username, "profilePicture", "createdAt")
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT ("geoveloId") DO UPDATE SET
-       username = EXCLUDED.username,
-       "profilePicture" = EXCLUDED."profilePicture",
-       "createdAt" = EXCLUDED."createdAt"
-     RETURNING id::text`,
-    [geoveloId, username, profilePicture, createdAt],
+  geoveloLinked: boolean;
+};
+
+const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
+  users.username, users."profilePicture", users."createdAt",
+  EXISTS (SELECT 1 FROM connections WHERE connections."userId" = users.id) AS "geoveloLinked"`;
+
+export async function getUser(userId: string) {
+  const { rows } = await query<TUserRow>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [
+    userId,
+  ]);
+
+  return rows[0];
+}
+
+export async function findUserByProvider(provider: TProvider, providerId: string) {
+  const { rows } = await query<TUserRow>(
+    `SELECT ${USER_COLUMNS} FROM users WHERE ${PROVIDER_COLUMNS[provider]} = $1`,
+    [providerId],
   );
 
-  return rows[0]!.id;
+  return rows[0];
+}
+
+// A user with the same email, not linked to this provider yet
+export async function findUserByEmail(provider: TProvider, email: string) {
+  const { rows } = await query<TUserRow>(
+    `SELECT ${USER_COLUMNS} FROM users
+     WHERE lower(email) = lower($1) AND ${PROVIDER_COLUMNS[provider]} IS NULL
+     ORDER BY id LIMIT 1`,
+    [email],
+  );
+
+  return rows[0];
+}
+
+export async function createUser() {
+  const { rows } = await query<{ id: string }>(
+    'INSERT INTO users ("createdAt") VALUES ($1) RETURNING id::text',
+    [new Date().toISOString()],
+  );
+
+  return (rows[0] as { id: string }).id;
+}
+
+// The Geovelo profile is shown whenever Geovelo is linked
+export async function setGeoveloProfile(
+  userId: string,
+  profile: {
+    geoveloId: string;
+    email: string | null;
+    username: string | null;
+    profilePicture: string | null;
+    createdAt: string | null;
+  },
+) {
+  await query(
+    `UPDATE users SET "geoveloId" = $2, email = COALESCE(email, $3), username = $4,
+       "profilePicture" = $5, "createdAt" = COALESCE($6, "createdAt")
+     WHERE id = $1`,
+    [
+      userId,
+      profile.geoveloId,
+      profile.email,
+      profile.username,
+      profile.profilePicture,
+      profile.createdAt,
+    ],
+  );
+}
+
+// The Google profile is only shown as long as Geovelo was never linked
+export async function setGoogleProfile(
+  userId: string,
+  profile: {
+    googleId: string;
+    email: string | null;
+    username: string | null;
+    profilePicture: string | null;
+  },
+) {
+  await query(
+    `UPDATE users SET "googleId" = $2, email = COALESCE(email, $3),
+       username = CASE WHEN "geoveloId" IS NULL THEN $4 ELSE username END,
+       "profilePicture" = CASE WHEN "geoveloId" IS NULL THEN $5 ELSE "profilePicture" END
+     WHERE id = $1`,
+    [userId, profile.googleId, profile.email, profile.username, profile.profilePicture],
+  );
+}
+
+// Moves what a user without Geovelo data has (its FMD configs and Google sign-in) to
+// another user, then deletes it
+export async function mergeUserInto(fromId: string, intoId: string) {
+  await transaction(async (client) => {
+    // Deleted with the user otherwise: moved first
+    await client.query('UPDATE fmd_configs SET "userId" = $2 WHERE "userId" = $1', [
+      fromId,
+      intoId,
+    ]);
+    const { rows } = await client.query<{ googleId: string | null; email: string | null }>(
+      'DELETE FROM users WHERE id = $1 RETURNING "googleId", email',
+      [fromId],
+    );
+    await client.query(
+      `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE(email, $3)
+       WHERE id = $1`,
+      [intoId, rows[0]?.googleId ?? null, rows[0]?.email ?? null],
+    );
+  });
+}
+
+// Before another Geovelo account is linked: the data of the previous one is deleted, or
+// kept as an archive that is never synced again
+export async function releaseGeoveloData(userId: string, keep: boolean) {
+  await transaction(async (client) => {
+    const { rows } = await client.query<{ geoveloId: string | null }>(
+      'UPDATE users SET "tracesSyncedAt" = NULL WHERE id = $1 RETURNING "geoveloId"',
+      [userId],
+    );
+    const archive = `geovelo:${rows[0]?.geoveloId}`;
+
+    if (!keep) {
+      await client.query(`DELETE FROM traces WHERE "userId" = $1 AND source = 'geovelo'`, [userId]);
+      await client.query(`DELETE FROM commutes WHERE "userId" = $1 AND source = 'geovelo'`, [
+        userId,
+      ]);
+      return;
+    }
+
+    // Pending changes are dropped: the traces deleted in the app go for good
+    await client.query(
+      `DELETE FROM traces WHERE "userId" = $1 AND source = 'geovelo' AND "deletedAt" IS NOT NULL`,
+      [userId],
+    );
+    await client.query(
+      `UPDATE traces SET source = $2, "pendingAt" = NULL
+       WHERE "userId" = $1 AND source = 'geovelo'`,
+      [userId, archive],
+    );
+    await client.query(
+      `UPDATE commute_occurrences SET "pendingAt" = NULL FROM commutes
+       WHERE commutes.id = commute_occurrences."commuteId" AND commutes."userId" = $1
+         AND commutes.source = 'geovelo'`,
+      [userId],
+    );
+    await client.query(
+      `UPDATE commutes SET source = $2 WHERE "userId" = $1 AND source = 'geovelo'`,
+      [userId, archive],
+    );
+  });
 }
 
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -276,17 +417,6 @@ export async function deleteSession(token: string) {
   await query('DELETE FROM sessions WHERE "tokenHash" = $1', [hashToken(token)]);
 }
 
-export async function getUser(userId: string) {
-  const { rows } = await query<{
-    id: string;
-    username: string | null;
-    profilePicture: string | null;
-    createdAt: string | null;
-  }>('SELECT id::text, username, "profilePicture", "createdAt" FROM users WHERE id = $1', [userId]);
-
-  return rows[0];
-}
-
 export async function getTracesSyncedAt(userId: string) {
   const { rows } = await query<{ tracesSyncedAt: Date | null }>(
     'SELECT "tracesSyncedAt" FROM users WHERE id = $1',
@@ -318,7 +448,7 @@ export async function saveConnection(userId: string, token: string) {
   );
 }
 
-// On logout or when Geovelo refuses the token: scheduled syncs stop until the next sign-in
+// When Geovelo is unlinked or refuses the token: syncs stop until it is linked again
 export async function deleteConnection(userId: string) {
   await query('DELETE FROM connections WHERE "userId" = $1', [userId]);
 }
@@ -679,7 +809,9 @@ export async function getPendingTraces(userId: string) {
   }>(
     `SELECT id, "externalId", title, type, "deletedAt" IS NOT NULL AS deleted,
        "pendingAt"::text
-     FROM traces WHERE "userId" = $1 AND "pendingAt" IS NOT NULL ORDER BY "pendingAt"`,
+     FROM traces
+     WHERE "userId" = $1 AND source = 'geovelo' AND "pendingAt" IS NOT NULL
+     ORDER BY "pendingAt"`,
     [userId],
   );
 
@@ -826,7 +958,7 @@ export async function getPendingCommuteOccurrences(userId: string) {
      FROM commute_occurrences AS o
      JOIN commutes ON commutes.id = o."commuteId"
      LEFT JOIN traces ON traces.id = o."traceId"
-     WHERE commutes."userId" = $1 AND o."pendingAt" IS NOT NULL
+     WHERE commutes."userId" = $1 AND commutes.source = 'geovelo' AND o."pendingAt" IS NOT NULL
      ORDER BY o."pendingAt"`,
     [userId],
   );

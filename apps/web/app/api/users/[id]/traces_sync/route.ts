@@ -1,22 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { deleteConnection, getGeoveloAccount, getTracesSyncedAt } from '../../../../utils/db';
 import { GeoveloSyncError, getTracesSyncProgress, syncTraces } from '../../../../utils/traces-sync';
-import { authorizeGeovelo, unauthorized } from '../../../utils';
+import { unauthorized } from '../../../utils';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { error, account } = await authorizeGeovelo(request, id);
+  const error = await unauthorized(request, id);
   if (error) return error;
+
+  // Without Geovelo, the data stored so far is all there is
+  const account = await getGeoveloAccount(id);
+  if (!account)
+    return NextResponse.json({
+      traces_synced_at: ((await getTracesSyncedAt(id)) ?? new Date()).toISOString(),
+    });
 
   try {
     const tracesSyncedAt = await syncTraces(account);
 
     return NextResponse.json({ traces_synced_at: tracesSyncedAt.toISOString() });
   } catch (err) {
-    console.error('Traces sync failed', err);
+    // Geovelo refused the token: it has to be linked again, the user stays signed in
+    if (err instanceof GeoveloSyncError && err.status === 401) {
+      await deleteConnection(id);
+      return NextResponse.json({ detail: 'Geovelo is not linked.' }, { status: 409 });
+    }
 
-    const status = err instanceof GeoveloSyncError && err.status === 401 ? 401 : 502;
-    return NextResponse.json({ detail: 'Traces sync failed.' }, { status });
+    console.error('Traces sync failed', err);
+    return NextResponse.json({ detail: 'Traces sync failed.' }, { status: 502 });
   }
 }
 

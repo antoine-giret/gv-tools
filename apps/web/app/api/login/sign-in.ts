@@ -1,0 +1,192 @@
+import { randomBytes } from 'node:crypto';
+
+import { after, NextRequest, NextResponse } from 'next/server';
+
+import { LOGIN_PENDING_COOKIE, SESSION_COOKIE } from '../../utils/cookies';
+import {
+  createSession,
+  createUser,
+  findUserByEmail,
+  findUserByProvider,
+  getSessionUserId,
+  getTracesSyncedAt,
+  getUser,
+  mergeUserInto,
+  releaseGeoveloData,
+  saveConnection,
+  SESSION_MAX_AGE_SECONDS,
+  setGeoveloProfile,
+  setGoogleProfile,
+} from '../../utils/db';
+import { syncTraces } from '../../utils/traces-sync';
+
+const LOGIN_PENDING_MAX_AGE_SECONDS = 10 * 60;
+
+// request.url carries the server's bind address (e.g. 0.0.0.0), not the host the cookies are set on
+export function frontendUrl(path: string, request: NextRequest) {
+  return new URL(path, process.env.NEXT_PUBLIC_FRONTEND_URL || request.url);
+}
+
+type TPending = { nonce: string; link: boolean; keepPrevious: boolean | null };
+
+// Redirects to the provider. ?mode=link links it to the signed-in user, ?previous=keep|delete
+// says what to do with the data of another Geovelo account linked before
+export function startSignIn(request: NextRequest, providerUrl: (nonce: string) => URL) {
+  const { searchParams } = request.nextUrl;
+  const previous = searchParams.get('previous');
+  const pending: TPending = {
+    nonce: randomBytes(16).toString('hex'),
+    link: searchParams.get('mode') === 'link',
+    keepPrevious: previous === 'keep' ? true : previous === 'delete' ? false : null,
+  };
+
+  const response = NextResponse.redirect(providerUrl(pending.nonce));
+  // Sent back on the top-level redirect from the provider thanks to sameSite lax
+  response.cookies.set(LOGIN_PENDING_COOKIE, JSON.stringify(pending), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: LOGIN_PENDING_MAX_AGE_SECONDS,
+    path: '/api/login',
+  });
+
+  return response;
+}
+
+// The sign-in started by this browser, if any: proves a callback is not a crafted link
+export function readPending(request: NextRequest): TPending | null {
+  try {
+    const pending = JSON.parse(request.cookies.get(LOGIN_PENDING_COOKIE)?.value ?? '') as TPending;
+
+    return typeof pending?.nonce === 'string' ? pending : null;
+  } catch {
+    return null;
+  }
+}
+
+export type TIdentity =
+  | {
+      provider: 'geovelo';
+      id: string;
+      token: string;
+      email: string | null;
+      username: string | null;
+      profilePicture: string | null;
+      createdAt: string | null;
+    }
+  | {
+      provider: 'google';
+      id: string;
+      // Only when Google verified it: it links accounts
+      email: string | null;
+      username: string | null;
+      profilePicture: string | null;
+    };
+
+export type TSignInError = 'already_linked' | 'failed';
+
+async function attach(userId: string, identity: TIdentity) {
+  if (identity.provider === 'google') {
+    await setGoogleProfile(userId, { ...identity, googleId: identity.id });
+    return;
+  }
+
+  await setGeoveloProfile(userId, { ...identity, geoveloId: identity.id });
+  await saveConnection(userId, identity.token);
+
+  // First sync of this account: fetch the whole history without delaying the redirect
+  if (!(await getTracesSyncedAt(userId)))
+    after(() =>
+      syncTraces({ userId, geoveloId: identity.id, token: identity.token }).catch((err) =>
+        console.error('Traces sync failed', err),
+      ),
+    );
+}
+
+// The user the identity signs in, linked to the signed-in user when there is one
+export async function resolveSignIn(
+  identity: TIdentity,
+  currentUserId: string | null,
+  keepPrevious: boolean | null,
+): Promise<{ userId: string } | { error: TSignInError }> {
+  const owner = await findUserByProvider(identity.provider, identity.id);
+
+  if (!currentUserId) {
+    const user =
+      owner ?? (identity.email ? await findUserByEmail(identity.provider, identity.email) : null);
+    const userId = user?.id ?? (await createUser());
+    await attach(userId, identity);
+
+    return { userId };
+  }
+
+  const current = await getUser(currentUserId);
+  if (!current) return { error: 'failed' };
+
+  if (!owner || owner.id === current.id) {
+    if (identity.provider === 'geovelo' && current.geoveloId && current.geoveloId !== identity.id) {
+      // The page asks first: without an answer, nothing is linked
+      if (keepPrevious === null) return { error: 'failed' };
+      await releaseGeoveloData(current.id, keepPrevious);
+    }
+    await attach(current.id, identity);
+
+    return { userId: current.id };
+  }
+
+  // Two users to merge: refused when both have a Geovelo or a Google account
+  if ((current.geoveloId && owner.geoveloId) || (current.googleId && owner.googleId))
+    return { error: 'already_linked' };
+
+  // The user holding the Geovelo data stays
+  const [from, into] = current.geoveloId ? [owner, current] : [current, owner];
+  await mergeUserInto(from.id, into.id);
+  await attach(into.id, identity);
+
+  return { userId: into.id };
+}
+
+// A link from the account page that no longer has a session is a plain sign-in
+export async function getCurrentUserId(request: NextRequest, pending: TPending) {
+  if (!pending.link) return null;
+
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+
+  return token ? ((await getSessionUserId(token)) ?? null) : null;
+}
+
+// Redirects once signed in or linked, with a new session when the user changed
+export async function finishSignIn(
+  request: NextRequest,
+  result: { userId: string } | { error: TSignInError },
+  currentUserId: string | null,
+) {
+  let response: NextResponse;
+
+  if ('error' in result)
+    response = NextResponse.redirect(
+      frontendUrl(
+        `${currentUserId ? '/dashboard/account' : '/login'}?error=${result.error}`,
+        request,
+      ),
+    );
+  else {
+    const user = await getUser(result.userId);
+    // Without Geovelo there is nothing to show but the account page
+    const path = currentUserId || !user?.geoveloLinked ? '/dashboard/account' : '/dashboard/stats';
+    response = NextResponse.redirect(frontendUrl(path, request));
+
+    if (result.userId !== currentUserId)
+      response.cookies.set(SESSION_COOKIE, await createSession(result.userId), {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: SESSION_MAX_AGE_SECONDS,
+        path: '/',
+      });
+  }
+
+  response.cookies.delete({ name: LOGIN_PENDING_COOKIE, path: '/api/login' });
+
+  return response;
+}

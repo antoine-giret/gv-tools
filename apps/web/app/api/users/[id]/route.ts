@@ -17,5 +17,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     username: user.username,
     profile_picture: user.profilePicture,
     created: user.createdAt,
+    email: user.email,
+    // Kept once unlinked: linking another account asks what to do with its data
+    geovelo_id: user.geoveloId,
+    geovelo_linked: user.geoveloLinked,
+    google_linked: user.googleId !== null,
   });
 }

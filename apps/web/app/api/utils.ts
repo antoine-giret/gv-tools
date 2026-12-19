@@ -1,27 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { SESSION_COOKIE } from '../utils/cookies';
-import { getGeoveloAccount, getSessionUserId } from '../utils/db';
-
-const unauthorizedResponse = () => NextResponse.json({ detail: 'Unauthorized.' }, { status: 401 });
+import { getSessionUserId } from '../utils/db';
 
 // Returns an error response unless the session token belongs to the requested user
 export async function unauthorized(request: NextRequest, userId: string) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
 
-  if (!token || (await getSessionUserId(token)) !== userId) return unauthorizedResponse();
+  if (!token || (await getSessionUserId(token)) !== userId)
+    return NextResponse.json({ detail: 'Unauthorized.' }, { status: 401 });
 
   return null;
-}
-
-// For the routes that call Geovelo: the user's account, or an error response
-export async function authorizeGeovelo(request: NextRequest, userId: string) {
-  const error = await unauthorized(request, userId);
-  if (error) return { error };
-
-  const account = await getGeoveloAccount(userId);
-
-  return account ? { account } : { error: unauthorizedResponse() };
 }
 
 // Period bounds sent as ISO instants: null when invalid, undefined when both are missing
