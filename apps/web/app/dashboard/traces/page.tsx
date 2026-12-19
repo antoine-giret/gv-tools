@@ -83,19 +83,16 @@ export default function TracesPage() {
   return (
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-6 grow">
-        <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <PeriodSelector period={period} setPeriod={setPeriod} />
-          {/* Stays on the right once wrapped under the period */}
-          <div className="ml-auto">
-            <Button
-              Icon={FunnelIcon}
-              label={filtered ? `Filtres (${filtersCount})` : 'Filtres'}
-              onClick={() => setFiltersOpen(true)}
-              variant="outlined"
-            />
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
+          <Button
+            Icon={FunnelIcon}
+            label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
+            onClick={() => setFiltersOpen(true)}
+            variant="outlined"
+          />
         </div>
+        <PeriodSelector period={period} setPeriod={setPeriod} />
         {isError ? (
           <p className="text-center" role="alert">
             Impossible de charger les traces. Vérifiez votre connexion et réessayez.
