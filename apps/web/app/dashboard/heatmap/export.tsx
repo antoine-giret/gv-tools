@@ -66,16 +66,16 @@ export function HeatmapExport({
   ];
 
   return (
-    <ExportLayout period={periodLabel} ref={ref}>
+    <ExportLayout dark period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={statsMap.distance.format(distance)} />
       {figures.length > 0 && (
-        <div className="mt-[56px] grid grid-cols-2 gap-x-[64px] border-t-[6px] border-foreground pt-[40px]">
+        <div className="mt-[56px] grid grid-cols-2 gap-[32px] border-t-2 border-line pt-[48px]">
           {figures.map(({ label, value }) => (
-            <div className="flex flex-col gap-[8px]" key={label}>
-              <span className="font-display text-[120px] font-semibold leading-none">
+            <div className="flex flex-col gap-[4px]" key={label}>
+              <span className="font-display text-[88px] font-bold leading-none">
                 {formatNumber(value)}
               </span>
-              <span className="text-[40px] text-muted">{label}</span>
+              <span className="text-[26px] leading-tight text-muted">{label}</span>
             </div>
           ))}
         </div>

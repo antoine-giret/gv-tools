@@ -1,25 +1,25 @@
 import type { Icon as TIcon } from '@phosphor-icons/react';
 import { ReactNode, Ref } from 'react';
 
-// Story format (1080×1920), always dark like a wrapped: the period on top, the content, then the brand.
-// brand: the logo colors with a few shapes, for the summary.
+// Story format (1080×1920) in the logo colors with a few shapes: the period on top, the content, then the brand.
+// dark: for the heatmap, whose map needs a dark frame.
 export function ExportLayout({
   ref,
   period,
-  brand,
+  dark,
   children,
 }: {
-  brand?: boolean;
   children: ReactNode;
+  dark?: boolean;
   period: string;
   ref: Ref<HTMLDivElement>;
 }) {
   return (
     <div
-      className={`${brand ? 'brand' : 'dark'} relative flex h-[1920px] w-[1080px] flex-col overflow-hidden bg-background px-[88px] pt-[120px] pb-[88px] font-sans text-foreground`}
+      className={`${dark ? 'dark' : 'brand'} relative flex h-[1920px] w-[1080px] flex-col overflow-hidden bg-background px-[88px] pt-[120px] pb-[88px] font-sans text-foreground`}
       ref={ref}
     >
-      {brand && (
+      {!dark && (
         <div aria-hidden="true">
           <div className="absolute -top-[260px] -right-[300px] size-[760px] rounded-full bg-accent opacity-15" />
           <div className="absolute top-[120px] -right-[120px] size-[420px] rounded-full border-[6px] border-accent opacity-35" />

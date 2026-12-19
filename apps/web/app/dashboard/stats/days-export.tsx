@@ -21,8 +21,8 @@ export function DaysExport({
       <p className="font-display text-[190px] font-extrabold capitalize leading-[0.85] tracking-tight">
         {weekDaysMap[best.index].label}
       </p>
-      <p className="mt-[40px] text-[44px] leading-tight">Jour le plus roulé.</p>
-      <div className="my-auto">
+      <p className="mt-[24px] text-[44px] leading-tight">Jour le plus roulé.</p>
+      <div className="my-auto pt-[32px]">
         <WeekDaysBars exported values={values} />
       </div>
     </ExportLayout>

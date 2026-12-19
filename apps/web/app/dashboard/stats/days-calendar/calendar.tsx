@@ -17,12 +17,21 @@ export const distanceShades = [
   'bg-emerald-900 text-white dark:bg-emerald-200 dark:text-[#1e2622]',
 ];
 
+// The same steps on the green of the exports: days without a trip darker than the background
+export const exportedDistanceShades = [
+  'bg-black/20 text-muted',
+  'bg-white/40 text-[#1e2622]',
+  'bg-white/65 text-[#1e2622]',
+  'bg-white/85 text-[#1e2622]',
+  'bg-white text-[#1e2622]',
+];
+
 function getShade(distance: number) {
-  if (!distance) return distanceShades[0];
-  if (distance < 10_000) return distanceShades[1];
-  if (distance < 20_000) return distanceShades[2];
-  if (distance < 30_000) return distanceShades[3];
-  return distanceShades[4];
+  if (!distance) return 0;
+  if (distance < 10_000) return 1;
+  if (distance < 20_000) return 2;
+  if (distance < 30_000) return 3;
+  return 4;
 }
 
 export function Calendar({
@@ -35,7 +44,8 @@ export function Calendar({
   values: TValues | undefined;
 }) {
   const isMonth = period.type === 'month';
-  const columns = isMonth ? 7 : 28;
+  // Three weeks per row on the year image: bigger days than four
+  const columns = isMonth ? 7 : exported ? 21 : 28;
   const headers = useMemo(() => {
     return new Array(columns)
       .fill(null)
@@ -77,7 +87,7 @@ export function Calendar({
 
   return (
     <div
-      className={`w-full grid ${isMonth ? 'grid-cols-7' : 'grid-cols-28'} ${exported ? (isMonth ? 'gap-[12px]' : 'gap-[5px]') : `gap-1 ${isMonth ? 'max-w-md' : ''}`}`}
+      className={`w-full grid ${isMonth ? 'grid-cols-7' : exported ? 'grid-cols-21' : 'grid-cols-28'} ${exported ? (isMonth ? 'gap-[12px]' : 'gap-[8px]') : `gap-1 ${isMonth ? 'max-w-md' : ''}`}`}
     >
       {headers.map(({ key, label }) => (
         <div className="flex justify-center" key={key}>
@@ -110,7 +120,7 @@ export function Calendar({
             position="bottom"
           >
             <div
-              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${getShade(distance)} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''}`}
+              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${(exported ? exportedDistanceShades : distanceShades)[getShade(distance)]} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''}`}
             >
               {isMonth && date}
             </div>
