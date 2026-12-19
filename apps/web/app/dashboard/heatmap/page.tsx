@@ -39,7 +39,7 @@ export default function HeatmapPage() {
     ready: mapReady,
     title: 'heatmap',
     period,
-    setDownloading,
+    onDone: () => setDownloading(false),
   });
   const mapRef = useRef<TMapRef>(null);
 
@@ -196,19 +196,21 @@ export default function HeatmapPage() {
         </div>
       </PrivatePage>
       {stats && tracesCollection && h3Collection && downloading && (
-        <HeatmapExport
-          distance={stats.distance}
-          exploredZones={h3Collection.features.length}
-          h3Collection={h3Collection}
-          initialBounds={mapToDownloadBounds}
-          mapId="exported-heatmap"
-          newZones={period.type === 'allTime' ? undefined : newH3Indexes?.size}
-          periodLabel={exportPeriod}
-          ref={setExportRef}
-          selectedLayers={selectedLayers}
-          setReady={setMapReady}
-          tracesCollection={tracesCollection}
-        />
+        <div className="absolute top-[100%] left-0">
+          <HeatmapExport
+            distance={stats.distance}
+            exploredZones={h3Collection.features.length}
+            h3Collection={h3Collection}
+            initialBounds={mapToDownloadBounds}
+            mapId="exported-heatmap"
+            newZones={period.type === 'allTime' ? undefined : newH3Indexes?.size}
+            periodLabel={exportPeriod}
+            ref={setExportRef}
+            selectedLayers={selectedLayers}
+            setReady={setMapReady}
+            tracesCollection={tracesCollection}
+          />
+        </div>
       )}
       {pendingShare && <SharePrompt {...pendingShare} />}
     </>

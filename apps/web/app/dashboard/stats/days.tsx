@@ -1,12 +1,7 @@
-import { ShareNetworkIcon } from '@phosphor-icons/react/ssr';
-import { TPeriod } from '@repo/models';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
-import { Button, Skeleton } from '../../components';
+import { Skeleton } from '../../components';
 
-import { DaysExport } from './days-export';
-import { useExport } from './hooks/export';
-import { SharePrompt } from './hooks/share-prompt';
 import { statsMap, TValues, weekDays, weekDaysMap } from './types';
 
 const { format: formatDistance } = statsMap.distance;
@@ -70,50 +65,29 @@ export function WeekDaysBars({
   );
 }
 
-export function Days({ period, values }: { period: TPeriod; values: TValues | undefined }) {
-  const [downloading, setDownloading] = useState(false);
-  const {
-    subtitle: exportPeriod,
-    setExportRef,
-    pendingShare,
-  } = useExport({ ready: true, title: 'jours', period, setDownloading });
+export function Days({ values }: { values: TValues | undefined }) {
   const best = useMemo(() => values && getBestWeekDay(values), [values]);
 
   return (
-    <>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap gap-6 items-start justify-between">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-display text-2xl font-semibold leading-tight">
-              Selon le jour de la semaine
-            </h2>
-            {best === undefined ? (
-              <Skeleton size="sm" variant="text" width="w-[200px]" />
-            ) : (
-              best.distance > 0 && (
-                <p className="text-muted">
-                  Jour le plus roulé : le {weekDaysMap[best.index].label}, avec{' '}
-                  <span className="font-semibold text-foreground">
-                    {formatDistance(best.distance)} km
-                  </span>
-                </p>
-              )
-            )}
-          </div>
-          <Button
-            disabled={!values || downloading}
-            Icon={ShareNetworkIcon}
-            label="Exporter les jours"
-            onClick={() => setDownloading(true)}
-            variant="outlined"
-          />
-        </div>
-        <WeekDaysBars values={values} />
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-2xl font-semibold leading-tight">
+          Selon le jour de la semaine
+        </h2>
+        {best === undefined ? (
+          <Skeleton size="sm" variant="text" width="w-[200px]" />
+        ) : (
+          best.distance > 0 && (
+            <p className="text-muted">
+              Jour le plus roulé : le {weekDaysMap[best.index].label}, avec{' '}
+              <span className="font-semibold text-foreground">
+                {formatDistance(best.distance)} km
+              </span>
+            </p>
+          )
+        )}
       </div>
-      {values && downloading && (
-        <DaysExport periodLabel={exportPeriod} ref={setExportRef} values={values} />
-      )}
-      {pendingShare && <SharePrompt {...pendingShare} />}
-    </>
+      <WeekDaysBars values={values} />
+    </div>
   );
 }

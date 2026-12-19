@@ -46,12 +46,12 @@ export function useExport({
   ready,
   period,
   title,
-  setDownloading,
+  onDone,
 }: {
+  onDone: () => void;
   period: TPeriod;
   ready: boolean;
   title?: string;
-  setDownloading: (downloading: boolean) => void;
 }) {
   const [exportRef, setExportRef] = useState<HTMLDivElement | null>(null);
   const [pendingFile, setPendingFile] = useState<{ blob: Blob; filename: string } | null>(null);
@@ -65,11 +65,15 @@ export function useExport({
         setPendingFile(null);
         share(blob, filename).then((result) => {
           if (result !== 'done') saveAs(blob, filename);
+          onDone();
         });
       },
-      dismiss: () => setPendingFile(null),
+      dismiss: () => {
+        setPendingFile(null);
+        onDone();
+      },
     };
-  }, [pendingFile]);
+  }, [pendingFile, onDone]);
   const startAndEndDateDuringSameYear = useMemo(() => {
     return period.startDate.getFullYear() === period.endDate.getFullYear();
   }, [period]);
@@ -146,13 +150,15 @@ export function useExport({
 
         const result = await share(blob, filename);
         if (result === 'needsUserActivation') {
-          setPendingFile({ blob, filename });
-        } else if (result === 'unsupported') saveAs(blob, filename);
+          if (active) setPendingFile({ blob, filename });
+          return;
+        }
+        if (result === 'unsupported') saveAs(blob, filename);
       } catch (err) {
         console.error(err);
       }
 
-      if (active) setDownloading(false);
+      if (active) onDone();
     }
 
     if (exportRef && ready) download(exportRef);

@@ -16,7 +16,7 @@ export function ExportLayout({
 }) {
   return (
     <div
-      className={`${brand ? 'brand' : 'dark'} absolute top-[100%] left-0 flex h-[1920px] w-[1080px] flex-col overflow-hidden bg-background px-[88px] pt-[120px] pb-[88px] font-sans text-foreground`}
+      className={`${brand ? 'brand' : 'dark'} relative flex h-[1920px] w-[1080px] flex-col overflow-hidden bg-background px-[88px] pt-[120px] pb-[88px] font-sans text-foreground`}
       ref={ref}
     >
       {brand && (
