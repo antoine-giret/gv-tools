@@ -121,6 +121,11 @@ const MIGRATIONS: string[] = [
      WHERE type IN ('commute', 'work');
    ALTER TABLE traces ADD CONSTRAINT traces_type_check
      CHECK (type IN ('daily', 'commute', 'leisure', 'other'));`,
+  // Changes made in the app are kept until sent to Geovelo. A local occurrence has no
+  // external id until then
+  `ALTER TABLE traces ADD COLUMN "pendingAt" TIMESTAMPTZ, ADD COLUMN "deletedAt" TIMESTAMPTZ;
+   ALTER TABLE commute_occurrences ADD COLUMN "pendingAt" TIMESTAMPTZ,
+     ALTER COLUMN "externalId" DROP NOT NULL;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -404,6 +409,7 @@ export async function saveTrace(userId: string, trace: TTraceInput, h3Indexes: s
          distance = EXCLUDED.distance, duration = EXCLUDED.duration,
          "elevationGain" = EXCLUDED."elevationGain",
          "cleanedVersion" = EXCLUDED."cleanedVersion", geometry = EXCLUDED.geometry
+       WHERE traces."pendingAt" IS NULL
        RETURNING id, "userId"`,
       [
         userId,
@@ -443,7 +449,7 @@ export async function setTraceTypes(
     `UPDATE traces SET type = updates.type
      FROM users, unnest($2::text[], $3::text[]) AS updates("externalId", type)
      WHERE users.id = $1 AND traces."userId" = users.id AND traces.source = 'geovelo'
-       AND traces."externalId" = updates."externalId"`,
+       AND traces."externalId" = updates."externalId" AND traces."pendingAt" IS NULL`,
     [userId, traces.map(({ externalId }) => externalId), traces.map(({ type }) => type)],
   );
 }
@@ -536,7 +542,7 @@ export async function saveCommuteOccurrences(
 
     await client.query(
       `DELETE FROM commute_occurrences
-       WHERE "commuteId" = $1 AND date BETWEEN $2 AND $3
+       WHERE "commuteId" = $1 AND date BETWEEN $2 AND $3 AND "pendingAt" IS NULL
          AND NOT (source = 'geovelo' AND "externalId" = ANY($4::text[]))`,
       [commute.id, startDate, endDate, column('externalId')],
     );
@@ -553,7 +559,8 @@ export async function saveCommuteOccurrences(
          AND traces."externalId" = o."traceExternalId"
        ON CONFLICT ("commuteId", source, "externalId") DO UPDATE SET
          date = EXCLUDED.date, direction = EXCLUDED.direction, enabled = EXCLUDED.enabled,
-         candidate = EXCLUDED.candidate, manual = EXCLUDED.manual, "traceId" = EXCLUDED."traceId"`,
+         candidate = EXCLUDED.candidate, manual = EXCLUDED.manual, "traceId" = EXCLUDED."traceId"
+       WHERE commute_occurrences."pendingAt" IS NULL`,
       [
         commute.id,
         commute.userId,
@@ -571,7 +578,8 @@ export async function saveCommuteOccurrences(
 
 // Traces starting within [startDate, endDate), from every source
 const TRACES_IN_PERIOD = `FROM traces JOIN users ON users.id = traces."userId"
-  WHERE users.id = $1 AND traces."startedAt" >= $2 AND traces."startedAt" < $3`;
+  WHERE users.id = $1 AND traces."startedAt" >= $2 AND traces."startedAt" < $3
+    AND traces."deletedAt" IS NULL`;
 
 // Per local day: the app is only used in France
 export async function getTracesStats(userId: string, startDate: Date, endDate: Date) {
@@ -642,18 +650,52 @@ export async function updateTrace(
   { title, type }: { title: string | null; type: TTraceType },
 ) {
   await query(
-    `UPDATE traces SET title = $3, type = $4 FROM users
+    `UPDATE traces SET title = $3, type = $4, "pendingAt" = now() FROM users
      WHERE users.id = $1 AND traces."userId" = users.id AND traces.id = $2`,
     [userId, traceId, title, type],
   );
 }
 
-// With its heatmap cells
+// Hidden at once, with its heatmap cells. Removed once deleted on Geovelo
 export async function deleteTrace(userId: string, traceId: number) {
   await query(
-    `DELETE FROM traces USING users
-     WHERE users.id = $1 AND traces."userId" = users.id AND traces.id = $2`,
+    `WITH deleted AS (
+       UPDATE traces SET "deletedAt" = now(), "pendingAt" = now()
+       WHERE "userId" = $1 AND id = $2 RETURNING id
+     )
+     DELETE FROM user_h3_cells WHERE "traceId" IN (SELECT id FROM deleted)`,
     [userId, traceId],
+  );
+}
+
+export async function getPendingTraces(userId: string) {
+  const { rows } = await query<{
+    id: number;
+    externalId: string;
+    title: string | null;
+    type: TTraceType | null;
+    deleted: boolean;
+    pendingAt: string;
+  }>(
+    `SELECT id, "externalId", title, type, "deletedAt" IS NOT NULL AS deleted,
+       "pendingAt"::text
+     FROM traces WHERE "userId" = $1 AND "pendingAt" IS NOT NULL ORDER BY "pendingAt"`,
+    [userId],
+  );
+
+  return rows;
+}
+
+// pendingAt as read, in full precision: a change made since keeps the row pending
+// Sent to Geovelo: unless changed again since, the trace is synced as usual, or removed
+export async function settlePendingTrace(traceId: number, pendingAt: string) {
+  await query(
+    `WITH removed AS (
+       DELETE FROM traces WHERE id = $1 AND "pendingAt" = $2::timestamptz AND "deletedAt" IS NOT NULL
+     )
+     UPDATE traces SET "pendingAt" = NULL
+     WHERE id = $1 AND "pendingAt" = $2::timestamptz AND "deletedAt" IS NULL`,
+    [traceId, pendingAt],
   );
 }
 
@@ -661,7 +703,7 @@ export async function getTrace(userId: string, traceId: number) {
   const { rows } = await query<TTraceRow & { source: string; externalId: string }>(
     `SELECT ${TRACE_COLUMNS}, traces.source, traces."externalId"
      FROM traces JOIN users ON users.id = traces."userId"
-     WHERE users.id = $1 AND traces.id = $2`,
+     WHERE users.id = $1 AND traces.id = $2 AND traces."deletedAt" IS NULL`,
     [userId, traceId],
   );
 
@@ -690,7 +732,7 @@ const OCCURRENCE_COLUMNS = `commute_occurrences.id,
   commute_occurrences."commuteId" AS "commuteToWorkId",
   to_char(commute_occurrences.date, 'YYYY-MM-DD') AS date, commute_occurrences.direction,
   commute_occurrences.enabled, commute_occurrences.candidate, commute_occurrences.manual,
-  commute_occurrences."traceId" AS "userTraceId"`;
+  CASE WHEN traces."deletedAt" IS NULL THEN traces.id END AS "userTraceId"`;
 
 export type TCommuteOccurrenceRow = {
   id: number;
@@ -710,6 +752,7 @@ export async function getCommuteOccurrences(userId: string, startDate: Date, end
      FROM commute_occurrences
      JOIN commutes ON commutes.id = commute_occurrences."commuteId"
      JOIN users ON users.id = commutes."userId"
+     LEFT JOIN traces ON traces.id = commute_occurrences."traceId"
      WHERE users.id = $1 AND commutes.enabled
        AND commute_occurrences.date >= ($2::timestamptz AT TIME ZONE 'Europe/Paris')::date
        AND commute_occurrences.date < ($3::timestamptz AT TIME ZONE 'Europe/Paris')::date
@@ -720,37 +763,89 @@ export async function getCommuteOccurrences(userId: string, startDate: Date, end
   return rows;
 }
 
-// With the ids the source knows it by, to write it there
-export async function getCommuteOccurrence(userId: string, occurrenceId: number) {
-  const { rows } = await query<
-    TCommuteOccurrenceRow & {
-      externalId: string;
-      commuteExternalId: string;
-      traceExternalId: string | null;
-    }
-  >(
-    `SELECT ${OCCURRENCE_COLUMNS}, commute_occurrences."externalId",
-       commutes."externalId" AS "commuteExternalId", traces."externalId" AS "traceExternalId"
-     FROM commute_occurrences
-     JOIN commutes ON commutes.id = commute_occurrences."commuteId"
-     JOIN users ON users.id = commutes."userId"
-     LEFT JOIN traces ON traces.id = commute_occurrences."traceId"
-     WHERE users.id = $1 AND commute_occurrences.id = $2`,
-    [userId, occurrenceId],
+// Returns false when the occurrence is not found. Validating a suggestion with a trace
+// confirms it
+export async function setCommuteOccurrenceEnabled(
+  userId: string,
+  occurrenceId: number,
+  enabled: boolean,
+) {
+  const { rows } = await query<{ externalId: string | null }>(
+    `UPDATE commute_occurrences SET enabled = $3, "pendingAt" = now(),
+       candidate = candidate AND NOT ($3 AND "traceId" IS NOT NULL)
+     FROM commutes
+     WHERE commutes.id = commute_occurrences."commuteId" AND commutes."userId" = $1
+       AND commute_occurrences.id = $2
+     RETURNING commute_occurrences."externalId"`,
+    [userId, occurrenceId, enabled],
   );
+  if (!rows[0]) return false;
 
-  return rows[0];
+  // Never sent to Geovelo: nothing to undo there
+  if (!enabled && rows[0].externalId === null)
+    await query('DELETE FROM commute_occurrences WHERE id = $1', [occurrenceId]);
+
+  return true;
 }
 
-export async function getCommute(userId: string, commuteId: number) {
-  const { rows } = await query<{ externalId: string }>(
-    `SELECT commutes."externalId"
-     FROM commutes JOIN users ON users.id = commutes."userId"
-     WHERE users.id = $1 AND commutes.id = $2`,
-    [userId, commuteId],
+// A manual occurrence, sent to Geovelo later. Returns false when the commute is not found
+export async function addCommuteOccurrence(
+  userId: string,
+  {
+    commuteId,
+    date,
+    direction,
+  }: { commuteId: number; date: string; direction: 'homeToWork' | 'workToHome' },
+) {
+  const { rowCount } = await query(
+    `INSERT INTO commute_occurrences ("commuteId", source, date, direction, enabled, candidate,
+       manual, "pendingAt")
+     SELECT id, 'geovelo', $3, $4, true, false, true, now() FROM commutes
+     WHERE "userId" = $1 AND id = $2`,
+    [userId, commuteId, date, direction],
   );
 
-  return rows[0];
+  return rowCount === 1;
+}
+
+export async function getPendingCommuteOccurrences(userId: string) {
+  const { rows } = await query<{
+    id: number;
+    externalId: string | null;
+    commuteExternalId: string;
+    traceExternalId: string | null;
+    date: string;
+    direction: 'homeToWork' | 'workToHome';
+    enabled: boolean;
+    manual: boolean;
+    pendingAt: string;
+  }>(
+    `SELECT o.id, o."externalId", commutes."externalId" AS "commuteExternalId",
+       traces."externalId" AS "traceExternalId", to_char(o.date, 'YYYY-MM-DD') AS date,
+       o.direction, o.enabled, o.manual, o."pendingAt"::text
+     FROM commute_occurrences AS o
+     JOIN commutes ON commutes.id = o."commuteId"
+     LEFT JOIN traces ON traces.id = o."traceId"
+     WHERE commutes."userId" = $1 AND o."pendingAt" IS NOT NULL
+     ORDER BY o."pendingAt"`,
+    [userId],
+  );
+
+  return rows;
+}
+
+// Sent to Geovelo: unless changed again since, the occurrence is synced as usual. A local
+// one is removed: the sync brings it back with its Geovelo id
+export async function settlePendingCommuteOccurrence(occurrenceId: number, pendingAt: string) {
+  await query(
+    `WITH removed AS (
+       DELETE FROM commute_occurrences
+       WHERE id = $1 AND "pendingAt" = $2::timestamptz AND "externalId" IS NULL
+     )
+     UPDATE commute_occurrences SET "pendingAt" = NULL
+     WHERE id = $1 AND "pendingAt" = $2::timestamptz AND "externalId" IS NOT NULL`,
+    [occurrenceId, pendingAt],
+  );
 }
 
 export async function getH3Cells(userId: string, startDate?: Date, endDate?: Date) {

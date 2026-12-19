@@ -57,8 +57,11 @@ them once a day to drop what was deleted on Geovelo. It uses the stored Geovelo
 token, removed on logout or when Geovelo refuses it.
 
 The stats, the traces shown on the heatmap and the commutes are read from the
-database. Changes to the commutes are written on Geovelo, which still detects
-them, then the day is synced back. Stats are grouped by day in the Europe/Paris time zone.
+database. Changes made in the app (trace title, type or
+deletion, commute occurrences) are saved in the database first and marked as
+pending: the sync sends them to Geovelo before reading it back, and never
+overwrites a pending change. A change is sent right away when Geovelo is linked,
+dropped when Geovelo answers 404, and retried at the next sync on other errors. Stats are grouped by day in the Europe/Paris time zone.
 
 ## Heatmap
 
