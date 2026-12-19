@@ -55,13 +55,7 @@ export function GlobalStatsExport({
   ].filter((tile) => tile !== null);
 
   return (
-    <ExportLayout
-      brand
-      period={
-        period.type === 'year' ? `Mon année ${period.startDate.getFullYear()} à vélo` : periodLabel
-      }
-      ref={ref}
-    >
+    <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={statsMap.distance.format(values.distance)} />
       {equivalence && <p className="mt-[24px] text-[44px] leading-tight">{equivalence}</p>}
       {gain && <ExportHighlight Icon={TrendUpIcon}>{gain}</ExportHighlight>}

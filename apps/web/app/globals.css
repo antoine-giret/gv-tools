@@ -43,6 +43,8 @@ html:has(dialog[open]) {
   --muted: #d9eee5;
   --accent: #f2c230;
   --on-accent: #1e2622;
+  /* white bars, so the yellow is left to the records */
+  --accent-fill: #ffffff;
 }
 
 @theme inline {

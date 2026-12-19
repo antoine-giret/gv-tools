@@ -45,7 +45,7 @@ function MapRender(
   const [mapInitialized, setMapInitialized] = useState(false);
   const mapRef = useRef<MaplibreMap>(null);
   const { resolvedTheme } = useTheme();
-  // Exports always use the dark palette, like the other exported images
+  // The export keeps a dark frame around the map
   const dark = exported || resolvedTheme === 'dark';
 
   useImperativeHandle(ref, () => ({ getBounds: () => mapRef.current?.getBounds() }));

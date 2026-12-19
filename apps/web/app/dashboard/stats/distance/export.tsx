@@ -32,11 +32,11 @@ export function DistanceExport({
   return (
     <ExportLayout period={periodLabel} ref={ref}>
       <ExportHero unit="km" value={formatDistance(values.distance)} />
-      <p className="mt-[40px] text-[44px] leading-tight">
+      <p className="mt-[24px] text-[44px] leading-tight">
         {getComparison(period, values.distance, undefined)}
       </p>
       {gain && <ExportHighlight Icon={TrendUpIcon}>{gain}</ExportHighlight>}
-      <div className="my-auto flex flex-col gap-[48px]">
+      <div className="my-auto flex flex-col gap-[48px] pt-[32px]">
         <div className="flex h-[720px] flex-col">
           <DistanceChart exported period={period} setReady={setReady} values={values} />
         </div>

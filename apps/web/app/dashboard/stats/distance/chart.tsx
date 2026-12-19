@@ -124,7 +124,7 @@ export function DistanceChart({
 
     const ctx = canvasRef.current;
     if (ctx) {
-      // Read the palette from the canvas so exports, rendered inside a `.dark` box, get dark colors.
+      // Read the palette from the canvas so exports, rendered inside a `.brand` box, get its colors.
       const styles = getComputedStyle(ctx);
       const color = (name: string) => styles.getPropertyValue(name).trim();
       const { labels, tooltipLabels, data } = getSeries(period, values);
@@ -140,9 +140,9 @@ export function DistanceChart({
       const scale = exported ? 2.5 : 1;
       const font = { family: styles.fontFamily, size: exported ? 26 : 12 };
 
-      const recordColors = data.map((_, index) =>
-        isRecord(index) ? color('--record') : color('--accent'),
-      );
+      // On the exported green the accent is the record yellow: plain bars use the fill (white)
+      const barColor = color(exported ? '--accent-fill' : '--accent');
+      const recordColors = data.map((_, index) => (isRecord(index) ? color('--record') : barColor));
 
       chartRef.current = new Chart(ctx, {
         type: 'line',
@@ -164,7 +164,7 @@ export function DistanceChart({
                   data,
                   label: 'Distance roulée',
                   fill: false,
-                  borderColor: color('--accent'),
+                  borderColor: barColor,
                   borderWidth: 2 * scale,
                   borderJoinStyle: 'round',
                   tension: 0,

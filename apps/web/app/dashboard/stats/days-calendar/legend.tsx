@@ -1,4 +1,4 @@
-import { distanceShades } from './calendar';
+import { distanceShades, exportedDistanceShades } from './calendar';
 
 export function Legend({ exported }: { exported?: boolean }) {
   const swatch = `${exported ? 'size-[36px] rounded-[6px]' : 'size-4 rounded-sm'}`;
@@ -9,7 +9,7 @@ export function Legend({ exported }: { exported?: boolean }) {
     >
       <div className={`flex items-center ${exported ? 'gap-[12px]' : 'gap-1.5'}`}>
         <span>0 km</span>
-        {distanceShades.map((shade) => (
+        {(exported ? exportedDistanceShades : distanceShades).map((shade) => (
           <span aria-hidden="true" className={`${swatch} ${shade}`} key={shade} />
         ))}
         <span>30 km et plus</span>

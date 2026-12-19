@@ -94,7 +94,7 @@ export function useExport({
       .with('month', () =>
         new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }).format(startDate),
       )
-      .with('year', () => new Intl.DateTimeFormat('fr', { year: 'numeric' }).format(startDate))
+      .with('year', () => `Mon année ${startDate.getFullYear()} à vélo`)
       .with('allTime', () => `Depuis ${period.startDate.getFullYear()}`)
       .exhaustive();
   }, [period, startAndEndDateDuringSameYear, startAndEndDateDuringSameMonth]);
