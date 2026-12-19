@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { after, NextRequest, NextResponse } from 'next/server';
 
+import { downloadAvatar } from '../../utils/avatar';
 import { LOGIN_PENDING_COOKIE, SESSION_COOKIE } from '../../utils/cookies';
 import {
   createSession,
@@ -11,12 +12,12 @@ import {
   getSessionUserId,
   getTracesSyncedAt,
   getUser,
+  linkGeovelo,
+  linkGoogle,
   mergeUserInto,
   releaseGeoveloData,
   saveConnection,
   SESSION_MAX_AGE_SECONDS,
-  setGeoveloProfile,
-  setGoogleProfile,
 } from '../../utils/db';
 import { syncTraces } from '../../utils/traces-sync';
 
@@ -87,11 +88,11 @@ export type TSignInError = 'already_linked' | 'failed';
 
 async function attach(userId: string, identity: TIdentity) {
   if (identity.provider === 'google') {
-    await setGoogleProfile(userId, { ...identity, googleId: identity.id });
+    await linkGoogle(userId, { ...identity, googleId: identity.id });
     return;
   }
 
-  await setGeoveloProfile(userId, { ...identity, geoveloId: identity.id });
+  await linkGeovelo(userId, { ...identity, geoveloId: identity.id });
   await saveConnection(userId, identity.token);
 
   // First sync of this account: fetch the whole history without delaying the redirect
@@ -114,7 +115,9 @@ export async function resolveSignIn(
   if (!currentUserId) {
     const user =
       owner ?? (identity.email ? await findUserByEmail(identity.provider, identity.email) : null);
-    const userId = user?.id ?? (await createUser());
+    const userId =
+      user?.id ??
+      (await createUser(identity.username, await downloadAvatar(identity.profilePicture)));
     await attach(userId, identity);
 
     return { userId };

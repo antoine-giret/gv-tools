@@ -1,15 +1,16 @@
 'use client';
 
-import { CheckCircleIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react/ssr';
+import { CheckCircleIcon, SignOutIcon } from '@phosphor-icons/react/ssr';
 import { TUser } from '@repo/models';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
 import { useContext, useState } from 'react';
 
 import { Button, Card } from '../../components';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { fetchApi } from '../../utils/fetch-api';
+
+import { Profile } from './profile';
 
 const errorMessages: Record<string, string> = {
   already_linked: 'Ce compte est déjà lié à un autre utilisateur.',
@@ -24,29 +25,7 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
       {signedInUser && (
         <div className="flex max-w-2xl flex-col gap-6">
           <h1 className="font-display text-xl font-semibold text-muted">Mon compte</h1>
-          <Card>
-            <div className="flex items-center gap-4 p-6">
-              {signedInUser.profilePicture ? (
-                <Image
-                  alt=""
-                  height={48}
-                  src={signedInUser.profilePicture}
-                  style={{ borderRadius: 24 }}
-                  width={48}
-                />
-              ) : (
-                <div className="flex size-12 items-center justify-center rounded-full bg-accent text-on-accent">
-                  <UserIcon aria-hidden="true" className="size-6" />
-                </div>
-              )}
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate font-semibold">{signedInUser.username}</span>
-                {signedInUser.email && (
-                  <span className="truncate text-muted">{signedInUser.email}</span>
-                )}
-              </div>
-            </div>
-          </Card>
+          <Profile user={signedInUser} />
           <section aria-labelledby="connections-title" className="flex flex-col gap-3">
             <h2 className="font-display text-2xl font-semibold" id="connections-title">
               Connexions externes
