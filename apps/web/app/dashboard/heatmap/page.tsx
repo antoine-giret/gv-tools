@@ -112,7 +112,31 @@ export default function HeatmapPage() {
       <PrivatePage>
         <div className="flex flex-col items-stretch gap-12 grow @container">
           <div className="flex flex-col gap-6 shrink-0">
-            <h1 className="font-display text-xl font-semibold text-muted">Ma heatmap</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="font-display text-xl font-semibold text-muted">Ma heatmap</h1>
+              {!isEmpty && (
+                <Button
+                  disabled={
+                    !stats ||
+                    isFetching ||
+                    !tracesCollection ||
+                    !h3Collection ||
+                    (selectedLayers.includes('tiles') &&
+                      period.type !== 'allTime' &&
+                      !newH3Indexes) ||
+                    selectedLayers.length === 0 ||
+                    downloading
+                  }
+                  Icon={ShareNetworkIcon}
+                  label="Exporter"
+                  onClick={() => {
+                    seMapToDownloadBounds(mapRef.current?.getBounds());
+                    setDownloading(true);
+                  }}
+                  variant="outlined"
+                />
+              )}
+            </div>
             <PeriodSelector
               period={period}
               periodTypes={['month', 'year', 'allTime']}
@@ -148,34 +172,12 @@ export default function HeatmapPage() {
             <EmptyState period={period} />
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-6">
-                <HeatmapHero
-                  distance={stats?.distance}
-                  exploredZones={h3Indexes?.size}
-                  newZones={newH3Indexes?.size}
-                  period={period}
-                />
-                <Button
-                  disabled={
-                    !stats ||
-                    isFetching ||
-                    !tracesCollection ||
-                    !h3Collection ||
-                    (selectedLayers.includes('tiles') &&
-                      period.type !== 'allTime' &&
-                      !newH3Indexes) ||
-                    selectedLayers.length === 0 ||
-                    downloading
-                  }
-                  Icon={ShareNetworkIcon}
-                  label="Exporter la heatmap"
-                  onClick={() => {
-                    seMapToDownloadBounds(mapRef.current?.getBounds());
-                    setDownloading(true);
-                  }}
-                  variant="outlined"
-                />
-              </div>
+              <HeatmapHero
+                distance={stats?.distance}
+                exploredZones={h3Indexes?.size}
+                newZones={newH3Indexes?.size}
+                period={period}
+              />
               <div className="flex grow flex-col gap-4">
                 <Map
                   h3Collection={h3Collection}

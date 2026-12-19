@@ -1,3 +1,4 @@
+import { GearSixIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 
@@ -131,7 +132,12 @@ export function CompensationCard({
         </div>
       )}
       <div className="self-start">
-        <Button label="Ajouter une config" onClick={() => setEditing('new')} variant="outlined" />
+        <Button
+          Icon={GearSixIcon}
+          label="Configurer"
+          onClick={() => setEditing('new')}
+          variant="outlined"
+        />
       </div>
       {editing && (
         <ConfigDialog
