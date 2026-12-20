@@ -1,8 +1,8 @@
-import { GearSixIcon } from '@phosphor-icons/react/ssr';
+import { GearSixIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 import { useContext, useMemo, useState } from 'react';
 
-import { Button, Skeleton } from '../../../components';
+import { Button, Card, Menu, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
 import {
   toOccurrencesMap,
@@ -103,15 +103,24 @@ export function CompensationCard({
 
   return (
     <section aria-labelledby="compensation-title" className="flex flex-col gap-4">
-      <h2 className="font-display text-2xl font-semibold" id="compensation-title">
-        Indemnité
-      </h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-2xl font-semibold" id="compensation-title">
+          Indemnité
+        </h2>
+        <Button
+          aria-label="Ajouter une config FMD"
+          Icon={PlusIcon}
+          label="Ajouter"
+          onClick={() => setEditing('new')}
+          variant="outlined"
+        />
+      </div>
       {!configs ? (
         <Skeleton size="xl" variant="text" width="w-[80%]" />
       ) : (
-        <div className="flex flex-col border-t-2 border-foreground">
+        <div className="flex flex-col gap-3">
           {configs.length === 0 && (
-            <p className="border-b border-line py-4 text-muted">
+            <p className="text-muted">
               Ajoutez la config FMD de votre employeur pour calculer votre indemnité.
             </p>
           )}
@@ -119,7 +128,7 @@ export function CompensationCard({
           {past.length > 0 && (
             <button
               aria-expanded={showPast}
-              className="cursor-pointer self-start py-3 text-sm font-semibold text-accent hover:underline"
+              className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
               onClick={() => setShowPast((value) => !value)}
               type="button"
             >
@@ -131,14 +140,6 @@ export function CompensationCard({
           {showPast && past.map(renderConfig)}
         </div>
       )}
-      <div className="self-start">
-        <Button
-          Icon={GearSixIcon}
-          label="Configurer"
-          onClick={() => setEditing('new')}
-          variant="outlined"
-        />
-      </div>
       {editing && (
         <ConfigDialog
           config={editing === 'new' ? undefined : editing}
@@ -174,65 +175,60 @@ function ConfigItem({
       : undefined;
 
   return (
-    <div
-      className={`flex flex-col gap-2 border-b border-line py-4 ${month ? 'border-l-2 border-l-accent pl-3' : ''}`}
-    >
-      <span className="font-display text-2xl font-semibold leading-none">
-        {(type === 'fixed' ? euros : rate).format(amount)}&nbsp;/&nbsp;{units[type]}
-      </span>
-      <ul className="flex flex-col gap-0.5 text-sm text-muted">
-        {type !== 'fixed' && (
-          <li>{annualCap === null ? 'Sans plafond' : `Plafond ${euros.format(annualCap)} / an`}</li>
-        )}
-        <li>
-          {endDate
-            ? `Du ${formatDay(startDate)} au ${formatDay(endDate)}`
-            : `Depuis le ${formatDay(startDate)}`}
-        </li>
-        <li>
-          {weekDays
-            .filter((day) => weekdays.includes(day))
-            .map((day) => weekDaysMap[day].shortLabel)
-            .join(', ')}
-        </li>
-      </ul>
-      {month && type !== 'fixed' && (
-        <div className="flex flex-col gap-0.5">
-          {compensation ? (
-            <>
-              <span className="font-semibold">
-                {euros.format(compensation.period)} en {monthLabel}
-              </span>
-              <span className="text-sm text-muted">
-                {euros.format(compensation.year)}
-                {annualCap !== null && ` sur ${euros.format(annualCap)}`} du{' '}
-                {formatDay(compensation.cycle.start)} au {formatDay(compensation.cycle.end)}
-              </span>
-            </>
-          ) : (
-            <Skeleton size="lg" variant="text" width="w-[60%]" />
-          )}
+    <Card>
+      <div
+        className={`flex flex-col gap-2 rounded-md p-4 ${month ? 'border-l-2 border-l-accent' : ''}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-2xl font-semibold leading-none">
+            {(type === 'fixed' ? euros : rate).format(amount)}&nbsp;/&nbsp;{units[type]}
+          </h3>
+          <Menu
+            Icon={GearSixIcon}
+            items={[
+              { Icon: PencilSimpleIcon, label: 'Modifier', onClick: onEdit },
+              { danger: true, Icon: TrashIcon, label: 'Supprimer', onClick: onDelete },
+            ]}
+            label="Actions de la config"
+          />
         </div>
-      )}
-      <div className="flex gap-1">
-        <button
-          className="cursor-pointer text-sm font-semibold text-accent hover:underline"
-          onClick={onEdit}
-          type="button"
-        >
-          Modifier
-        </button>
-        <span aria-hidden="true" className="text-sm text-muted">
-          ·
-        </span>
-        <button
-          className="cursor-pointer text-sm font-semibold text-accent hover:underline"
-          onClick={onDelete}
-          type="button"
-        >
-          Supprimer
-        </button>
+        <ul className="flex flex-col gap-0.5 text-sm text-muted">
+          {type !== 'fixed' && (
+            <li>
+              {annualCap === null ? 'Sans plafond' : `Plafond ${euros.format(annualCap)} / an`}
+            </li>
+          )}
+          <li>
+            {endDate
+              ? `Du ${formatDay(startDate)} au ${formatDay(endDate)}`
+              : `Depuis le ${formatDay(startDate)}`}
+          </li>
+          <li>
+            {weekDays
+              .filter((day) => weekdays.includes(day))
+              .map((day) => weekDaysMap[day].shortLabel)
+              .join(', ')}
+          </li>
+        </ul>
+        {month && type !== 'fixed' && (
+          <div className="flex flex-col gap-0.5">
+            {compensation ? (
+              <>
+                <span className="font-semibold">
+                  {euros.format(compensation.period)} en {monthLabel}
+                </span>
+                <span className="text-sm text-muted">
+                  {euros.format(compensation.year)}
+                  {annualCap !== null && ` sur ${euros.format(annualCap)}`} du{' '}
+                  {formatDay(compensation.cycle.start)} au {formatDay(compensation.cycle.end)}
+                </span>
+              </>
+            ) : (
+              <Skeleton size="lg" variant="text" width="w-[60%]" />
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </Card>
   );
 }

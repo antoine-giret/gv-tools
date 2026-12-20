@@ -1,8 +1,16 @@
-import { BriefcaseIcon, HouseIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import {
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  BriefcaseIcon,
+  GearSixIcon,
+  HouseIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TPoint } from '@repo/models';
 import { useContext, useState } from 'react';
 
-import { Button, Skeleton } from '../../../components';
+import { Card, Menu, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
 import {
   useDeleteCommute,
@@ -24,63 +32,63 @@ export function CommutesToWork({
   commutesToWork: TCommuteToWork[] | undefined;
 }) {
   const { signedInUser } = useContext(UserContext);
-  const [editing, setEditing] = useState<TCommuteToWork | 'new' | null>(null);
+  const [editing, setEditing] = useState<TCommuteToWork | null>(null);
   const [archiving, setArchiving] = useState<TCommuteToWork | null>(null);
   const [showPast, setShowPast] = useState(false);
   const setEndDate = useSetCommuteEndDate(signedInUser);
   const deleteCommute = useDeleteCommute(signedInUser);
 
-  if (!commutesToWork)
-    return (
-      <div className="flex flex-col border-t-2 border-foreground">
-        <CommuteToWork />
-      </div>
-    );
+  if (!commutesToWork) return <CommuteToWork />;
 
   const past = commutesToWork.filter(({ endDate }) => endDate);
 
-  const renderCommute = (commute: TCommuteToWork) => (
-    <CommuteToWork
-      commuteToWork={commute}
-      key={commute.id}
-      title={
-        commutesToWork.length > 1
-          ? `Trajet vélotaf ${commutesToWork.indexOf(commute) + 1}`
-          : undefined
-      }
-    >
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        <TextButton label="Modifier" onClick={() => setEditing(commute)} />
-        {commute.endDate ? (
-          <TextButton
-            disabled={setEndDate.isPending}
-            label="Réactiver"
-            onClick={() => setEndDate.mutate({ id: commute.id, endDate: null })}
-          />
-        ) : (
-          <TextButton label="Archiver" onClick={() => setArchiving(commute)} />
-        )}
-        <TextButton
-          disabled={deleteCommute.isPending}
-          label="Supprimer"
-          onClick={() => {
-            if (
-              confirm(
-                `Supprimer ce trajet et tous ses jours, même validés ou ajoutés à la main ? Vos indemnités passées vont baisser.${commute.endDate ? '' : ' Pour garder le passé, archivez-le plutôt.'}`,
-              )
-            )
-              deleteCommute.mutate(commute.id);
-          }}
+  const renderCommute = (commute: TCommuteToWork) => {
+    const title =
+      commutesToWork.length > 1
+        ? `Trajet vélotaf ${commutesToWork.indexOf(commute) + 1}`
+        : 'Trajet vélotaf';
+
+    return (
+      <CommuteToWork commuteToWork={commute} key={commute.id} title={title}>
+        <Menu
+          Icon={GearSixIcon}
+          items={[
+            { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setEditing(commute) },
+            commute.endDate
+              ? {
+                  Icon: ArrowCounterClockwiseIcon,
+                  label: 'Réactiver',
+                  onClick: () => {
+                    if (!setEndDate.isPending) setEndDate.mutate({ id: commute.id, endDate: null });
+                  },
+                }
+              : { Icon: ArchiveIcon, label: 'Archiver', onClick: () => setArchiving(commute) },
+            {
+              danger: true,
+              Icon: TrashIcon,
+              label: 'Supprimer',
+              onClick: () => {
+                if (
+                  !deleteCommute.isPending &&
+                  confirm(
+                    `Supprimer ce trajet et tous ses jours, même validés ou ajoutés à la main ? Vos indemnités passées vont baisser.${commute.endDate ? '' : ' Pour garder le passé, archivez-le plutôt.'}`,
+                  )
+                )
+                  deleteCommute.mutate(commute.id);
+              },
+            },
+          ]}
+          label={`Actions : ${title}`}
         />
-      </div>
-    </CommuteToWork>
-  );
+      </CommuteToWork>
+    );
+  };
 
   return (
     <>
-      <div className="flex flex-col border-t-2 border-foreground">
+      <div className="flex flex-col gap-3">
         {commutesToWork.length === 0 && (
-          <p className="border-b border-line py-4 text-muted">
+          <p className="text-muted">
             Ajoutez votre trajet domicile-travail pour compter vos jours de vélotaf.
           </p>
         )}
@@ -88,7 +96,7 @@ export function CommutesToWork({
         {past.length > 0 && (
           <button
             aria-expanded={showPast}
-            className="cursor-pointer self-start py-3 text-sm font-semibold text-accent hover:underline"
+            className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
             onClick={() => setShowPast((value) => !value)}
             type="button"
           >
@@ -102,44 +110,15 @@ export function CommutesToWork({
           Le trajet n'a pas pu être modifié.
         </p>
       )}
-      <div className="self-start">
-        <Button
-          Icon={PlusIcon}
-          label="Ajouter un trajet"
-          onClick={() => setEditing('new')}
-          variant="outlined"
-        />
-      </div>
       {editing && (
         <CommuteDialog
-          commute={editing === 'new' ? undefined : editing}
+          commute={editing}
           commutesToWork={commutesToWork}
           onClose={() => setEditing(null)}
         />
       )}
       {archiving && <ArchiveDialog commute={archiving} onClose={() => setArchiving(null)} />}
     </>
-  );
-}
-
-function TextButton({
-  disabled,
-  label,
-  onClick,
-}: {
-  disabled?: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      className="cursor-pointer text-sm font-semibold text-accent hover:underline disabled:text-muted"
-      disabled={disabled}
-      onClick={onClick}
-      type="button"
-    >
-      {label}
-    </button>
   );
 }
 
@@ -155,25 +134,31 @@ function CommuteToWork({
   const { startDate, endDate } = commuteToWork ?? {};
 
   return (
-    <div className="flex flex-col gap-2 border-b border-line py-4">
-      {title && <span className="text-sm font-semibold text-muted">{title}</span>}
-      <Address Icon={HouseIcon} label="Domicile" point={commuteToWork?.home} />
-      <Address Icon={BriefcaseIcon} label="Travail" point={commuteToWork?.work} />
-      {(startDate || endDate) && (
-        <span className="text-sm text-muted">
-          {startDate && endDate
-            ? `Du ${formatDay(startDate)} au ${formatDay(endDate)}`
-            : startDate
-              ? `Depuis le ${formatDay(startDate)}`
-              : `Jusqu'au ${formatDay(endDate as string)}`}
-        </span>
-      )}
-      <div className="mt-1 grid grid-cols-2 gap-4">
-        <Distance distance={commuteToWork?.homeToWorkDistance} label="aller" />
-        <Distance distance={commuteToWork?.workToHomeDistance} label="retour" />
+    <Card>
+      <div className="flex flex-col gap-2 p-4">
+        {title && (
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-muted">{title}</h3>
+            {children}
+          </div>
+        )}
+        <Address Icon={HouseIcon} label="Domicile" point={commuteToWork?.home} />
+        <Address Icon={BriefcaseIcon} label="Travail" point={commuteToWork?.work} />
+        {(startDate || endDate) && (
+          <span className="text-sm text-muted">
+            {startDate && endDate
+              ? `Du ${formatDay(startDate)} au ${formatDay(endDate)}`
+              : startDate
+                ? `Depuis le ${formatDay(startDate)}`
+                : `Jusqu'au ${formatDay(endDate as string)}`}
+          </span>
+        )}
+        <div className="mt-1 grid grid-cols-2 gap-4">
+          <Distance distance={commuteToWork?.homeToWorkDistance} label="aller" />
+          <Distance distance={commuteToWork?.workToHomeDistance} label="retour" />
+        </div>
       </div>
-      {children}
-    </div>
+    </Card>
   );
 }
 
