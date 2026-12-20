@@ -5,15 +5,16 @@ import {
   TPeriod,
   TUser,
 } from '@repo/models';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { TCommuteSave } from '../../utils/commutes';
 import { ApiError, fetchApi } from '../../utils/fetch-api';
 import { getPeriodBounds } from '../../utils/period';
 
 import type { TTraceType } from './use-traces-list';
 import { useTracesSync } from './use-traces-sync';
 
-// The enabled commutes only
+// Archived commutes included: their past still counts
 export function useCommutesToWork({ user }: { user: TUser | null | undefined }) {
   const userId = user?.id;
   // Refetched once the sync stored the changes
@@ -27,6 +28,72 @@ export function useCommutesToWork({ user }: { user: TUser | null | undefined }) 
       return response.json() as Promise<TCommuteToWork[]>;
     },
     enabled: !!userId,
+  });
+}
+
+// The commutes and their occurrences both change: a saved commute is matched with the traces
+function useCommuteMutation<T>(
+  user: TUser | null | undefined,
+  getRequest: (variables: T) => { path?: string; method: string; body?: object },
+) {
+  const userId = user?.id;
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (variables: T) => {
+      const { path = '', method, body } = getRequest(variables);
+      await fetchApi(`/api/users/${userId}/commutes${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+    },
+    onSuccess: () =>
+      Promise.all(
+        ['commuteToWork', 'commuteToWorkOccurrences'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key, userId] }),
+        ),
+      ),
+  });
+}
+
+export const useSaveCommute = (user: TUser | null | undefined) =>
+  useCommuteMutation(user, ({ id, ...body }: TCommuteSave & { id?: number }) => ({
+    path: id ? `/${id}` : '',
+    method: id ? 'PUT' : 'POST',
+    body,
+  }));
+
+// Archives the commute after that day, or takes it up again with null
+export const useSetCommuteEndDate = (user: TUser | null | undefined) =>
+  useCommuteMutation(user, ({ id, endDate }: { id: number; endDate: string | null }) => ({
+    path: `/${id}`,
+    method: 'PATCH',
+    body: { endDate },
+  }));
+
+export const useDeleteCommute = (user: TUser | null | undefined) =>
+  useCommuteMutation(user, (id: number) => ({ path: `/${id}`, method: 'DELETE' }));
+
+export function useAddressSearch(user: TUser | null | undefined, query: string) {
+  const userId = user?.id;
+
+  return useQuery({
+    queryKey: ['addressSearch', userId, query],
+    queryFn: async () => {
+      const response = await fetchApi(`/api/users/${userId}/geocode`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query }),
+      });
+
+      return response.json() as Promise<{ label: string; point: [number, number] }[]>;
+    },
+    enabled: !!userId && query.length >= 3,
+    // Keeps the results in place while typing
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    retry: false,
   });
 }
 

@@ -79,9 +79,27 @@ dropped when Geovelo answers 404, and retried at the next sync on other errors. 
 
 The home and work addresses, the commutes and their occurrences are imported from
 Geovelo once, by the first sync after an account is linked. They then only live in the
-database: changes are neither read from nor sent to Geovelo.
+database: changes are neither read from nor sent to Geovelo. A Geovelo commute within 300 m
+of one already created in the app, at both ends, joins it instead of being added.
 
-After each sync, the new or changed traces are matched with every enabled commute:
+Commutes are managed on the FMD page, with or without Geovelo:
+
+- A commute has an optional first and last day, and only matches the traces in between.
+  Adding one matches the traces recorded since its first day.
+- Moving an address, or choosing another one, ends the commute the day before the chosen
+  date and creates a new one from that date, for this commute only. The validated, refused
+  and manual occurrences since that date go to the new commute. If the old one has no day
+  left, it is removed and all its occurrences are kept.
+- Names and distances change in place. A name is shared by every commute using the address,
+  and a distance also changes the past FMD amounts.
+- Archiving sets the last day: the past still counts. Reactivating removes it and matches
+  the traces recorded since. Deleting also deletes the occurrences.
+
+Addresses are placed on a map or searched with the public IGN geocoder
+(`data.geopf.fr`, France only, no key). The server calls it, so it only gets the text typed, at most
+every 2 seconds per open form.
+
+After each sync, the new or changed traces are matched with every enabled commute of their day:
 
 | Start         | End           | Occurrence                |
 | ------------- | ------------- | ------------------------- |
@@ -105,5 +123,12 @@ stored cells. New zones are those first visited during the selected period.
 Run the request error handling and heatmap tests with Node.js 22:
 
 ```bash
-node --experimental-strip-types --test tests/fetch-api.test.mjs tests/heatmap-cells.test.mjs tests/traces-sync.test.mjs
+node --experimental-strip-types --test tests/fetch-api.test.mjs tests/heatmap-cells.test.mjs tests/traces-sync.test.mjs tests/commutes.test.mjs
+```
+
+The commute rules written in SQL are tested against a PostgreSQL database, **wiped first**,
+whose name must end with `test`:
+
+```bash
+TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/commutes-db.test.mjs
 ```

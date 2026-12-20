@@ -4,7 +4,9 @@ export function Input({
   required,
   type,
   label,
+  max,
   maxLength,
+  min,
   placeholder,
   value,
   onChange,
@@ -12,7 +14,9 @@ export function Input({
   disabled?: boolean;
   id: string;
   label: string;
+  max?: string;
   maxLength?: number;
+  min?: string;
   onChange: (value: string) => void;
   placeholder: string;
   required?: boolean;
@@ -31,7 +35,9 @@ export function Input({
         data-lpignore="true"
         disabled={disabled}
         id={id}
+        max={max}
         maxLength={maxLength}
+        min={min}
         onChange={({ currentTarget: { value } }) => onChange(value)}
         placeholder={placeholder}
         required={required}
