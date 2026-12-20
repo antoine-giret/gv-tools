@@ -137,33 +137,46 @@ const MIGRATIONS: string[] = [
 
 const MIGRATION_LOCK_ID = 727274;
 
+async function getSchemaVersion(client: PoolClient) {
+  const { rows } = await client.query<{ version: number | null }>(
+    'SELECT MAX(version) AS version FROM schema_migrations',
+  );
+
+  return rows[0]?.version ?? 0;
+}
+
+// Every new instance runs this before it serves requests: no lock unless a migration is missing
 async function migrate() {
   const client = await pool.connect();
 
   try {
-    // Serializes concurrent migrations across processes
-    await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_ID]);
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)',
-    );
+    const currentVersion = await getSchemaVersion(client).catch((err: { code?: string }) => {
+      // undefined_table: the database is empty
+      if (err.code === '42P01') return 0;
+      throw err;
+    });
+    if (currentVersion >= MIGRATIONS.length) return;
 
-    const { rows } = await client.query<{ version: number | null }>(
-      'SELECT MAX(version) AS version FROM schema_migrations',
-    );
+    try {
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL lock_timeout = '10s'`);
+      // Serializes concurrent migrations across processes, released with the transaction
+      await client.query('SELECT pg_advisory_xact_lock($1)', [MIGRATION_LOCK_ID]);
+      await client.query(
+        'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)',
+      );
 
-    for (let v = rows[0]?.version ?? 0; v < MIGRATIONS.length; v++) {
-      try {
-        await client.query('BEGIN');
+      // Read again: another process may have migrated while this one waited for the lock
+      for (let v = await getSchemaVersion(client); v < MIGRATIONS.length; v++) {
         await client.query(MIGRATIONS[v] as string);
         await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [v + 1]);
-        await client.query('COMMIT');
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
       }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
     }
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_ID]).catch(() => undefined);
     client.release();
   }
 }
