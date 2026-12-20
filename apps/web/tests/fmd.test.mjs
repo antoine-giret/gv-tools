@@ -5,20 +5,19 @@ import { getCompensation, getCycle, getWeekdays, parseFmdConfig } from '../app/u
 
 const commutesToWork = [{ id: 1, homeToWorkDistance: 10000, workToHomeDistance: 12000 }];
 
-const occurrence = (direction, candidate = false) => ({
+const occurrence = (direction, status = 'validated') => ({
   commuteToWorkId: 1,
   direction,
-  enabled: true,
-  candidate,
+  status,
 });
 
-// Every weekday of January 2026 with a validated outward trip and a candidate return trip
+// Every weekday of January 2026 with a validated outward trip and a potential return trip
 const map = {};
 for (let day = 1; day <= 31; day++) {
   const key = `2026-01-${String(day).padStart(2, '0')}`;
   map[key] = {
     homeToWork: [occurrence('homeToWork')],
-    workToHome: [occurrence('workToHome', true)],
+    workToHome: [occurrence('workToHome', 'potential')],
   };
 }
 
@@ -34,7 +33,7 @@ const config = (overrides) => ({
 });
 
 test('counts validated trips on applicable days only', () => {
-  // January 2026 has 22 weekdays, candidates are not counted
+  // January 2026 has 22 weekdays, potential ones are not counted
   const { period } = getCompensation(config(), '2026-01-01', '2026-01-31', map, commutesToWork);
   assert.equal(period, 22 * 10 * 0.25);
 

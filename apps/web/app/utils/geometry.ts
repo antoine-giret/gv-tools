@@ -1,3 +1,5 @@
+import type { TCommuteToWorkOccurence } from '@repo/models';
+
 const EARTH_RADIUS_M = 6371000;
 
 // Squared distance in meters from p to segment [a, b], on a local flat projection
@@ -15,6 +17,31 @@ function segmentDistanceSq(p: number[], a: number[], b: number[], cosLat: number
   const t = lengthSq ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSq)) : 0;
 
   return (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2;
+}
+
+const COMMUTE_RADIUS_M = 300;
+
+const isNear = (point: number[], address: number[]) =>
+  segmentDistanceSq(point, address, address, Math.cos(((address[1] as number) * Math.PI) / 180)) <=
+  COMMUTE_RADIUS_M ** 2;
+
+export type TCommuteMatch = Pick<TCommuteToWorkOccurence, 'direction' | 'status'>;
+
+// A trip with only its work end near the address is a potential commute. Null when neither end
+// is near the work address, or both (a loop)
+export function matchCommute(
+  start: number[],
+  end: number[],
+  home: number[],
+  work: number[],
+): TCommuteMatch | null {
+  const endsAtWork = isNear(end, work);
+  if (isNear(start, work) === endsAtWork) return null;
+
+  return {
+    direction: endsAtWork ? 'homeToWork' : 'workToHome',
+    status: isNear(endsAtWork ? start : end, home) ? 'validated' : 'potential',
+  };
 }
 
 // Douglas-Peucker: drops the points closer than toleranceM to the simplified line

@@ -4,23 +4,23 @@ import { after } from 'next/server';
 import { fetchGeovelo } from '../api/utils';
 
 import {
+  areCommutesImported,
   deleteConnection,
   deleteTracesExcept,
+  detectCommutes,
   getDueConnections,
   getGeoveloAccount,
-  getPendingCommuteOccurrences,
   getPendingTraces,
   getStoredTraces,
   getTracesSyncedAt,
   getUser,
-  saveCommuteOccurrences,
-  saveCommutes,
+  importCommutes,
   saveTrace,
   setConnectionSynced,
   setTracesSyncedAt,
   setTraceTypes,
-  settlePendingCommuteOccurrence,
   settlePendingTrace,
+  type TCommuteInput,
   type TGeoveloAccount,
   type TTraceType,
   withAdvisoryLock,
@@ -64,7 +64,6 @@ type TOccurrence = {
   direction: 'OUTWARD' | 'RETURN';
   enabled: boolean;
   id: number;
-  manually_created: boolean;
   user_trace: number | null;
 };
 
@@ -264,17 +263,33 @@ async function fetchAllPages<T>(endpoint: string, authorizationToken: string, se
   }
 }
 
-const toDay = (date: Date) => date.toISOString().slice(0, 10);
+// Only when a Geovelo account is first linked: the commutes are managed in the app afterwards
+async function importUserCommutes(account: TGeoveloAccount) {
+  if (await areCommutesImported(account.userId)) return;
 
-// Geovelo detects and updates occurrences afterwards: the recent ones are synced every time
-async function syncUserCommutes(account: TGeoveloAccount, full: boolean) {
-  const userPath = `/v3/users/${encodeURIComponent(account.geoveloId)}`;
-  const trips = await fetchAllPages<TReferenceTrip>(`${userPath}/reference_trips`, account.token);
+  const tripsPath = `/v3/users/${encodeURIComponent(account.geoveloId)}/reference_trips`;
+  const trips = await fetchAllPages<TReferenceTrip>(tripsPath, account.token);
+  const now = Date.now();
+  const createdAt = (await getUser(account.userId))?.createdAt;
+  const search = new URLSearchParams({
+    period: 'custom',
+    date_start: formatDate(new Date(createdAt ?? now - 20 * 365 * DAY_MS)),
+    // Widened by a day to absorb timezones
+    date_end: formatDate(new Date(now + DAY_MS)),
+  });
+  const commutes: TCommuteInput[] = [];
 
-  await saveCommutes(
-    account.userId,
-    trips.map((trip) => ({
-      externalId: `${trip.id}`,
+  for (const trip of trips) {
+    // Disabled trips are not shown: their occurrences are not imported
+    const occurrences = trip.enabled
+      ? await fetchAllPages<TOccurrence>(
+          `${tripsPath}/${trip.id}/occurrences`,
+          account.token,
+          `${search}`,
+        )
+      : [];
+
+    commutes.push({
       home: trip.geo_start,
       homeTitle: trip.geo_start_title,
       work: trip.geo_end,
@@ -282,49 +297,17 @@ async function syncUserCommutes(account: TGeoveloAccount, full: boolean) {
       homeToWorkDistance: trip.distance_in_meters_start_end,
       workToHomeDistance: trip.distance_in_meters_end_start,
       enabled: trip.enabled,
-    })),
-  );
+      occurrences: occurrences.map((occurrence) => ({
+        // shortcut: keeps the day as written by Geovelo, assumed to be local
+        date: occurrence.date.slice(0, 10),
+        direction: occurrence.direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
+        status: !occurrence.enabled ? 'refused' : occurrence.candidate ? 'potential' : 'validated',
+        traceExternalId: occurrence.user_trace === null ? null : `${occurrence.user_trace}`,
+      })),
+    });
+  }
 
-  const now = Date.now();
-  const createdAt = full ? (await getUser(account.userId))?.createdAt : null;
-  const start = new Date(createdAt ? createdAt : now - (full ? 20 * 365 : 30) * DAY_MS);
-  // Widened by a day to absorb timezones
-  const end = new Date(now + DAY_MS);
-
-  // Disabled trips are not shown: their occurrences are not synced
-  for (const trip of trips.filter(({ enabled }) => enabled))
-    await syncCommuteOccurrences(account, `${trip.id}`, start, end);
-}
-
-// Replaces the occurrences of the commute between the two dates, both days included
-export async function syncCommuteOccurrences(
-  account: TGeoveloAccount,
-  commuteExternalId: string,
-  start: Date,
-  end: Date,
-) {
-  const occurrences = await fetchAllPages<TOccurrence>(
-    `/v3/users/${encodeURIComponent(account.geoveloId)}/reference_trips/${commuteExternalId}/occurrences`,
-    account.token,
-    `${new URLSearchParams({ period: 'custom', date_start: formatDate(start), date_end: formatDate(end) })}`,
-  );
-
-  await saveCommuteOccurrences(
-    account.userId,
-    commuteExternalId,
-    toDay(start),
-    toDay(end),
-    occurrences.map((occurrence) => ({
-      externalId: `${occurrence.id}`,
-      // shortcut: keeps the day as written by Geovelo, assumed to be local
-      date: occurrence.date.slice(0, 10),
-      direction: occurrence.direction === 'OUTWARD' ? 'homeToWork' : 'workToHome',
-      enabled: occurrence.enabled,
-      candidate: occurrence.candidate,
-      manual: occurrence.manually_created,
-      traceExternalId: occurrence.user_trace === null ? null : `${occurrence.user_trace}`,
-    })),
-  );
+  await importCommutes(account.userId, commutes);
 }
 
 async function writeGeovelo(endpoint: string, token: string, method: string, body?: object) {
@@ -352,22 +335,17 @@ async function pushChange(write: () => Promise<void>, settle: () => Promise<void
     if (err instanceof GeoveloSyncError && err.status === 401) throw err;
     if (!(err instanceof GeoveloSyncError && err.status === 404)) {
       console.error('Pending change not sent to Geovelo', err);
-      return false;
+      return;
     }
   }
   await settle();
-
-  return true;
 }
 
 // Sends the changes made in the app, before the sync reads Geovelo back
 async function pushPendingChanges(account: TGeoveloAccount) {
   const { userId, token } = account;
-  const userPath = (version: string) =>
-    `/${version}/users/${encodeURIComponent(account.geoveloId)}`;
-
   for (const trace of await getPendingTraces(userId)) {
-    const url = `${userPath('v6')}/traces/${trace.externalId}`;
+    const url = `/v6/users/${encodeURIComponent(account.geoveloId)}/traces/${trace.externalId}`;
 
     await pushChange(
       () =>
@@ -380,50 +358,13 @@ async function pushPendingChanges(account: TGeoveloAccount) {
       () => settlePendingTrace(trace.id, trace.pendingAt),
     );
   }
-
-  for (const occurrence of await getPendingCommuteOccurrences(userId)) {
-    const tripPath = `${userPath('v3')}/reference_trips/${occurrence.commuteExternalId}`;
-    const url = `${tripPath}/occurrences/${occurrence.externalId}`;
-
-    const pushed = await pushChange(
-      async () => {
-        // v4, the v3 create endpoint answers permission_denied
-        if (occurrence.externalId === null)
-          await writeGeovelo(`${userPath('v4')}/user_reference_trip_occurrences`, token, 'POST', {
-            user_reference_trip: Number(occurrence.commuteExternalId),
-            date: occurrence.date,
-            direction: occurrence.direction === 'homeToWork' ? 'OUTWARD' : 'RETURN',
-            enabled: true,
-          });
-        // Detected occurrences are only invalidated: Geovelo keeps them, disabled. Manual
-        // ones are deleted, or they would come back as suggestions
-        else if (!occurrence.enabled && occurrence.manual) await writeGeovelo(url, token, 'DELETE');
-        else if (!occurrence.enabled) await writeGeovelo(url, token, 'PUT', { enabled: false });
-        else {
-          await writeGeovelo(url, token, 'PUT', { enabled: true });
-          // A suggestion is confirmed on its trace
-          if (occurrence.traceExternalId && !occurrence.manual)
-            await writeGeovelo(
-              `${userPath('v6')}/traces/${occurrence.traceExternalId}`,
-              token,
-              'PATCH',
-              { commuting_status: 'COMMUTING' },
-            );
-        }
-      },
-      () => settlePendingCommuteOccurrence(occurrence.id, occurrence.pendingAt),
-    );
-
-    // Geovelo may change other occurrences of the day: read it back
-    const day = new Date(`${occurrence.date}T00:00:00Z`);
-    if (pushed) await syncCommuteOccurrences(account, occurrence.commuteExternalId, day, day);
-  }
 }
 
 async function syncUser(account: TGeoveloAccount, full: boolean) {
   await pushPendingChanges(account);
   const syncedAt = await syncUserTraces(account, full);
-  await syncUserCommutes(account, full);
+  await importUserCommutes(account);
+  await detectCommutes(account.userId);
   await setConnectionSynced(account.userId, full);
 
   return syncedAt;

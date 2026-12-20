@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { setCommuteOccurrenceEnabled } from '../../../../../utils/db';
-import { syncInBackground } from '../../../../../utils/traces-sync';
 import { unauthorized } from '../../../../utils';
 
-// Validates ({ enabled: true }) or invalidates ({ enabled: false }) a commute, sent to Geovelo
-// by the sync
+// Validates ({ enabled: true }) or invalidates ({ enabled: false }) a commute
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; occurrenceId: string }> },
@@ -20,7 +18,6 @@ export async function PATCH(
 
   const updated = await setCommuteOccurrenceEnabled(id, Number(occurrenceId), body.enabled);
   if (!updated) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
-  syncInBackground(id);
 
   return new NextResponse(null, { status: 204 });
 }

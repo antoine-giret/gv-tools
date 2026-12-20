@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { addCommuteOccurrence, getCommuteOccurrences } from '../../../../utils/db';
 import { dayRegex } from '../../../../utils/fmd';
-import { syncInBackground } from '../../../../utils/traces-sync';
 import { parseBounds, unauthorized } from '../../../utils';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +15,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json(await getCommuteOccurrences(id, bounds.startDate, bounds.endDate));
 }
 
-// Adds a commute on a day without any detected trip, sent to Geovelo by the sync
+// Adds a commute on a day without any detected trip
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const error = await unauthorized(request, id);
@@ -39,7 +38,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     direction,
   });
   if (!created) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
-  syncInBackground(id);
 
   return new NextResponse(null, { status: 204 });
 }

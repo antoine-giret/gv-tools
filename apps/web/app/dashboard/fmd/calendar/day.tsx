@@ -7,14 +7,15 @@ export type TDirection = TCommuteToWorkOccurence['direction'];
 
 export type TCommuteStatus = 'validated' | 'manual' | 'candidate' | 'missing';
 
-export function isValidated({ enabled, candidate }: TCommuteToWorkOccurence) {
-  return enabled && !candidate;
+export function isValidated({ status }: TCommuteToWorkOccurence) {
+  return status === 'validated';
 }
 
-// Candidate and disabled occurrences are both suggestions the user can add
+// Potential and refused occurrences are both suggestions the user can add
 export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): TCommuteStatus {
   const validated = occurrences.filter(isValidated);
-  if (validated.length > 0) return validated.every(({ manual }) => manual) ? 'manual' : 'validated';
+  if (validated.length > 0)
+    return validated.every(({ userTraceId }) => !userTraceId) ? 'manual' : 'validated';
 
   return occurrences.length > 0 ? 'candidate' : 'missing';
 }

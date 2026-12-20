@@ -169,10 +169,8 @@ function Occurrence({
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-4">
       {title && <span className="text-sm font-semibold text-muted">{title}</span>}
-      {occurrence.manual ? (
+      {!occurrence.userTraceId ? (
         <p className="text-sm text-muted">Trajet ajouté manuellement</p>
-      ) : !occurrence.userTraceId ? (
-        <p className="text-sm text-muted">Pas de trace associée</p>
       ) : isLoading || !trace ? (
         <>
           <Skeleton size="sm" variant="text" width="w-1/2" />
@@ -207,11 +205,11 @@ function formatTimes(start: string | null, end: string | null) {
 
 // Validated trips can be deleted, suggestions added
 function ActionButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
-  if (isValidated(occurrence)) return <DeleteButton occurrence={occurrence} />;
-  // A candidate is confirmed on its trace: without one there is nothing to update
-  if (occurrence.enabled && !occurrence.userTraceId) return <span />;
-
-  return <AddButton occurrence={occurrence} />;
+  return isValidated(occurrence) ? (
+    <DeleteButton occurrence={occurrence} />
+  ) : (
+    <AddButton occurrence={occurrence} />
+  );
 }
 
 function AddButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {

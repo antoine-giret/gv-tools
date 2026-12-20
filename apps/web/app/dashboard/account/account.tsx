@@ -110,7 +110,7 @@ function GeoveloConnection({ user }: { user: TUser }) {
 
   return (
     <Connection
-      description="Vos traces et trajets domicile-travail sont synchronisés avec Geovelo."
+      description="Vos traces sont synchronisées avec Geovelo. Vos trajets domicile-travail sont importés une seule fois, puis gérés ici."
       linked={user.geoveloLinked}
       name="Geovelo"
     >

@@ -72,11 +72,11 @@ type TOccurrencesData = ReturnType<typeof useCommutesToWorkOccurrences>['data'];
 // Occurrences by day and direction, the ones the calendar shows first
 export function toOccurrencesMap(data: TOccurrencesData): TCommuteToWorkOccurencesMap | undefined {
   return data?.reduce<TCommuteToWorkOccurencesMap>((res, { date: day, ...occurrence }) => {
-    const { direction, enabled, candidate } = occurrence;
+    const { direction, status } = occurrence;
     const value: TCommuteToWorkOccurence = {
       ...occurrence,
       date: new Date(day),
-      order: enabled ? (candidate ? 2 : 1) : 3,
+      order: { validated: 1, potential: 2, refused: 3 }[status],
     };
 
     res[day] ??= { homeToWork: [], workToHome: [] };
