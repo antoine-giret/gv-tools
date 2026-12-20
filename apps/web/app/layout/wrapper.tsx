@@ -20,7 +20,7 @@ export async function Wrapper({
 
   return (
     <Providers sessionUserId={userId ?? undefined}>
-      <div className="relative min-h-screen flex flex-col overflow-hidden">
+      <div className="relative min-h-screen flex flex-col overflow-clip">
         <Header />
         {children}
         <Footer />

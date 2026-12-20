@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BicycleIcon,
   ChartBarIcon,
   CurrencyEurIcon,
   LinkIcon,
@@ -18,6 +19,7 @@ const navItems = [
   { Icon: ChartBarIcon, key: 'stats', label: 'Stats', path: '/dashboard/stats' },
   { Icon: PathIcon, key: 'traces', label: 'Traces', path: '/dashboard/traces' },
   { Icon: MapTrifoldIcon, key: 'heatmap', label: 'Heatmap', path: '/dashboard/heatmap' },
+  { Icon: BicycleIcon, key: 'trips', label: 'Voyages', path: '/dashboard/trips' },
   { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
 ];
 
@@ -28,13 +30,14 @@ export default function DashboardLayout({
 }>) {
   const pathname = usePathname();
   const { signedInUser } = useContext(UserContext);
-  // Signed up with Google and never linked Geovelo: only the FMD can be filled in by hand
+  // Signed up with Google and never linked Geovelo: only the trips and the FMD can be filled in
+  // by hand
   const withoutData =
     signedInUser?.geoveloId === null &&
-    !['/dashboard/account', '/dashboard/fmd'].includes(pathname);
+    !['/dashboard/account', '/dashboard/fmd', '/dashboard/trips'].includes(pathname);
 
-  // A trace page shows its own header instead of the navigation
-  if (/^\/dashboard\/traces\/[^/]+$/.test(pathname))
+  // A trace or trip page shows its own header instead of the navigation
+  if (/^\/dashboard\/(traces|trips)\/[^/]+$/.test(pathname))
     return <div className="flex min-w-0 grow flex-col">{children}</div>;
 
   return (

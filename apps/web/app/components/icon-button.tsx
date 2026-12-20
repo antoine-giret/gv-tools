@@ -23,7 +23,7 @@ export function IconButton({
   }
 
   return (
-    <button className={className} disabled={disabled} {...props} {...ariaProps}>
+    <button className={className} disabled={disabled} type="button" {...props} {...ariaProps}>
       <Icon className={iconClassName} />
     </button>
   );
