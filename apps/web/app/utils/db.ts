@@ -7,6 +7,7 @@ import type { TAddressInput, TCommuteSave } from './commutes';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
 import { isNear, matchCommute, type TCommuteMatch } from './geometry';
 import { decryptToken, encryptToken } from './token-crypto';
+import type { TStageInput, TTrip, TTripInput } from './trips';
 
 const globalForPg = globalThis as unknown as { pgPool?: Pool; pgMigration?: Promise<void> };
 
@@ -188,6 +189,35 @@ const MIGRATIONS: string[] = [
   // First and last day of a commute, null when unbounded. An ended one is archived
   `ALTER TABLE commutes ADD COLUMN "startDate" DATE, ADD COLUMN "endDate" DATE,
      ADD CHECK ("startDate" <= "endDate");`,
+  // The dates and figures of a stage are only typed when it has no trace. A trace belongs to
+  // one stage at most
+  `CREATE TABLE trips (
+     id SERIAL PRIMARY KEY,
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     title TEXT NOT NULL,
+     color TEXT NOT NULL,
+     description TEXT NOT NULL
+   );
+   CREATE INDEX trips_user ON trips ("userId");
+   CREATE TABLE trip_stages (
+     id SERIAL PRIMARY KEY,
+     "tripId" INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+     position INTEGER NOT NULL,
+     departure TEXT NOT NULL,
+     arrival TEXT NOT NULL,
+     description TEXT NOT NULL,
+     "startDate" DATE,
+     "endDate" DATE,
+     distance DOUBLE PRECISION,
+     CHECK ("startDate" <= "endDate")
+   );
+   CREATE INDEX trip_stages_trip ON trip_stages ("tripId");
+   CREATE TABLE trip_stage_traces (
+     "traceId" INTEGER PRIMARY KEY REFERENCES traces(id) ON DELETE CASCADE,
+     "stageId" INTEGER NOT NULL REFERENCES trip_stages(id) ON DELETE CASCADE,
+     position INTEGER NOT NULL
+   );
+   CREATE INDEX trip_stage_traces_stage ON trip_stage_traces ("stageId");`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -423,8 +453,8 @@ export async function replaceLegacyProfilePicture(
   );
 }
 
-// Moves what a user without Geovelo data has (its FMD configs, commutes and Google sign-in)
-// to another user, then deletes it
+// Moves what a user without Geovelo data has (its FMD configs, commutes, trips and Google
+// sign-in) to another user, then deletes it
 export async function mergeUserInto(fromId: string, intoId: string) {
   await transaction(async (client) => {
     await lockCommutes(client, intoId);
@@ -433,6 +463,7 @@ export async function mergeUserInto(fromId: string, intoId: string) {
       fromId,
       intoId,
     ]);
+    await client.query('UPDATE trips SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
     await client.query('UPDATE addresses SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
     const { rows: commutes } = await client.query<{ startDate: string | null }>(
       `UPDATE commutes SET "userId" = $2 WHERE "userId" = $1
@@ -1017,12 +1048,14 @@ export async function updateTrace(
   );
 }
 
-// Hidden at once, with its heatmap cells. Removed once deleted on Geovelo
+// Hidden at once, without its heatmap cells and its trip stage. Removed once deleted on Geovelo
 export async function deleteTrace(userId: string, traceId: number) {
   await query(
     `WITH deleted AS (
        UPDATE traces SET "deletedAt" = now(), "pendingAt" = now()
        WHERE "userId" = $1 AND id = $2 RETURNING id
+     ), unlinked AS (
+       DELETE FROM trip_stage_traces WHERE "traceId" IN (SELECT id FROM deleted)
      )
      DELETE FROM user_h3_cells WHERE "traceId" IN (SELECT id FROM deleted)`,
     [userId, traceId],
@@ -1434,5 +1467,134 @@ export async function deleteFmdConfig(userId: string, configId: number) {
     `DELETE FROM fmd_configs USING users
      WHERE fmd_configs.id = $2 AND users.id = fmd_configs."userId" AND users.id = $1`,
     [userId, configId],
+  );
+}
+
+// With their stages and traces, both in the order set by the user
+// shortcut: every geometry is sent at once, load them per trip if the page gets slow
+export async function getTrips(userId: string) {
+  const { rows } = await query<TTrip>(
+    `SELECT id, title, color, description, COALESCE((
+       SELECT json_agg(json_build_object(
+         'id', stages.id, 'departure', departure, 'arrival', arrival,
+         'description', stages.description, 'startDate', "startDate", 'endDate', "endDate",
+         'distance', distance,
+         'traces', COALESCE((
+           SELECT json_agg(to_json(stage_traces) ORDER BY position) FROM (
+             SELECT ${TRACE_COLUMNS}, links.position
+             FROM trip_stage_traces AS links JOIN traces ON traces.id = links."traceId"
+             WHERE links."stageId" = stages.id
+           ) AS stage_traces
+         ), '[]'::json)
+       ) ORDER BY stages.position, stages.id)
+       FROM trip_stages AS stages WHERE stages."tripId" = trips.id
+     ), '[]'::json) AS stages
+     FROM trips WHERE "userId" = $1`,
+    [userId],
+  );
+
+  return rows;
+}
+
+export async function addTrip(userId: string, { title, color, description }: TTripInput) {
+  const { rows } = await query<{ id: number }>(
+    `INSERT INTO trips ("userId", title, color, description) VALUES ($1, $2, $3, $4)
+     RETURNING id`,
+    [userId, title, color, description],
+  );
+
+  return rows[0] as { id: number };
+}
+
+export async function updateTrip(
+  userId: string,
+  tripId: number,
+  { title, color, description }: TTripInput,
+) {
+  const { rowCount } = await query(
+    `UPDATE trips SET title = $3, color = $4, description = $5 WHERE "userId" = $1 AND id = $2`,
+    [userId, tripId, title, color, description],
+  );
+
+  return rowCount === 1;
+}
+
+// Never deletes the traces, only their link to the stages
+export async function deleteTrip(userId: string, tripId: number) {
+  await query('DELETE FROM trips WHERE "userId" = $1 AND id = $2', [userId, tripId]);
+}
+
+// Adds the stage at the end of the trip, or replaces the one with that id
+export async function saveStage(
+  userId: string,
+  tripId: number,
+  stageId: number | null,
+  { traceIds, ...stage }: TStageInput,
+): Promise<'saved' | 'not_found' | 'unavailable_trace'> {
+  return transaction(async (client) => {
+    // Serializes the saves of a user, so that two stages cannot take the same trace
+    await client.query('SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
+    const { rowCount: available } = await client.query(
+      `SELECT 1 FROM traces LEFT JOIN trip_stage_traces AS links ON links."traceId" = traces.id
+       WHERE "userId" = $1 AND id = ANY($2::int[]) AND "deletedAt" IS NULL
+         AND (links."stageId" IS NULL OR links."stageId" = $3)`,
+      [userId, traceIds, stageId],
+    );
+    if (available !== traceIds.length) return 'unavailable_trace';
+
+    const values = [
+      userId,
+      tripId,
+      stage.departure,
+      stage.arrival,
+      stage.description,
+      stage.startDate,
+      stage.endDate,
+      stage.distance,
+    ];
+    const { rows } = await client.query<{ id: number }>(
+      stageId === null
+        ? `INSERT INTO trip_stages ("tripId", position, departure, arrival, description,
+             "startDate", "endDate", distance)
+           SELECT id, (SELECT COALESCE(max(position), 0) + 1 FROM trip_stages WHERE "tripId" = $2),
+             $3, $4, $5, $6, $7, $8
+           FROM trips WHERE "userId" = $1 AND id = $2
+           RETURNING id`
+        : `UPDATE trip_stages SET departure = $3, arrival = $4, description = $5,
+             "startDate" = $6, "endDate" = $7, distance = $8
+           FROM trips
+           WHERE trips.id = "tripId" AND "userId" = $1 AND trips.id = $2 AND trip_stages.id = $9
+           RETURNING trip_stages.id`,
+      stageId === null ? values : [...values, stageId],
+    );
+    if (!rows[0]) return 'not_found';
+
+    await client.query('DELETE FROM trip_stage_traces WHERE "stageId" = $1', [rows[0].id]);
+    await client.query(
+      `INSERT INTO trip_stage_traces ("stageId", "traceId", position)
+       SELECT $1, "traceId", position
+       FROM unnest($2::int[]) WITH ORDINALITY AS ids("traceId", position)`,
+      [rows[0].id, traceIds],
+    );
+
+    return 'saved';
+  });
+}
+
+// A stage added meanwhile, missing from the list, goes last
+export async function sortStages(userId: string, tripId: number, stageIds: number[]) {
+  await query(
+    `UPDATE trip_stages
+     SET position = COALESCE(array_position($3::int[], trip_stages.id), cardinality($3::int[]) + 1)
+     FROM trips WHERE trips.id = "tripId" AND "userId" = $1 AND trips.id = $2`,
+    [userId, tripId, stageIds],
+  );
+}
+
+export async function deleteStage(userId: string, tripId: number, stageId: number) {
+  await query(
+    `DELETE FROM trip_stages USING trips
+     WHERE trips.id = "tripId" AND "userId" = $1 AND trips.id = $2 AND trip_stages.id = $3`,
+    [userId, tripId, stageId],
   );
 }
