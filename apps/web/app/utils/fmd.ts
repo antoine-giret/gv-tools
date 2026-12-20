@@ -67,12 +67,9 @@ export const findConfig = (configs: TFmdConfig[] | undefined, key: string) =>
 export const getWeekdays = (configs: TFmdConfig[] | undefined, key: string) =>
   findConfig(configs, key)?.weekdays ?? defaultWeekdays;
 
-// The first enabled occurrence is the one the calendar shows
-export function getValidatedOccurrence(occurrences: TCommuteToWorkOccurence[]) {
-  const occurrence = occurrences.find(({ enabled }) => enabled);
-
-  return occurrence && !occurrence.candidate ? occurrence : undefined;
-}
+// At most one per day and direction: the first one, as several traces or commutes may match
+export const getValidatedOccurrence = (occurrences: TCommuteToWorkOccurence[]) =>
+  occurrences.find(({ status }) => status === 'validated');
 
 function addYears(key: string, years: number) {
   const date = fromDayKey(key);

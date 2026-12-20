@@ -9,14 +9,13 @@ export type TCommuteToWork = {
 };
 
 export type TCommuteToWorkOccurence = {
-  candidate: boolean;
   commuteToWorkId: number;
   direction: 'homeToWork' | 'workToHome';
   date: Date;
-  enabled: boolean;
   id: number;
-  manual: boolean;
   order: number;
+  status: 'validated' | 'potential' | 'refused';
+  // Null when added manually
   userTraceId: number | null;
 };
 

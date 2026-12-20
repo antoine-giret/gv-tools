@@ -65,17 +65,35 @@ it, Geovelo shows as unlinked until it is linked again.
 
 ## Traces sync
 
-The server syncs the Geovelo traces, commutes and commute occurrences into the
-database every hour for users signed in during the last 30 days, and lists all of
-them once a day to drop what was deleted on Geovelo. It uses the stored Geovelo
-token.
+The server syncs the Geovelo traces into the database every hour for users signed in
+during the last 30 days, and lists all of them once a day to drop what was deleted on
+Geovelo. It uses the stored Geovelo token.
 
 The stats, the traces shown on the heatmap and the commutes are read from the
-database. Changes made in the app (trace title, type or
-deletion, commute occurrences) are saved in the database first and marked as
-pending: the sync sends them to Geovelo before reading it back, and never
+database. Changes made to the traces in the app (title, type or deletion) are saved in
+the database first and marked as pending: the sync sends them to Geovelo before reading it back, and never
 overwrites a pending change. A change is sent right away when Geovelo is linked,
 dropped when Geovelo answers 404, and retried at the next sync on other errors. Stats are grouped by day in the Europe/Paris time zone.
+
+## Commutes
+
+The home and work addresses, the commutes and their occurrences are imported from
+Geovelo once, by the first sync after an account is linked. They then only live in the
+database: changes are neither read from nor sent to Geovelo.
+
+After each sync, the new or changed traces are matched with every enabled commute:
+
+| Start         | End           | Occurrence                |
+| ------------- | ------------- | ------------------------- |
+| near home     | near work     | `homeToWork`, `validated` |
+| near work     | near home     | `workToHome`, `validated` |
+| anywhere else | near work     | `homeToWork`, `potential` |
+| near work     | anywhere else | `workToHome`, `potential` |
+
+"Near" means within 300 m. Loops from work to work are ignored. Only validated
+occurrences count for the FMD, at most one per day and direction. A refused
+occurrence is kept so that it is not detected again. An occurrence without a trace
+was added manually.
 
 ## Heatmap
 
