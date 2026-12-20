@@ -85,7 +85,7 @@ export function Calendar({
         ))}
         {days.map((day) => (
           <Day
-            canAdd={day.key <= todayKey}
+            canAdd={day.key <= todayKey && !!commutesToWork?.length}
             commuteToWorkOccurrencesMap={
               commuteToWorkOccurrencesMap
                 ? commuteToWorkOccurrencesMap[day.key] || { homeToWork: [], workToHome: [] }

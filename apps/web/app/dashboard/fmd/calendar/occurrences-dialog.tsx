@@ -90,7 +90,15 @@ export function AddOccurrenceDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { signedInUser } = useContext(UserContext);
-  const [commuteToWorkId, setCommuteToWorkId] = useState(commutesToWork[0]?.id);
+  // The commute in use that day, if any
+  const [commuteToWorkId, setCommuteToWorkId] = useState(
+    (
+      commutesToWork.find(
+        ({ startDate, endDate }) =>
+          (!startDate || startDate <= dateKey) && (!endDate || dateKey <= endDate),
+      ) ?? commutesToWork[0]
+    )?.id,
+  );
   const { mutate: create, isPending, isError } = useCreateOccurrence(signedInUser);
 
   // Mounted only while open

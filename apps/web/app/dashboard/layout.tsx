@@ -28,8 +28,10 @@ export default function DashboardLayout({
 }>) {
   const pathname = usePathname();
   const { signedInUser } = useContext(UserContext);
-  // Signed up with Google and never linked Geovelo: no data to show anywhere
-  const withoutData = signedInUser?.geoveloId === null && pathname !== '/dashboard/account';
+  // Signed up with Google and never linked Geovelo: only the FMD can be filled in by hand
+  const withoutData =
+    signedInUser?.geoveloId === null &&
+    !['/dashboard/account', '/dashboard/fmd'].includes(pathname);
 
   // A trace page shows its own header instead of the navigation
   if (/^\/dashboard\/traces\/[^/]+$/.test(pathname))

@@ -1,11 +1,14 @@
-export type TPoint = GeoJSON.Feature<GeoJSON.Point, { title: string }>;
+export type TPoint = GeoJSON.Feature<GeoJSON.Point, { id: number; title: string | null }>;
 
 export type TCommuteToWork = {
   id: number;
   home: TPoint;
-  homeToWorkDistance: number;
+  homeToWorkDistance: number | null;
   work: TPoint;
-  workToHomeDistance: number;
+  workToHomeDistance: number | null;
+  // First and last day (YYYY-MM-DD), null when unbounded. An ended commute is archived
+  startDate: string | null;
+  endDate: string | null;
 };
 
 export type TCommuteToWorkOccurence = {
