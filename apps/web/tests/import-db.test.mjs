@@ -1,0 +1,145 @@
+// The rules written in SQL, run against a database that is wiped first:
+// TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { after, beforeEach, test } from 'node:test';
+
+const url = process.env.TEST_DATABASE_URL;
+const options = { skip: !url && 'TEST_DATABASE_URL is not set' };
+
+let db;
+let pool;
+
+if (url) {
+  assert.match(url, /test$/, 'The name of a database that can be wiped ends with test');
+  process.env.DATABASE_URL = url;
+  // The app imports its files without their extension
+  registerHooks({
+    resolve: (specifier, context, next) =>
+      next(
+        context.parentURL?.includes('/app/utils/') && /^\.\/[^.]+$/.test(specifier)
+          ? `${specifier}.ts`
+          : specifier,
+        context,
+      ),
+  });
+  db = await import('../app/utils/db.ts');
+  await db.ready();
+  pool = globalThis.pgPool;
+}
+
+after(() => pool?.end());
+
+let userId;
+
+beforeEach(async () => {
+  if (!url) return;
+  await pool.query('TRUNCATE users CASCADE');
+  userId = await db.createUser('test', null);
+});
+
+const home = { type: 'Point', coordinates: [2.35, 48.85] };
+const work = { type: 'Point', coordinates: [2.4, 48.87] };
+
+// A trace from home to work, between two times of 2026-07-13
+const importTrace = (start, end, user = userId) =>
+  db.importTrace(
+    user,
+    {
+      title: null,
+      type: 'other',
+      startedAt: `2026-07-13T${start}:00Z`,
+      endedAt: `2026-07-13T${end}:00Z`,
+      distance: 5000,
+      duration: 1200,
+      geometry: { type: 'LineString', coordinates: [home.coordinates, work.coordinates] },
+      points: [[[2.35, 48.85, null, 1]]],
+    },
+    ['881fb46625fffff'],
+  );
+
+const addGeoveloTrace = async (start, duration) =>
+  (
+    await pool.query(
+      `INSERT INTO traces ("userId", source, "externalId", "startedAt", duration)
+       VALUES ($1, 'geovelo', '1', $2, $3) RETURNING id`,
+      [userId, `2026-07-13T${start}:00Z`, duration],
+    )
+  ).rows[0].id;
+
+const count = async (table) =>
+  (await pool.query(`SELECT count(*)::int AS count FROM ${table}`)).rows[0].count;
+
+const addCommute = (user = userId) =>
+  pool.query(
+    `WITH home AS (INSERT INTO addresses ("userId", type, point) VALUES ($1, 'home', $2) RETURNING id),
+       work AS (INSERT INTO addresses ("userId", type, point) VALUES ($1, 'work', $3) RETURNING id)
+     INSERT INTO commutes ("userId", source, "homeAddressId", "workAddressId", enabled)
+     SELECT $1, 'app', home.id, work.id, true FROM home, work`,
+    [user, home, work],
+  );
+
+test('the same trace sent twice at once is stored once', options, async () => {
+  const results = await Promise.all([importTrace('08:00', '08:30'), importTrace('08:00', '08:30')]);
+
+  assert.deepEqual(results.map(({ created }) => created).sort(), [false, true]);
+  assert.equal(results[0].id, results[1].id);
+  assert.equal(await count('traces'), 1);
+});
+
+test(
+  'a trace mostly covered by a Geovelo one is refused, the next ones are not',
+  options,
+  async () => {
+    // No end: 08:00 to 08:30 from its duration
+    const id = await addGeoveloTrace('08:00', 1800);
+
+    assert.deepEqual(await importTrace('08:10', '08:35'), { id, created: false });
+    assert.deepEqual(await importTrace('07:00', '10:00'), { id, created: false });
+    assert.equal((await importTrace('08:25', '08:55')).created, true);
+    assert.equal((await importTrace('09:00', '09:30')).created, true);
+
+    const other = await db.createUser('other', null);
+    assert.equal((await importTrace('08:00', '08:30', other)).created, true);
+  },
+);
+
+test('an imported trace is removed at once and can be imported again', options, async () => {
+  const { id } = await importTrace('08:00', '08:30');
+  assert.deepEqual(await db.getH3Cells(userId), ['881fb46625fffff']);
+  await db.updateTrace(userId, id, { title: 'Travail', type: 'commute' });
+  assert.deepEqual(await db.getPendingTraces(userId), []);
+
+  await db.deleteTrace(await db.createUser('other', null), id);
+  assert.equal(await count('traces'), 1);
+  await db.deleteTrace(userId, id);
+  assert.equal(await count('traces'), 0);
+  assert.equal(await count('user_h3_cells'), 0);
+  assert.equal((await importTrace('08:00', '08:30')).created, true);
+});
+
+test('a deleted Geovelo trace still waits to be deleted there', options, async () => {
+  const id = await addGeoveloTrace('08:00', 1800);
+  await db.deleteTrace(userId, id);
+
+  assert.equal((await db.getPendingTraces(userId))[0].deleted, true);
+});
+
+test('an import is matched with the commutes', options, async () => {
+  await addCommute();
+  await importTrace('08:00', '08:30');
+  const { rows } = await pool.query('SELECT direction, status FROM commute_occurrences');
+
+  assert.deepEqual(rows, [{ direction: 'homeToWork', status: 'validated' }]);
+});
+
+test('merged users keep their imported traces, matched with the commutes', options, async () => {
+  const into = await db.createUser('into', null);
+  await addCommute(into);
+  const { id } = await importTrace('08:00', '08:30');
+  await db.mergeUserInto(userId, into);
+
+  assert.ok(await db.getTrace(into, id));
+  assert.equal((await db.getH3Cells(into)).length, 1);
+  assert.equal(await count('commute_occurrences'), 1);
+});
