@@ -1,0 +1,39 @@
+# App Android
+
+Coquille [Capacitor](https://capacitorjs.com/docs/android) qui affiche https://www.monactivitevelo.fr. Elle ne contient aucun écran : un déploiement du site met l'app à jour. Il ne faut refaire l'APK que si `apps/mobile` change.
+
+## Prérequis
+
+Java 21 et le SDK Android :
+
+```bash
+brew install --cask android-commandlinetools
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0"
+echo "sdk.dir=/opt/homebrew/share/android-commandlinetools" > apps/mobile/android/local.properties
+```
+
+## Construire et installer l'APK
+
+```bash
+yarn workspace mobile apk
+```
+
+L'APK est dans `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. Le copier sur le téléphone et l'ouvrir, ou l'installer par USB (débogage USB activé) :
+
+```bash
+adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Il est signé par la clé de debug du Mac (`~/.android/debug.keystore`). Un APK signé par une autre clé ne s'installe qu'après avoir désinstallé l'app.
+
+## Développement
+
+`CAP_SERVER_URL` remplace l'adresse du site. `10.0.2.2` est le Mac vu depuis l'émulateur :
+
+```bash
+CAP_SERVER_URL=http://10.0.2.2:3000 yarn workspace mobile apk
+```
+
+## Connexion
+
+Google refuse les WebView. Les pages extérieures au site s'ouvrent donc dans le navigateur (`SignInPlugin.java`), qui revient dans l'app par `fr.monactivitevelo://login?code=…`. Le code expire après 1 minute et ne sert qu'à l'app qui a lancé la connexion : voir `apps/web/app/utils/app-sign-in.ts`.

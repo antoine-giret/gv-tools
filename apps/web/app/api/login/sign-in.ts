@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { after, NextRequest, NextResponse } from 'next/server';
 
+import { createAppCode, getChallenge } from '../../utils/app-sign-in';
 import { downloadAvatar } from '../../utils/avatar';
 import { LOGIN_PENDING_COOKIE, SESSION_COOKIE } from '../../utils/cookies';
 import {
@@ -19,6 +20,7 @@ import {
   saveConnection,
   SESSION_MAX_AGE_SECONDS,
 } from '../../utils/db';
+import { isNativeApp } from '../../utils/native-app';
 import { syncTraces } from '../../utils/traces-sync';
 
 const LOGIN_PENDING_MAX_AGE_SECONDS = 10 * 60;
@@ -31,8 +33,12 @@ export function frontendUrl(path: string, request: NextRequest) {
 type TPending = { nonce: string; link: boolean; keepPrevious: boolean | null };
 
 // Redirects to the provider. ?mode=link links it to the signed-in user, ?previous=keep|delete
-// says what to do with the data of another Geovelo account linked before
-export function startSignIn(request: NextRequest, providerUrl: (nonce: string) => URL) {
+// says what to do with the data of another Geovelo account linked before.
+// The Android app opens the provider in the browser, which then gets the challenge
+export function startSignIn(
+  request: NextRequest,
+  providerUrl: (nonce: string, challenge: string | null) => URL,
+) {
   const { searchParams } = request.nextUrl;
   const previous = searchParams.get('previous');
   const pending: TPending = {
@@ -41,7 +47,12 @@ export function startSignIn(request: NextRequest, providerUrl: (nonce: string) =
     keepPrevious: previous === 'keep' ? true : previous === 'delete' ? false : null,
   };
 
-  const response = NextResponse.redirect(providerUrl(pending.nonce));
+  const response = NextResponse.redirect(
+    providerUrl(
+      pending.nonce,
+      isNativeApp(request.headers.get('user-agent') ?? '') ? getChallenge(pending.nonce) : null,
+    ),
+  );
   // Sent back on the top-level redirect from the provider thanks to sameSite lax
   response.cookies.set(LOGIN_PENDING_COOKIE, JSON.stringify(pending), {
     httpOnly: true,
@@ -192,4 +203,56 @@ export async function finishSignIn(
   response.cookies.delete({ name: LOGIN_PENDING_COOKIE, path: '/api/login' });
 
   return response;
+}
+
+export async function completeSignIn(
+  request: NextRequest,
+  pending: TPending | null,
+  identity: TIdentity | null,
+) {
+  if (!pending || !identity) {
+    const response = NextResponse.redirect(
+      frontendUrl(
+        pending?.link ? '/dashboard/account?error=failed' : '/login?error=failed',
+        request,
+      ),
+    );
+    response.cookies.delete({ name: LOGIN_PENDING_COOKIE, path: '/api/login' });
+
+    return response;
+  }
+
+  const currentUserId = await getCurrentUserId(request, pending);
+
+  return finishSignIn(
+    request,
+    await resolveSignIn(identity, currentUserId, pending.keepPrevious),
+    currentUserId,
+  );
+}
+
+// In the browser: hands the identity to the Android app, which finishes the sign-in with its own
+// cookies. The link is for the browsers that only open an app from a tap
+export function returnToApp(identity: TIdentity | null, challenge: string) {
+  const code = identity && createAppCode(identity, challenge);
+  // Without a code the app shows the error. Encoded, so safe in the page
+  const url = `fr.monactivitevelo://login?code=${encodeURIComponent(code ?? '')}`;
+
+  return new NextResponse(
+    `<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta http-equiv="refresh" content="0;url=${url}" />
+    <title>Mon activité vélo</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 48px 24px; text-align: center">
+    <p><a href="${url}">Revenir à l’application</a></p>
+  </body>
+</html>
+`,
+    { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
+  );
 }

@@ -3,12 +3,32 @@
 import { TUser } from '@repo/models';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { ThemeProvider } from 'next-themes';
+import { ThemeProvider, useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 
 import { UserContext } from './context';
 import { useUser } from './hooks/queries/use-user';
 import { ApiError } from './utils/fetch-api';
+import { isNativeApp } from './utils/native-app';
+
+// The icons of the Android status bar follow the theme of the app, not the one of the phone
+function NativeAppTheme() {
+  const { resolvedTheme } = useTheme();
+
+  useEffect(() => {
+    if (!resolvedTheme || !isNativeApp()) return;
+
+    import('@capacitor/core')
+      .then(({ SystemBars, SystemBarsStyle }) =>
+        SystemBars.setStyle({
+          style: resolvedTheme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+        }),
+      )
+      .catch((err) => console.error(err));
+  }, [resolvedTheme]);
+
+  return null;
+}
 
 function UserProvider({
   userId,
@@ -118,6 +138,7 @@ export function Providers({
 
   return (
     <ThemeProvider attribute="class">
+      <NativeAppTheme />
       <UserContext.Provider value={{ signedInUser, sessionExpired, signOut: () => signOut() }}>
         <QueryClientProvider client={queryClient}>
           <ReactQueryDevtools initialIsOpen={false} />

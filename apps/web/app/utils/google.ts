@@ -4,3 +4,6 @@ export const isGoogleEnabled = () =>
 
 export const googleRedirectUri = () =>
   `${process.env.NEXT_PUBLIC_FRONTEND_URL}/api/login/google/callback`;
+
+// The state of a sign-in started by the Android app, followed by its challenge
+export const APP_STATE_PREFIX = 'app.';

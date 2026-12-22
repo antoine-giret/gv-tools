@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Activité vélo</string>
+    <string name="title_activity_main">Activité vélo</string>
+    <string name="package_name">fr.monactivitevelo</string>
+    <string name="custom_url_scheme">fr.monactivitevelo</string>
+</resources>

@@ -1,15 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 
-import { LOGIN_PENDING_COOKIE } from '../../../../utils/cookies';
-import { googleRedirectUri } from '../../../../utils/google';
-import {
-  finishSignIn,
-  frontendUrl,
-  getCurrentUserId,
-  readPending,
-  resolveSignIn,
-  type TIdentity,
-} from '../../sign-in';
+import { isChallenge } from '../../../../utils/app-sign-in';
+import { APP_STATE_PREFIX, googleRedirectUri } from '../../../../utils/google';
+import { completeSignIn, readPending, returnToApp, type TIdentity } from '../../sign-in';
 
 // Exchanges the code for the account: read from Google itself, so no token to verify
 async function getIdentity(code: string): Promise<TIdentity | null> {
@@ -52,30 +45,25 @@ async function getIdentity(code: string): Promise<TIdentity | null> {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const pending = readPending(request);
   const code = searchParams.get('code');
-  // The state proves the browser started this sign-in itself
-  const identity =
-    pending && code && searchParams.get('state') === pending.nonce
-      ? await getIdentity(code).catch((err) => {
+  const state = searchParams.get('state') ?? '';
+  const readIdentity = async () =>
+    code
+      ? getIdentity(code).catch((err) => {
           console.error('Google sign-in failed', err);
           return null;
         })
       : null;
 
-  if (!pending || !identity) {
-    const response = NextResponse.redirect(
-      frontendUrl(
-        pending?.link ? '/dashboard/account?error=failed' : '/login?error=failed',
-        request,
-      ),
-    );
-    response.cookies.delete({ name: LOGIN_PENDING_COOKIE, path: '/api/login' });
+  const challenge = state.startsWith(APP_STATE_PREFIX) && state.slice(APP_STATE_PREFIX.length);
+  if (challenge && isChallenge(challenge)) return returnToApp(await readIdentity(), challenge);
 
-    return response;
-  }
+  const pending = readPending(request);
 
-  const currentUserId = await getCurrentUserId(request, pending);
-
-  return finishSignIn(request, await resolveSignIn(identity, currentUserId, null), currentUserId);
+  // The state proves the browser started this sign-in itself
+  return completeSignIn(
+    request,
+    pending,
+    pending && state === pending.nonce ? await readIdentity() : null,
+  );
 }
