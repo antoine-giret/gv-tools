@@ -20,7 +20,7 @@ import {
   saveConnection,
   SESSION_MAX_AGE_SECONDS,
 } from '../../utils/db';
-import { isNativeApp } from '../../utils/native-app';
+import { getHomePath, isNativeApp } from '../../utils/native-app';
 import { syncTraces } from '../../utils/traces-sync';
 
 const LOGIN_PENDING_MAX_AGE_SECONDS = 10 * 60;
@@ -186,8 +186,12 @@ export async function finishSignIn(
     );
   else {
     const user = await getUser(result.userId);
-    // Without Geovelo there is nothing to show but the account page
-    const path = currentUserId || !user?.geoveloLinked ? '/dashboard/account' : '/dashboard/stats';
+    const userAgent = request.headers.get('user-agent') ?? '';
+    // Without Geovelo there is nothing to show on the site but the account page
+    const path =
+      currentUserId || !(user?.geoveloLinked || isNativeApp(userAgent))
+        ? '/dashboard/account'
+        : getHomePath(userAgent);
     response = NextResponse.redirect(frontendUrl(path, request));
 
     if (result.userId !== currentUserId)

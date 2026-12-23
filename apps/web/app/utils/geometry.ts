@@ -21,9 +21,12 @@ function segmentDistanceSq(p: number[], a: number[], b: number[], cosLat: number
 
 const COMMUTE_RADIUS_M = 300;
 
+// In meters, for points a few kilometers apart at most
+export const getDistance = (a: number[], b: number[]) =>
+  Math.sqrt(segmentDistanceSq(a, b, b, Math.cos(((b[1] as number) * Math.PI) / 180)));
+
 export const isNear = (point: number[], address: number[]) =>
-  segmentDistanceSq(point, address, address, Math.cos(((address[1] as number) * Math.PI) / 180)) <=
-  COMMUTE_RADIUS_M ** 2;
+  getDistance(point, address) <= COMMUTE_RADIUS_M;
 
 export type TCommuteMatch = Pick<TCommuteToWorkOccurence, 'direction' | 'status'>;
 
