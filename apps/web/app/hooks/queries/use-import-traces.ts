@@ -2,16 +2,40 @@ import { TUser } from '@repo/models';
 import { useMutation } from '@tanstack/react-query';
 
 import { hasTimes, isOtherSport, parseGpx, type TGpxTrack } from '../../utils/gpx';
+import type { TTracePoint } from '../../utils/trace-points';
 
 import { type TTraceType, useInvalidateTraces } from './use-traces-list';
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const FAILED = "Refusée : l'envoi a échoué, réessayez.";
+const FAILED = "l'envoi a échoué, réessayez.";
 const REFUSALS: Record<number, string> = {
-  401: 'Refusée : votre session a expiré.',
-  413: 'Refusée : la trace est trop volumineuse.',
-  422: 'Refusée : aucun trajet dans ces points.',
+  401: 'votre session a expiré.',
+  413: 'la trace est trop volumineuse.',
+  422: 'aucun trajet dans ces points.',
 };
+
+// id: the new trace, or the one already covering this ride
+export async function sendTrace(
+  userId: number,
+  trace: { segments: TTracePoint[][]; title: string; type: TTraceType },
+): Promise<{ created: boolean; id: number } | { refusal: string }> {
+  try {
+    const response = await fetch(`/api/users/${userId}/traces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(trace),
+    });
+    // 409: already stored, with the id of the stored trace
+    if (!response.ok && response.status !== 409)
+      return { refusal: REFUSALS[response.status] ?? FAILED };
+
+    const { id } = (await response.json()) as { id: number };
+
+    return { id, created: response.ok };
+  } catch {
+    return { refusal: FAILED };
+  }
+}
 
 // traceId: the imported trace, or the one already covering this ride
 export type TImportResult = { message: string; name: string; traceId?: number };
@@ -25,21 +49,14 @@ async function importTrack(
   if (!hasTimes(track))
     return refuse("Refusée : les points n'ont pas d'heure, c'est sans doute un itinéraire.");
 
-  try {
-    const response = await fetch(`/api/users/${userId}/traces`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, type, segments: track.segments }),
-    });
-    // 409: already stored, with the id of the stored trace
-    if (!response.ok && response.status !== 409) return refuse(REFUSALS[response.status] ?? FAILED);
+  const result = await sendTrace(userId, { title, type, segments: track.segments });
+  if ('refusal' in result) return refuse(`Refusée : ${result.refusal}`);
 
-    const { id } = (await response.json()) as { id: number };
-
-    return { name: title, traceId: id, message: response.ok ? 'Importée' : 'Déjà présente' };
-  } catch {
-    return refuse(FAILED);
-  }
+  return {
+    name: title,
+    traceId: result.id,
+    message: result.created ? 'Importée' : 'Déjà présente',
+  };
 }
 
 // One trace at a time, each with its own result: a refused one does not stop the others

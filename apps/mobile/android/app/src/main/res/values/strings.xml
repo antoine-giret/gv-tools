@@ -4,4 +4,8 @@
     <string name="title_activity_main">Activité vélo</string>
     <string name="package_name">fr.monactivitevelo</string>
     <string name="custom_url_scheme">fr.monactivitevelo</string>
+    <!-- The notification shown while recording: @capgo/background-geolocation -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Enregistrement des trajets</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_launcher_foreground</string>
+    <string name="capacitor_background_geolocation_notification_color">#047857</string>
 </resources>

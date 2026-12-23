@@ -1,11 +1,13 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 
 const date = new Date();
 
 export function Footer() {
+  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme: theme, setTheme } = useTheme();
 
@@ -17,6 +19,9 @@ export function Footer() {
   function toggleTheme() {
     setTheme(theme === 'light' ? 'dark' : 'light');
   }
+
+  // The map of the recorder goes down to the bottom of the screen
+  if (pathname === '/dashboard/record') return null;
 
   return (
     <div className="h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted">

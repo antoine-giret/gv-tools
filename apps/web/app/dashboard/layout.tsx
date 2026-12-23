@@ -7,6 +7,7 @@ import {
   LinkIcon,
   MapTrifoldIcon,
   PathIcon,
+  RecordIcon,
 } from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -14,6 +15,14 @@ import { useContext } from 'react';
 
 import { Button } from '../components';
 import { UserContext } from '../context';
+import { useIsNativeApp } from '../hooks/use-is-native-app';
+
+const recordItem = {
+  Icon: RecordIcon,
+  key: 'record',
+  label: 'Enregistrer',
+  path: '/dashboard/record',
+};
 
 const navItems = [
   { Icon: ChartBarIcon, key: 'stats', label: 'Stats', path: '/dashboard/stats' },
@@ -30,11 +39,14 @@ export default function DashboardLayout({
 }>) {
   const pathname = usePathname();
   const { signedInUser } = useContext(UserContext);
-  // Signed up with Google and never linked Geovelo: only the trips and the FMD can be filled in
-  // by hand
+  const nativeApp = useIsNativeApp();
+  // Signed up with Google and never linked Geovelo: only the trips, the FMD and the recorder
+  // work without it
   const withoutData =
     signedInUser?.geoveloId === null &&
-    !['/dashboard/account', '/dashboard/fmd', '/dashboard/trips'].includes(pathname);
+    !['/dashboard/account', '/dashboard/fmd', '/dashboard/record', '/dashboard/trips'].includes(
+      pathname,
+    );
 
   // A trace or trip page shows its own header instead of the navigation
   if (/^\/dashboard\/(traces|trips)\/[^/]+$/.test(pathname))
@@ -48,7 +60,7 @@ export default function DashboardLayout({
         aria-label="Navigation du tableau de bord"
         className="fixed top-[calc(4rem+env(safe-area-inset-top))] left-0 z-100 flex w-full overflow-x-auto border-b-1 border-line bg-background md:w-64 md:flex-col md:overflow-visible md:border-b-0 md:bg-transparent md:py-3 md:pr-[1px]"
       >
-        {navItems.map(({ key, Icon, label, path }) => {
+        {(nativeApp ? [recordItem, ...navItems] : navItems).map(({ key, Icon, label, path }) => {
           const active = pathname === path;
 
           return (
@@ -68,7 +80,7 @@ export default function DashboardLayout({
           );
         })}
       </nav>
-      <div className="grow flex flex-col p-6 min-w-0">
+      <div className={`grow flex flex-col min-w-0 ${pathname === recordItem.path ? '' : 'p-6'}`}>
         {withoutData ? <LinkGeoveloPrompt /> : children}
       </div>
     </div>

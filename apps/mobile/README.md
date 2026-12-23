@@ -34,6 +34,22 @@ Il est signé par la clé de debug du Mac (`~/.android/debug.keystore`). Un APK 
 CAP_SERVER_URL=http://10.0.2.2:3000 yarn workspace mobile apk
 ```
 
+## Enregistrement des trajets
+
+L'écran est dans le site (`apps/web/app/dashboard/record`) et n'apparaît que dans l'app. Le GPS est géré par [`@capgo/background-geolocation`](https://github.com/Cap-go/capacitor-background-geolocation) : un service Android avec une notification permanente, qui continue quand le téléphone est verrouillé et écrit chaque point dans un fichier du téléphone.
+
+- Fermer l'app depuis les apps récentes arrête l'enregistrement. Les points sont gardés : l'app propose de reprendre ou de terminer.
+- La trace n'est effacée du téléphone qu'une fois reçue par le serveur.
+- Certains téléphones coupent les apps en arrière-plan pour économiser la batterie. Tant que la batterie de l'app n'est pas réglée sur « Sans restriction », un avertissement sur le bouton « Démarrer » permet de le demander (`BatteryPlugin.java`).
+
+La WebView ne donne la position qu'en HTTPS ou sur `localhost`. Pour essayer depuis l'émulateur :
+
+```bash
+adb reverse tcp:3000 tcp:3000
+CAP_SERVER_URL=http://localhost:3000 yarn workspace mobile apk
+adb emu geo fix 5.7245 45.18
+```
+
 ## Connexion
 
 Google refuse les WebView. Les pages extérieures au site s'ouvrent donc dans le navigateur (`SignInPlugin.java`), qui revient dans l'app par `fr.monactivitevelo://login?code=…`. Le code expire après 1 minute et ne sert qu'à l'app qui a lancé la connexion : voir `apps/web/app/utils/app-sign-in.ts`.

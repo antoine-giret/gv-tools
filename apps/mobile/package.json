@@ -10,7 +10,8 @@
     "@capacitor/android": "8.7.1",
     "@capacitor/core": "8.7.1",
     "@capacitor/filesystem": "8.1.7",
-    "@capacitor/share": "8.0.4"
+    "@capacitor/share": "8.0.4",
+    "@capgo/background-geolocation": "8.6.5"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1",
