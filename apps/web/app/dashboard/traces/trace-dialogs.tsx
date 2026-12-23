@@ -12,7 +12,7 @@ import {
 
 import { traceTypesLabels } from './format';
 
-const typeOptions = traceTypes.map((value) => ({ value, label: traceTypesLabels[value] }));
+export const typeOptions = traceTypes.map((value) => ({ value, label: traceTypesLabels[value] }));
 
 export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace: TTraceItem }) {
   const { signedInUser } = useContext(UserContext);
@@ -43,9 +43,11 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
 
 export function DeleteTraceDialog({
   traceId,
+  fromGeovelo,
   onClose,
   onDeleted,
 }: {
+  fromGeovelo: boolean;
   onClose: () => void;
   onDeleted: () => void;
   traceId: number;
@@ -62,7 +64,10 @@ export function DeleteTraceDialog({
       submit="delete"
       title="Supprimer la trace"
     >
-      <p>Supprimer définitivement cette trace ? Elle sera aussi supprimée de Geovelo.</p>
+      <p>
+        Supprimer définitivement cette trace ?
+        {fromGeovelo && ' Elle sera aussi supprimée de Geovelo.'}
+      </p>
     </FormDialog>
   );
 }

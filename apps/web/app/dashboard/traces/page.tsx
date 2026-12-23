@@ -1,6 +1,11 @@
 'use client';
 
-import { CaretLeftIcon, CaretRightIcon, FunnelIcon } from '@phosphor-icons/react/ssr';
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  FunnelIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
@@ -13,6 +18,7 @@ import { traceTypes, TTraceType, useTracesList } from '../../hooks/queries/use-t
 import { periodFromSearchParams, periodToSearchParams } from '../../utils/period';
 
 import { FiltersDialog } from './filters';
+import { ImportDialog } from './import-dialog';
 import { TraceCard } from './trace-card';
 
 export default function TracesPage() {
@@ -32,6 +38,7 @@ export default function TracesPage() {
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const [titleInput, setTitleInput] = useState(title);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   // Replaced, not pushed: the back button leaves the list instead of undoing a filter
   function setParams(params: Record<string, string>) {
@@ -85,12 +92,20 @@ export default function TracesPage() {
       <div className="flex flex-col items-stretch gap-6 grow">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
-          <Button
-            Icon={FunnelIcon}
-            label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
-            onClick={() => setFiltersOpen(true)}
-            variant="outlined"
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              Icon={UploadSimpleIcon}
+              label="Importer"
+              onClick={() => setImportOpen(true)}
+              variant="outlined"
+            />
+            <Button
+              Icon={FunnelIcon}
+              label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
+              onClick={() => setFiltersOpen(true)}
+              variant="outlined"
+            />
+          </div>
         </div>
         <PeriodSelector period={period} setPeriod={setPeriod} />
         {isError ? (
@@ -145,6 +160,7 @@ export default function TracesPage() {
           </>
         )}
       </div>
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
       {filtersOpen && (
         <FiltersDialog
           onClose={() => setFiltersOpen(false)}

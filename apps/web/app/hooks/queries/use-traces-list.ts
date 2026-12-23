@@ -81,7 +81,7 @@ const TRACES_QUERY_KEYS = [
   'trips',
 ];
 
-function useInvalidateTraces(userId: number | undefined) {
+export function useInvalidateTraces(userId: number | undefined) {
   const queryClient = useQueryClient();
 
   return () =>
