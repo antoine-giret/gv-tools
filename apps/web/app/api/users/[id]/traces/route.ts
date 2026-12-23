@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getTracesPage, type TTraceType } from '../../../../utils/db';
-import { TRACE_TYPES } from '../../../../utils/traces-sync';
+import { getTracesPage, importTrace, type TTraceType } from '../../../../utils/db';
+import { simplifyLineString } from '../../../../utils/geometry';
+import { processTrace, type TTracePoint } from '../../../../utils/trace-points';
+import { getTraceCells, TRACE_TYPES } from '../../../../utils/traces-sync';
 import { parseBounds, unauthorized } from '../../../utils';
 
 const PAGE_SIZE = 12;
+const MAX_POINTS = 100_000;
+const MAX_BYTES = 10 * 1024 * 1024;
 const traceTypes: string[] = Object.values(TRACE_TYPES);
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -32,4 +36,56 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
 
   return NextResponse.json({ count, pages: Math.ceil(count / PAGE_SIZE), results: traces });
+}
+
+const isPoint = (point: unknown): point is TTracePoint =>
+  Array.isArray(point) &&
+  point.length === 4 &&
+  point.every((value) => value === null || typeof value === 'number');
+
+// Body: { title, type, segments }, each segment a list of [longitude, latitude, elevation,
+// epoch in ms]. 409 with the id of the stored trace when it is already there: a client that got
+// no answer can send it again
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const error = await unauthorized(request, id);
+  if (error) return error;
+
+  const tooLarge = () => NextResponse.json({ detail: 'Trace too large.' }, { status: 413 });
+  if (Number(request.headers.get('content-length')) > MAX_BYTES) return tooLarge();
+
+  const body = (await request.json().catch(() => null)) as {
+    segments?: unknown;
+    title?: unknown;
+    type?: unknown;
+  } | null;
+  if (
+    typeof body?.title !== 'string' ||
+    body.title.length > 255 ||
+    typeof body.type !== 'string' ||
+    !traceTypes.includes(body.type) ||
+    !Array.isArray(body.segments) ||
+    !body.segments.every((segment) => Array.isArray(segment) && segment.every(isPoint))
+  )
+    return NextResponse.json({ detail: 'Invalid trace.' }, { status: 400 });
+
+  const segments = body.segments as TTracePoint[][];
+  if (segments.reduce((count, { length }) => count + length, 0) > MAX_POINTS) return tooLarge();
+
+  const trace = processTrace(segments);
+  if (!trace) return NextResponse.json({ detail: 'No ride in these points.' }, { status: 422 });
+
+  const { id: traceId, created } = await importTrace(
+    id,
+    {
+      ...trace,
+      title: body.title.trim() || null,
+      type: body.type as TTraceType,
+      geometry: simplifyLineString(trace.geometry),
+      points: segments,
+    },
+    getTraceCells(trace.geometry),
+  );
+
+  return NextResponse.json({ id: traceId }, { status: created ? 201 : 409 });
 }

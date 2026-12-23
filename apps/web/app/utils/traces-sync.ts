@@ -149,7 +149,7 @@ async function saveTraces(account: TGeoveloAccount, traces: TTrace[]) {
 }
 
 // From the raw geometry: simplifying it could skip cells
-function getTraceCells(geometry: GeoJSON.LineString | null | undefined) {
+export function getTraceCells(geometry: GeoJSON.LineString | null | undefined) {
   const h3Indexes = new Set(
     (geometry?.coordinates ?? []).map(([lng, lat]) =>
       latLngToCell(lat as number, lng as number, H3_RESOLUTION),

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import type { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
 import { Pool, type PoolClient } from 'pg';
@@ -7,6 +7,7 @@ import type { TAddressInput, TCommuteSave } from './commutes';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
 import { isNear, matchCommute, type TCommuteMatch } from './geometry';
 import { decryptToken, encryptToken } from './token-crypto';
+import type { TTracePoint } from './trace-points';
 import type { TStageInput, TTrip, TTripInput } from './trips';
 
 const globalForPg = globalThis as unknown as { pgPool?: Pool; pgMigration?: Promise<void> };
@@ -218,6 +219,8 @@ const MIGRATIONS: string[] = [
      position INTEGER NOT NULL
    );
    CREATE INDEX trip_stage_traces_stage ON trip_stage_traces ("stageId");`,
+  // The segments of an imported trace as received, to compute everything again if needed
+  `ALTER TABLE traces ADD COLUMN points JSONB;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -453,8 +456,8 @@ export async function replaceLegacyProfilePicture(
   );
 }
 
-// Moves what a user without Geovelo data has (its FMD configs, commutes, trips and Google
-// sign-in) to another user, then deletes it
+// Moves what a user without Geovelo data has (its FMD configs, commutes, trips, imported traces
+// and Google sign-in) to another user, then deletes it
 export async function mergeUserInto(fromId: string, intoId: string) {
   await transaction(async (client) => {
     await lockCommutes(client, intoId);
@@ -464,6 +467,14 @@ export async function mergeUserInto(fromId: string, intoId: string) {
       intoId,
     ]);
     await client.query('UPDATE trips SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
+    await client.query(
+      'UPDATE traces SET "userId" = $2, "commutesDetected" = false WHERE "userId" = $1',
+      [fromId, intoId],
+    );
+    await client.query('UPDATE user_h3_cells SET "userId" = $2 WHERE "userId" = $1', [
+      fromId,
+      intoId,
+    ]);
     await client.query('UPDATE addresses SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
     const { rows: commutes } = await client.query<{ startDate: string | null }>(
       `UPDATE commutes SET "userId" = $2 WHERE "userId" = $1
@@ -696,13 +707,73 @@ export async function saveTrace(userId: string, trace: TTraceInput, h3Indexes: s
     if (traceId === undefined) return;
 
     await client.query('DELETE FROM user_h3_cells WHERE "traceId" = $1', [traceId]);
-    await client.query(
-      `INSERT INTO user_h3_cells ("userId", "h3Index", "traceId", "visitedAt")
-       SELECT traces."userId", cells."h3Index", traces.id, traces."startedAt"
-       FROM traces, unnest($2::text[]) AS cells("h3Index")
-       WHERE traces.id = $1`,
-      [traceId, h3Indexes],
+    await saveCells(client, traceId, h3Indexes);
+  });
+}
+
+async function saveCells(client: PoolClient, traceId: number, h3Indexes: string[]) {
+  await client.query(
+    `INSERT INTO user_h3_cells ("userId", "h3Index", "traceId", "visitedAt")
+     SELECT traces."userId", cells."h3Index", traces.id, traces."startedAt"
+     FROM traces, unnest($2::text[]) AS cells("h3Index")
+     WHERE traces.id = $1`,
+    [traceId, h3Indexes],
+  );
+}
+
+export type TImportedTrace = {
+  title: string | null;
+  type: TTraceType;
+  startedAt: string;
+  endedAt: string;
+  distance: number;
+  duration: number;
+  geometry: GeoJSON.LineString;
+  points: TTracePoint[][];
+};
+
+// Unless a trace, from any source, already covers more than half of the shorter of the two:
+// its id is returned instead
+export async function importTrace(userId: string, trace: TImportedTrace, h3Indexes: string[]) {
+  return transaction(async (client) => {
+    // Also makes the imports of a user wait for each other: the same trace may be sent twice
+    await lockCommutes(client, userId);
+    const { rows: duplicates } = await client.query<{ id: number }>(
+      `SELECT id FROM (
+         SELECT id, "startedAt" AS start,
+           COALESCE("endedAt", "startedAt" + duration * interval '1 second') AS "end"
+         FROM traces WHERE "userId" = $1 AND "deletedAt" IS NULL
+       ) AS stored
+       WHERE start < $3 AND "end" > $2
+         AND (LEAST("end", $3) - GREATEST(start, $2)) * 2
+           > LEAST("end" - start, $3::timestamptz - $2::timestamptz)
+       ORDER BY LEAST("end", $3) - GREATEST(start, $2) DESC LIMIT 1`,
+      [userId, trace.startedAt, trace.endedAt],
     );
+    if (duplicates[0]) return { id: duplicates[0].id, created: false };
+
+    const { rows } = await client.query<{ id: number }>(
+      `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
+         distance, duration, geometry, points)
+       VALUES ($1, 'gpx', $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [
+        userId,
+        randomUUID(),
+        trace.title,
+        trace.type,
+        trace.startedAt,
+        trace.endedAt,
+        trace.distance,
+        trace.duration,
+        JSON.stringify(trace.geometry),
+        JSON.stringify(trace.points),
+      ],
+    );
+    const { id } = rows[0] as { id: number };
+    await saveCells(client, id, h3Indexes);
+    await detect(client, userId);
+
+    return { id, created: true };
   });
 }
 
@@ -1048,12 +1119,15 @@ export async function updateTrace(
   );
 }
 
-// Hidden at once, without its heatmap cells and its trip stage. Removed once deleted on Geovelo
+// A Geovelo trace is hidden at once, without its heatmap cells and its trip stage, then removed
+// once deleted on Geovelo. The others are removed right away
 export async function deleteTrace(userId: string, traceId: number) {
   await query(
-    `WITH deleted AS (
+    `WITH removed AS (
+       DELETE FROM traces WHERE "userId" = $1 AND id = $2 AND source <> 'geovelo'
+     ), deleted AS (
        UPDATE traces SET "deletedAt" = now(), "pendingAt" = now()
-       WHERE "userId" = $1 AND id = $2 RETURNING id
+       WHERE "userId" = $1 AND id = $2 AND source = 'geovelo' RETURNING id
      ), unlinked AS (
        DELETE FROM trip_stage_traces WHERE "traceId" IN (SELECT id FROM deleted)
      )
