@@ -46,7 +46,7 @@ export default function DashboardLayout({
       <div className="block md:hidden h-[50px] shrink-0" />
       <nav
         aria-label="Navigation du tableau de bord"
-        className="fixed top-16 left-0 z-100 flex w-full overflow-x-auto border-b-1 border-line bg-background md:w-64 md:flex-col md:overflow-visible md:border-b-0 md:bg-transparent md:py-3 md:pr-[1px]"
+        className="fixed top-[calc(4rem+env(safe-area-inset-top))] left-0 z-100 flex w-full overflow-x-auto border-b-1 border-line bg-background md:w-64 md:flex-col md:overflow-visible md:border-b-0 md:bg-transparent md:py-3 md:pr-[1px]"
       >
         {navItems.map(({ key, Icon, label, path }) => {
           const active = pathname === path;

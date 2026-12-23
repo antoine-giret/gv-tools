@@ -48,7 +48,7 @@ export default function TracePage() {
 
   return (
     <PrivatePage>
-      <header className="sticky top-16 z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
+      <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
         <IconButton Icon={ArrowLeftIcon} label="Retour aux traces" onClick={goBack} />
         <div className="flex min-w-0 grow flex-col">
           {trace ? (
