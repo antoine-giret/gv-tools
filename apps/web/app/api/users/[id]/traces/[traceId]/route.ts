@@ -24,6 +24,7 @@ export async function GET(request: NextRequest, { params }: TParams) {
   return NextResponse.json({
     title: trace.title,
     type: trace.type,
+    source: trace.source,
     start_datetime: trace.startedAt,
     end_datetime: trace.endedAt,
     distance: trace.distance,

@@ -109,7 +109,12 @@ export default function TracePage() {
         <EditTraceDialog onClose={() => setDialog(null)} trace={trace} />
       )}
       {trace && dialog === 'delete' && (
-        <DeleteTraceDialog onClose={() => setDialog(null)} onDeleted={goBack} traceId={trace.id} />
+        <DeleteTraceDialog
+          fromGeovelo={data?.source === 'geovelo'}
+          onClose={() => setDialog(null)}
+          onDeleted={goBack}
+          traceId={trace.id}
+        />
       )}
     </PrivatePage>
   );
