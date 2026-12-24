@@ -1,6 +1,6 @@
 import type { Icon as TIcon } from '@phosphor-icons/react';
 
-const sizeClassNames = { sm: 'h-9 px-3', md: 'h-9 px-6', lg: 'h-14 w-full px-3 text-lg' };
+const sizeClassNames = { sm: 'h-9 px-3', md: 'h-9 px-6' };
 
 export function Button({
   disabled,
@@ -13,8 +13,8 @@ export function Button({
   disabled?: boolean;
   Icon?: TIcon;
   label: string;
-  // sm: several on a line on a phone. lg: easy to tap while riding
-  size?: 'sm' | 'md' | 'lg';
+  // sm: several on a line on a phone
+  size?: 'sm' | 'md';
   variant?: 'text' | 'outlined' | 'contained';
 } & ({ href: string } | { onClick: () => void } | { type: 'submit' })) {
   const variant = _variant || 'contained';

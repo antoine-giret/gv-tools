@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { TTraceItem } from '../../hooks/queries/use-traces-list';
 import { getSilhouettePath, SILHOUETTE_SIZE } from '../../utils/geometry';
 
-import { formatTraceDetails, traceTypesLabels } from './format';
+import { formatTraceDetails } from './format';
+import { TraceTags } from './trace-tags';
 
 // Lets the trace page go back to the list as it was left, filters and scroll included
 export const openedFromList = { current: false };
@@ -38,9 +39,7 @@ export function TraceCard({ trace }: { trace: TTraceItem }) {
           {trace.title || 'Sans titre'}
         </span>
         <span className="text-sm text-muted">{formatTraceDetails(trace)}</span>
-        <span className="self-start rounded-sm bg-subtle px-2 py-0.5 text-xs font-medium">
-          {traceTypesLabels[trace.type ?? 'other']}
-        </span>
+        <TraceTags trace={trace} />
       </div>
     </Link>
   );
