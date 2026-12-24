@@ -7,6 +7,8 @@ import { getTraceCells, TRACE_TYPES } from '../../../../utils/traces-sync';
 import { parseBounds, unauthorized } from '../../../utils';
 
 const PAGE_SIZE = 12;
+// Below the error of a good GPS, to keep the turns as they were ridden
+const SIMPLIFY_TOLERANCE_M = 2;
 const MAX_POINTS = 100_000;
 const MAX_BYTES = 10 * 1024 * 1024;
 const traceTypes: string[] = Object.values(TRACE_TYPES);
@@ -85,7 +87,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       title: body.title.trim() || null,
       type: body.type as TTraceType,
       source: body.source === 'app' ? 'app' : 'gpx',
-      geometry: simplifyLineString(trace.geometry),
+      geometry: simplifyLineString(trace.geometry, SIMPLIFY_TOLERANCE_M),
       points: segments,
     },
     getTraceCells(trace.geometry),

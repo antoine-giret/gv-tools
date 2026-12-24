@@ -20,6 +20,7 @@ const point = (id, step = id) => ({
   longitude: 5.7,
   latitude: 45.18 + step * 0.0001,
   altitude: 212.3456,
+  accuracy: 5,
   time: START + id * 1000,
 });
 
@@ -46,6 +47,22 @@ test('rounds the points', () => {
 
   assert.deepEqual([lng, lat, altitude], [5.7, 45.180001, 212.3]);
   assert.equal(toSegments([{ ...point(1), altitude: null }], [0])[0][0][2], null);
+});
+
+test('drops the imprecise points', () => {
+  const points = [
+    { ...point(1), accuracy: 60 },
+    { ...point(2), accuracy: 25 },
+    { ...point(3), accuracy: 25.1 },
+    { ...point(4), accuracy: null },
+  ];
+
+  assert.deepEqual(
+    toSegments(points, [0]).map((segment) => segment.map(([, , , time]) => time)),
+    [[START + 2000, START + 4000]],
+  );
+  // Still searching for the signal
+  assert.deepEqual(toSegments(points.slice(0, 1), [0]), []);
 });
 
 test('leaves the pauses out of the figures', () => {
