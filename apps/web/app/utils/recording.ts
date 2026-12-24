@@ -4,6 +4,7 @@ import { getDistance, matchCommute } from './geometry';
 import type { TTracePoint } from './trace-points';
 
 export type TLoggedPoint = {
+  accuracy: number | null;
   altitude: number | null;
   id: number;
   latitude: number;
@@ -14,6 +15,9 @@ export type TLoggedPoint = {
 // The noise of the GPS while standing still does not count as distance
 const MIN_MOVE_M = 10;
 
+// Radius of the error given by the phone: a worse point (first fix, tunnel) bends the track
+const MAX_ACCURACY_M = 25;
+
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 // starts: for each segment, the id of the last point logged before it. The values are rounded
@@ -22,7 +26,12 @@ export function toSegments(points: TLoggedPoint[], starts: number[]): TTracePoin
   return starts
     .map((start, index) =>
       points
-        .filter(({ id }) => id > start && id <= (starts[index + 1] ?? Infinity))
+        .filter(
+          ({ accuracy, id }) =>
+            id > start &&
+            id <= (starts[index + 1] ?? Infinity) &&
+            (accuracy === null || accuracy <= MAX_ACCURACY_M),
+        )
         .map(
           ({ longitude, latitude, altitude, time }): TTracePoint => [
             round(longitude, 6),
