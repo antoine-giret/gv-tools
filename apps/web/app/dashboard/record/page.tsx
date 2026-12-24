@@ -2,10 +2,12 @@
 
 import type { Icon as TIcon } from '@phosphor-icons/react';
 import { PauseIcon, PlayIcon, StopIcon, WarningIcon } from '@phosphor-icons/react/ssr';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
+import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
-import { formatTimer, getLiveFigures } from '../../utils/recording';
+import { useCommutesToWork } from '../../hooks/queries/use-commutes-to-work';
+import { formatTimer, getDefaultDetails, getLiveFigures } from '../../utils/recording';
 import { statsMap } from '../stats/types';
 
 import { FinishDialog } from './finish-dialog';
@@ -24,6 +26,9 @@ export default function RecordPage() {
 // Only rendered in the browser, once the user is known
 function Recorder() {
   const { discard, error, finish, interrupted, pause, segments, start, status } = useRecorder();
+  const { signedInUser } = useContext(UserContext);
+  // Loaded before the end of the ride, which may be offline
+  const { data: commutes } = useCommutesToWork({ user: signedInUser });
   const { restricted, allow } = useBattery();
   const [finishing, setFinishing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -135,6 +140,7 @@ function Recorder() {
       </div>
       {finishing && (
         <FinishDialog
+          defaults={getDefaultDetails(segments, commutes)}
           discard={discard}
           finish={finish}
           onClose={() => setFinishing(false)}
