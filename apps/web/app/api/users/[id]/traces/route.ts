@@ -43,7 +43,8 @@ const isPoint = (point: unknown): point is TTracePoint =>
   point.length === 4 &&
   point.every((value) => value === null || typeof value === 'number');
 
-// Body: { title, type, segments }, each segment a list of [longitude, latitude, elevation,
+// Body: { title, type, source, segments }, source being 'app' for a ride recorded here or 'gpx',
+// the default, for an imported file. Each segment a list of [longitude, latitude, elevation,
 // epoch in ms]. 409 with the id of the stored trace when it is already there: a client that got
 // no answer can send it again
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -56,6 +57,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const body = (await request.json().catch(() => null)) as {
     segments?: unknown;
+    source?: unknown;
     title?: unknown;
     type?: unknown;
   } | null;
@@ -64,6 +66,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     body.title.length > 255 ||
     typeof body.type !== 'string' ||
     !traceTypes.includes(body.type) ||
+    ![undefined, 'app', 'gpx'].includes(body.source as string | undefined) ||
     !Array.isArray(body.segments) ||
     !body.segments.every((segment) => Array.isArray(segment) && segment.every(isPoint))
   )
@@ -81,6 +84,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       ...trace,
       title: body.title.trim() || null,
       type: body.type as TTraceType,
+      source: body.source === 'app' ? 'app' : 'gpx',
       geometry: simplifyLineString(trace.geometry),
       points: segments,
     },

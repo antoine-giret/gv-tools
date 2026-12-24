@@ -33,7 +33,12 @@ export function FinishDialog({
     // Fails right away without a network, instead of waiting for it
     networkMode: 'always',
     mutationFn: async () => {
-      const result = await sendTrace(userId!, { title, type, segments: await finish() });
+      const result = await sendTrace(userId!, {
+        title,
+        type,
+        source: 'app',
+        segments: await finish(),
+      });
       if ('refusal' in result) throw new Error(result.refusal);
 
       // Only once the server has it

@@ -13,9 +13,10 @@ import { ApiError } from '../../../utils/fetch-api';
 import { formatNumber } from '../../../utils/stats';
 import { TraceMap } from '../../fmd/calendar/trace-map';
 import { statsMap } from '../../stats/types';
-import { formatDateTime, formatDuration, traceTypesLabels } from '../format';
+import { formatDateTime, formatDuration } from '../format';
 import { openedFromList } from '../trace-card';
 import { DeleteTraceDialog, EditTraceDialog } from '../trace-dialogs';
+import { TraceTags } from '../trace-tags';
 
 export default function TracePage() {
   const { signedInUser } = useContext(UserContext);
@@ -30,6 +31,7 @@ export default function TracePage() {
         id: traceId!,
         title: data.title,
         type: data.type,
+        source: data.source,
         startedAt: data.start_datetime,
         endedAt: data.end_datetime,
         distance: data.distance,
@@ -89,9 +91,7 @@ export default function TracePage() {
       <div className="flex flex-col gap-6 p-6">
         {trace ? (
           <>
-            <span className="self-start rounded-sm bg-subtle px-2 py-0.5 text-xs font-medium">
-              {traceTypesLabels[trace.type ?? 'other']}
-            </span>
+            <TraceTags trace={trace} />
             <TraceStats trace={trace} />
             {trace.geometry && <TraceMap className="h-80 md:h-[28rem]" geometry={trace.geometry} />}
           </>

@@ -16,6 +16,7 @@ export type TTraceItem = {
   endedAt: string | null;
   geometry: GeoJSON.LineString | null;
   id: number;
+  source: string;
   startedAt: string | null;
   title: string | null;
   type: TTraceType | null;
