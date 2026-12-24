@@ -47,18 +47,24 @@ const points = [...road, ...summits.map(({ x, y }) => [x, y])]
   .map(([x, y]) => `${x},${100 - (y as number)}`)
   .join(' ');
 
+export function ProfileShape() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="absolute inset-0 size-full motion-safe:animate-[ride_1.4s_ease-out]"
+      preserveAspectRatio="none"
+      viewBox="0 0 100 100"
+    >
+      {/* On the home page, the color of the section below, which the profile stands on */}
+      <polygon fill="#047857" points={`0,100 ${points} 100,100`} />
+    </svg>
+  );
+}
+
 export function Profile() {
   return (
     <nav aria-label="Fonctionnalités" className="relative h-80 md:h-96">
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 size-full motion-safe:animate-[ride_1.4s_ease-out]"
-        preserveAspectRatio="none"
-        viewBox="0 0 100 100"
-      >
-        {/* The color of the section below, which the profile stands on */}
-        <polygon fill="#047857" points={`0,100 ${points} 100,100`} />
-      </svg>
+      <ProfileShape />
       <ul>
         {summits.map(({ x, y, id, label }) => (
           <li
