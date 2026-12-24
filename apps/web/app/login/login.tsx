@@ -1,18 +1,27 @@
 'use client';
 
+import { ArrowLeftIcon } from '@phosphor-icons/react/ssr';
 import Image from 'next/image';
 import { useContext } from 'react';
 
-import { Button } from '../components';
+import { Button, IconButton } from '../components';
 import { UserContext } from '../context';
 import GuestPage from '../guards/guest';
+import { useIsNativeApp } from '../hooks/use-is-native-app';
 import { ProfileShape } from '../landing/profile';
 
 export function Login({ error, googleEnabled }: { error: boolean; googleEnabled: boolean }) {
   const { sessionExpired } = useContext(UserContext);
+  const nativeApp = useIsNativeApp();
 
   return (
     <GuestPage>
+      {/* The home page sends the app back here */}
+      {!nativeApp && (
+        <div className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-0 px-3 pt-2 md:px-6">
+          <IconButton href="/" Icon={ArrowLeftIcon} label="Retour à l'accueil" />
+        </div>
+      )}
       <div className="flex flex-col items-center justify-center grow p-6">
         <div className="w-100 max-w-full flex flex-col items-center gap-6">
           <Image priority alt="" height={72} src="/logo.png" width={72} />

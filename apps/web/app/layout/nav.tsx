@@ -8,9 +8,10 @@ import {
 } from '@phosphor-icons/react/ssr';
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useContext } from 'react';
 
-import { Tooltip } from '../components';
+import { Button, Tooltip } from '../components';
 import { UserContext } from '../context';
 import {
   getSyncPercent,
@@ -62,10 +63,13 @@ function TracesSyncStatus() {
 }
 
 export function Nav() {
+  const pathname = usePathname();
   const { signedInUser } = useContext(UserContext);
 
   return (
     <div className="shrink-0 flex items-center gap-3">
+      {/* Signed-in users never see the home page: no need to wait for the user */}
+      {pathname === '/' && <Button href="/login" label="Se connecter" variant="outlined" />}
       {signedInUser && (
         <div className="flex items-center gap-2">
           <Link
