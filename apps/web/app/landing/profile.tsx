@@ -47,11 +47,11 @@ const points = [...road, ...summits.map(({ x, y }) => [x, y])]
   .map(([x, y]) => `${x},${100 - (y as number)}`)
   .join(' ');
 
-export function ProfileShape() {
+export function ProfileShape({ className = '' }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
-      className="absolute inset-0 size-full motion-safe:animate-[ride_1.4s_ease-out]"
+      className={`absolute inset-0 size-full ${className}`}
       preserveAspectRatio="none"
       viewBox="0 0 100 100"
     >
@@ -64,7 +64,7 @@ export function ProfileShape() {
 export function Profile() {
   return (
     <nav aria-label="Fonctionnalités" className="relative h-80 md:h-96">
-      <ProfileShape />
+      <ProfileShape className="motion-safe:animate-[ride_1.4s_ease-out]" />
       <ul>
         {summits.map(({ x, y, id, label }) => (
           <li
