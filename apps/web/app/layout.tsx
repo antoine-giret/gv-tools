@@ -48,8 +48,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html suppressHydrationWarning lang="fr">
-      <body className={`${barlow.variable} ${barlowCondensed.variable} antialiased`}>
+    // The font variables are on html, where Tailwind reads them
+    <html
+      suppressHydrationWarning
+      className={`${barlow.variable} ${barlowCondensed.variable}`}
+      lang="fr"
+    >
+      <body className="antialiased">
         <ServiceWorkerRegister />
         <Suspense fallback={<Loading />}>
           <Wrapper>{children}</Wrapper>
