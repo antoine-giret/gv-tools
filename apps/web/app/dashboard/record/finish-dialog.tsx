@@ -12,11 +12,13 @@ import { typeOptions } from '../traces/trace-dialogs';
 
 // The recording goes on until it is saved or deleted
 export function FinishDialog({
+  defaults,
   discard,
   finish,
   onClose,
   onContinue,
 }: {
+  defaults: { title: string; type: TTraceType };
   discard: () => Promise<void>;
   finish: () => Promise<TTracePoint[][]>;
   onClose: () => void;
@@ -26,8 +28,11 @@ export function FinishDialog({
   const userId = signedInUser?.id;
   const router = useRouter();
   const invalidate = useInvalidateTraces(userId);
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<TTraceType>('other');
+  const [editedTitle, setTitle] = useState<string | null>(null);
+  const [editedType, setType] = useState<TTraceType | null>(null);
+  // The defaults follow the last points until the user changes them
+  const title = editedTitle ?? defaults.title;
+  const type = editedType ?? defaults.type;
   const [deleting, setDeleting] = useState(false);
   const save = useMutation({
     // Fails right away without a network, instead of waiting for it
@@ -78,7 +83,12 @@ export function FinishDialog({
       key="save"
       onCancel={save.isError ? undefined : onContinue}
       onClose={onClose}
-      onSubmit={() => save.mutate()}
+      onSubmit={() => {
+        // What is saved stays shown once the points are deleted
+        setTitle(title);
+        setType(type);
+        save.mutate();
+      }}
       pending={save.isPending}
       saveLabel={save.isError ? 'Réessayer' : 'Enregistrer'}
       submit="save"
