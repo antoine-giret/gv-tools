@@ -17,7 +17,7 @@ const REFUSALS: Record<number, string> = {
 // id: the new trace, or the one already covering this ride
 export async function sendTrace(
   userId: number,
-  trace: { segments: TTracePoint[][]; title: string; type: TTraceType },
+  trace: { segments: TTracePoint[][]; source: 'app' | 'gpx'; title: string; type: TTraceType },
 ): Promise<{ created: boolean; id: number } | { refusal: string }> {
   try {
     const response = await fetch(`/api/users/${userId}/traces`, {
@@ -49,7 +49,12 @@ async function importTrack(
   if (!hasTimes(track))
     return refuse("Refusée : les points n'ont pas d'heure, c'est sans doute un itinéraire.");
 
-  const result = await sendTrace(userId, { title, type, segments: track.segments });
+  const result = await sendTrace(userId, {
+    title,
+    type,
+    source: 'gpx',
+    segments: track.segments,
+  });
   if ('refusal' in result) return refuse(`Refusée : ${result.refusal}`);
 
   return {

@@ -722,6 +722,7 @@ async function saveCells(client: PoolClient, traceId: number, h3Indexes: string[
 }
 
 export type TImportedTrace = {
+  source: 'app' | 'gpx';
   title: string | null;
   type: TTraceType;
   startedAt: string;
@@ -755,9 +756,10 @@ export async function importTrace(userId: string, trace: TImportedTrace, h3Index
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
          distance, duration, geometry, points)
-       VALUES ($1, 'gpx', $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       [
         userId,
+        trace.source,
         randomUUID(),
         trace.title,
         trace.type,
@@ -1069,6 +1071,7 @@ export async function getTracesGeometries(userId: string, startDate: Date, endDa
 
 export type TTraceRow = {
   id: number;
+  source: string;
   title: string | null;
   type: TTraceType | null;
   startedAt: Date | null;
@@ -1078,8 +1081,8 @@ export type TTraceRow = {
   geometry: GeoJSON.LineString | null;
 };
 
-const TRACE_COLUMNS = `traces.id, traces.title, traces.type, traces."startedAt", traces."endedAt",
-  traces.distance, traces.duration, traces.geometry`;
+const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, traces."startedAt",
+  traces."endedAt", traces.distance, traces.duration, traces.geometry`;
 
 // The traces of the period, latest first. 'other' also matches the traces without a type
 export async function getTracesPage(
@@ -1170,8 +1173,8 @@ export async function settlePendingTrace(traceId: number, pendingAt: string) {
 }
 
 export async function getTrace(userId: string, traceId: number) {
-  const { rows } = await query<TTraceRow & { source: string; externalId: string }>(
-    `SELECT ${TRACE_COLUMNS}, traces.source, traces."externalId"
+  const { rows } = await query<TTraceRow & { externalId: string }>(
+    `SELECT ${TRACE_COLUMNS}, traces."externalId"
      FROM traces JOIN users ON users.id = traces."userId"
      WHERE users.id = $1 AND traces.id = $2 AND traces."deletedAt" IS NULL`,
     [userId, traceId],

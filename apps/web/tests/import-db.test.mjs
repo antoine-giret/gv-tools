@@ -42,12 +42,13 @@ const home = { type: 'Point', coordinates: [2.35, 48.85] };
 const work = { type: 'Point', coordinates: [2.4, 48.87] };
 
 // A trace from home to work, between two times of 2026-07-13
-const importTrace = (start, end, user = userId) =>
+const importTrace = (start, end, user = userId, source = 'gpx') =>
   db.importTrace(
     user,
     {
       title: null,
       type: 'other',
+      source,
       startedAt: `2026-07-13T${start}:00Z`,
       endedAt: `2026-07-13T${end}:00Z`,
       distance: 5000,
@@ -142,4 +143,21 @@ test('merged users keep their imported traces, matched with the commutes', optio
   assert.ok(await db.getTrace(into, id));
   assert.equal((await db.getH3Cells(into)).length, 1);
   assert.equal(await count('commute_occurrences'), 1);
+});
+
+test('a trace keeps its source, in the list and alone', options, async () => {
+  const { id } = await importTrace('08:00', '08:30', userId, 'app');
+  await importTrace('09:00', '09:30');
+  const { traces } = await db.getTracesPage(
+    userId,
+    new Date('2026-07-13T00:00:00Z'),
+    new Date('2026-07-14T00:00:00Z'),
+    { title: '', type: null, limit: 12, offset: 0 },
+  );
+
+  assert.deepEqual(
+    traces.map(({ source }) => source),
+    ['gpx', 'app'],
+  );
+  assert.equal((await db.getTrace(userId, id)).source, 'app');
 });
