@@ -29,19 +29,22 @@ const statsAlt =
 export function Landing() {
   return (
     <main className="flex flex-col">
-      <div
-        className={`${containerClassName} flex flex-col items-start gap-6 pt-12 pb-10 md:pt-20 md:pb-0`}
-      >
-        <h1 className="max-w-[12em] font-display text-[clamp(3.25rem,9vw,7rem)] font-extrabold leading-[0.88] tracking-tight text-balance">
-          Vos trajets à vélo, en chiffres et sur la carte
-        </h1>
-        <p className="max-w-[34em] text-xl">
-          Mon activité vélo reprend vos trajets Geovelo et vos fichiers GPX. Vous y suivez vos
-          kilomètres, vos voyages et votre forfait mobilités durables.
-        </p>
-      </div>
+      {/* On mobile, the profile stands at the bottom of the screen, under the header */}
+      <div className="flex flex-col max-md:min-h-[calc(100svh-4rem-env(safe-area-inset-top))]">
+        <div
+          className={`${containerClassName} flex flex-col items-start gap-6 pt-12 pb-10 md:pt-20 md:pb-0`}
+        >
+          <h1 className="max-w-[12em] font-display text-[clamp(3.25rem,9vw,7rem)] font-extrabold leading-[0.88] tracking-tight text-balance">
+            Vos trajets à vélo, en chiffres et sur la carte
+          </h1>
+          <p className="max-w-[34em] text-xl">
+            Mon activité vélo reprend vos trajets Geovelo et vos fichiers GPX. Vous y suivez vos
+            kilomètres, vos voyages et votre forfait mobilités durables.
+          </p>
+        </div>
 
-      <Profile />
+        <Profile />
+      </div>
 
       <section
         aria-labelledby="statistiques-title"
