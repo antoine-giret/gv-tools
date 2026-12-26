@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { getBounds } from '../../utils/map';
+import { addMapControls, pageMapOptions } from '../../utils/map-gestures';
 
 const ids = { lines: 'trips-lines', points: 'trips-points' };
 // Pixels around a click, as a line is thin
@@ -47,7 +48,9 @@ export function TripsMap({
       style: `https://basemaps.cartocdn.com/gl/${dark ? 'dark-matter' : 'positron'}-gl-style/style.json`,
       bounds: [-4.8146088, 42.3333482, 8.172476, 51.074681],
       attributionControl: { compact: true },
+      ...pageMapOptions,
     });
+    addMapControls(newMap, { fullscreen: true });
 
     newMap.on('load', () => {
       const data: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };

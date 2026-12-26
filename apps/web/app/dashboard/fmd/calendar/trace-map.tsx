@@ -5,12 +5,15 @@ import { useTheme } from 'next-themes';
 import { useEffect, useRef } from 'react';
 
 import { getBounds } from '../../../utils/map';
+import { addMapControls, pageMapOptions } from '../../../utils/map-gestures';
 
 export function TraceMap({
   className = 'h-48',
+  fullscreen = false,
   geometry,
 }: {
   className?: string;
+  fullscreen?: boolean;
   geometry: GeoJSON.LineString;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -31,7 +34,9 @@ export function TraceMap({
       // The attribution bar covers the bottom of the map
       fitBoundsOptions: { padding: { top: 24, right: 24, bottom: 48, left: 24 } },
       attributionControl: { compact: true },
+      ...pageMapOptions,
     });
+    addMapControls(map, { fullscreen });
 
     map.on('load', () => {
       map.addSource('trace', { type: 'geojson', data });
@@ -45,7 +50,7 @@ export function TraceMap({
     });
 
     return () => map.remove();
-  }, [geometry, dark]);
+  }, [geometry, dark, fullscreen]);
 
   return (
     <div

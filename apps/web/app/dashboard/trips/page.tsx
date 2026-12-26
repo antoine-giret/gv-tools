@@ -9,6 +9,7 @@ import { Button, Skeleton } from '../../components';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { useTrips } from '../../hooks/queries/use-trips';
+import { isMapFullscreen } from '../../utils/map-gestures';
 import { getSummary, type TTrip } from '../../utils/trips';
 
 import { formatSummary } from './format';
@@ -33,7 +34,9 @@ export default function TripsPage() {
     }),
     [trips],
   );
-  const openTrip = (id: number) => router.push(`/dashboard/trips/${id}`);
+  // The trip takes the place of the history entry of the fullscreen
+  const openTrip = (id: number) =>
+    router[isMapFullscreen() ? 'replace' : 'push'](`/dashboard/trips/${id}`);
 
   return (
     <PrivatePage>

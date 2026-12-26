@@ -96,7 +96,9 @@ export default function TracePage() {
           <>
             <TraceTags trace={trace} />
             <TraceStats trace={trace} />
-            {trace.geometry && <TraceMap className="h-80 md:h-[28rem]" geometry={trace.geometry} />}
+            {trace.geometry && (
+              <TraceMap fullscreen className="h-80 md:h-[28rem]" geometry={trace.geometry} />
+            )}
           </>
         ) : notFound ? (
           <p className="py-12 text-center text-muted">Trace introuvable.</p>
