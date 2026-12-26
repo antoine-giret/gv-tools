@@ -30,7 +30,7 @@ export default function TracesPage() {
   const period = periodFromSearchParams(
     searchParams.get('period'),
     searchParams.get('start'),
-    signedInUser?.created ?? new Date(),
+    signedInUser?.firstDate ?? new Date(),
   );
   const title = searchParams.get('title') ?? '';
   const typeParam = searchParams.get('type') as TTraceType;

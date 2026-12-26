@@ -45,17 +45,23 @@ function UserProvider({
 
   useEffect(() => {
     if (userData && userId) {
-      const { id, username, profile_picture, created, email } = userData;
+      const { id, username, profile_picture, created, email, first_trace_at } = userData;
 
       setSignedInUser({
         id,
         username,
         profilePicture: profile_picture,
-        created: new Date(created),
         email,
+        firstDate: new Date(
+          Math.min(
+            new Date(created).getTime(),
+            first_trace_at ? new Date(first_trace_at).getTime() : Infinity,
+          ),
+        ),
         geoveloId: userData.geovelo_id ? Number(userData.geovelo_id) : null,
         geoveloLinked: userData.geovelo_linked,
         googleLinked: userData.google_linked,
+        hasTraces: first_trace_at !== null,
       });
     } else if (userId === null) setSignedInUser(null);
   }, [userData, userId, setSignedInUser]);

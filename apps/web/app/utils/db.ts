@@ -339,11 +339,14 @@ export type TUserRow = {
   hasAvatar: boolean;
   avatarVersion: number;
   createdAt: string | null;
+  firstTraceAt: Date | null;
   geoveloLinked: boolean;
 };
 
 const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
   users.username, users.avatar IS NOT NULL AS "hasAvatar", users."avatarVersion", users."createdAt",
+  (SELECT MIN("startedAt") FROM traces
+   WHERE traces."userId" = users.id AND traces."deletedAt" IS NULL) AS "firstTraceAt",
   EXISTS (SELECT 1 FROM connections WHERE connections."userId" = users.id) AS "geoveloLinked"`;
 
 export async function getUser(userId: string) {

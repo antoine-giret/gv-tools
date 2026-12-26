@@ -71,7 +71,7 @@ export function PeriodSelector({
       })
       .exhaustive();
 
-    const firstDate = new Date(signedInUser.created);
+    const firstDate = new Date(signedInUser.firstDate);
     firstDate.setMonth(0, 1);
     firstDate.setHours(0, 0, 0, 0);
 
@@ -127,7 +127,7 @@ export function PeriodSelector({
               if (type === 'allTime') {
                 if (!signedInUser) return;
 
-                const startDate = new Date(signedInUser.created);
+                const startDate = new Date(signedInUser.firstDate);
                 const endDate = new Date();
                 startDate.setHours(12, 0, 0, 0);
                 endDate.setHours(12, 0, 0, 0);

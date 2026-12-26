@@ -161,3 +161,14 @@ test('a trace keeps its source, in the list and alone', options, async () => {
   );
   assert.equal((await db.getTrace(userId, id)).source, 'app');
 });
+
+test('the first trace of a user ignores the deleted ones', options, async () => {
+  assert.equal((await db.getUser(userId)).firstTraceAt, null);
+
+  const { id } = await importTrace('08:00', '08:30');
+  await importTrace('10:00', '10:30');
+  assert.equal((await db.getUser(userId)).firstTraceAt.toISOString(), '2026-07-13T08:00:00.000Z');
+
+  await pool.query('UPDATE traces SET "deletedAt" = now() WHERE id = $1', [id]);
+  assert.equal((await db.getUser(userId)).firstTraceAt.toISOString(), '2026-07-13T10:00:00.000Z');
+});
