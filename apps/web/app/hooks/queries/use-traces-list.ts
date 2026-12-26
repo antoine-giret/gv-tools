@@ -86,6 +86,8 @@ const TRACES_QUERY_KEYS = [
   'newH3Cells',
   'commuteToWorkOccurrences',
   'trips',
+  // Their distance
+  'bikes',
   // Its first trace
   'user',
 ];

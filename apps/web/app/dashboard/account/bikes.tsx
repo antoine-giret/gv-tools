@@ -4,7 +4,16 @@ import { useState } from 'react';
 
 import { Button, Card, FormDialog, Input, Menu, Skeleton } from '../../components';
 import { useBikes, useDeleteBike, useSaveBike } from '../../hooks/queries/use-bikes';
-import { BIKE_TEXT_MAX_LENGTH, getBikeLabel, isNameRequired, type TBike } from '../../utils/bikes';
+import {
+  BIKE_MAX_KM,
+  BIKE_TEXT_MAX_LENGTH,
+  getBikeLabel,
+  isNameRequired,
+  type TBike,
+} from '../../utils/bikes';
+import { formatNumber } from '../../utils/stats';
+
+const toKm = (distance: number) => Math.round(distance / 1000);
 
 export function Bikes({ user }: { user: TUser }) {
   const { data: bikes, isError } = useBikes(user);
@@ -92,6 +101,7 @@ function BikeItem({
           )}
         </span>
         {details && <span className="text-sm wrap-anywhere text-muted">{details}</span>}
+        <span className="text-sm text-muted">{formatNumber(toKm(bike.distance))}&nbsp;km</span>
       </div>
       <Menu
         items={[
@@ -119,6 +129,8 @@ function BikeDialog({
   const [name, setName] = useState(bike?.name ?? '');
   const [brand, setBrand] = useState(bike?.brand ?? '');
   const [model, setModel] = useState(bike?.model ?? '');
+  const initialKm = bike ? `${toKm(bike.distance)}` : '';
+  const [km, setKm] = useState(initialKm);
   const [isDefault, setIsDefault] = useState(defaultChecked);
   const save = useSaveBike(user);
   const nameRequired = isNameRequired({ brand, model });
@@ -128,7 +140,18 @@ function BikeDialog({
       error={save.isError ? "L'enregistrement a échoué." : null}
       onClose={onClose}
       onSubmit={(close) =>
-        save.mutate({ id: bike?.id, name, brand, model, isDefault }, { onSuccess: close })
+        save.mutate(
+          {
+            id: bike?.id,
+            name,
+            brand,
+            model,
+            isDefault,
+            // Left as is, the traces keep adding up to the previous one
+            distance: km === initialKm ? undefined : km ? Math.round(Number(km)) * 1000 : null,
+          },
+          { onSuccess: close },
+        )
       }
       pending={save.isPending}
       submit="save"
@@ -161,6 +184,20 @@ function BikeDialog({
       />
       <p className="text-sm text-muted">
         Le nom n&apos;est facultatif que si la marque et le modèle sont remplis.
+      </p>
+      <Input
+        id="bike-distance"
+        label="Distance roulée (km, facultatif)"
+        max={`${BIKE_MAX_KM}`}
+        min="0"
+        onChange={setKm}
+        placeholder="3000"
+        type="number"
+        value={km}
+      />
+      <p className="text-sm text-muted">
+        Vos prochaines sorties s&apos;ajoutent à la distance saisie. Laissez vide pour utiliser la
+        somme des traces du vélo.
       </p>
       <label className="flex items-center gap-2 text-sm font-medium pointer-coarse:min-h-11">
         <input
