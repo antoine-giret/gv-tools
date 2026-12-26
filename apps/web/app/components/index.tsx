@@ -2,6 +2,7 @@ import { Button } from './button';
 import { Card } from './card';
 import { FormDialog } from './form-dialog';
 import { IconButton } from './icon-button';
+import { ImagePicker } from './image-picker';
 import { Input } from './input';
 import { Menu } from './menu';
 import { PeriodSelector } from './period-selector';
@@ -16,6 +17,7 @@ export {
   Card,
   FormDialog,
   IconButton,
+  ImagePicker,
   Input,
   Menu,
   PeriodSelector,

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { IMAGE_TYPES } from '../utils/avatar';
 import { SESSION_COOKIE } from '../utils/cookies';
-import { getSessionUserId } from '../utils/db';
+import { getSessionUserId, type TImage } from '../utils/db';
 
 // Returns an error response unless the session token belongs to the requested user
 export async function unauthorized(request: NextRequest, userId: string) {
@@ -12,6 +13,31 @@ export async function unauthorized(request: NextRequest, userId: string) {
 
   return null;
 }
+
+// The image sent as the body, already resized by the browser, or an error response
+export async function readImage(request: NextRequest, maxBytes: number) {
+  const type = request.headers.get('content-type') ?? '';
+  if (!IMAGE_TYPES.includes(type))
+    return NextResponse.json({ detail: 'Unsupported image type.' }, { status: 415 });
+  if (Number(request.headers.get('content-length')) > maxBytes)
+    return NextResponse.json({ detail: 'Image too large.' }, { status: 413 });
+
+  const data = Buffer.from(await request.arrayBuffer());
+  if (data.length === 0 || data.length > maxBytes)
+    return NextResponse.json({ detail: 'Image too large.' }, { status: 413 });
+
+  return { data, type };
+}
+
+// The URL of the image must hold its version
+export const imageResponse = ({ data, type }: TImage) =>
+  new NextResponse(new Uint8Array(data), {
+    headers: {
+      'Content-Type': type,
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 
 // Period bounds sent as ISO instants: null when invalid, undefined when both are missing
 export function parseBounds(searchParams: URLSearchParams) {

@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Card, Input } from '../../components';
+import { Button, Card, ImagePicker, Input } from '../../components';
 import { ApiError, fetchApi } from '../../utils/fetch-api';
 
 const AVATAR_SIZE = 256;
@@ -163,19 +163,7 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
     >
       <div className="flex flex-wrap items-center gap-4">
         <Avatar src={shownAvatar} />
-        <label className="cursor-pointer rounded-md px-6 h-control flex items-center font-semibold text-accent border-1 border-accent hover:bg-subtle focus-within:outline-2 outline-offset-2 outline-accent">
-          Choisir une image
-          <input
-            accept="image/*"
-            className="sr-only"
-            onChange={({ currentTarget }) => {
-              void pickAvatar(currentTarget.files?.[0]);
-              // Picking the same file again still triggers a change
-              currentTarget.value = '';
-            }}
-            type="file"
-          />
-        </label>
+        <ImagePicker label="Choisir une image" onPick={(file) => void pickAvatar(file)} />
         {shownAvatar && (
           <Button label="Supprimer l'avatar" onClick={() => setAvatar(null)} variant="text" />
         )}

@@ -359,3 +359,66 @@ test('the distance of a bike is typed, then follows its rides and deletions', op
   await db.updateBike(userId, bikeId, { ...bike, distance: null });
   assert.equal(await getDistance(), 5000);
 });
+
+test('the photo of a bike is only read and changed by its user', options, async () => {
+  await db.addBike(userId, bike);
+  const [{ id: bikeId, photoVersion }] = await db.getBikes(userId);
+  const other = await db.createUser('other', null);
+  const photo = { data: Buffer.from('photo'), type: 'image/webp' };
+  assert.equal(photoVersion, null);
+
+  assert.equal(await db.setBikePhoto(other, bikeId, photo), false);
+  assert.equal(await db.setBikePhoto(userId, bikeId, photo), true);
+  assert.equal((await db.getBikes(userId))[0].photoVersion, 1);
+  assert.deepEqual(await db.getBikePhoto(userId, bikeId), photo);
+  assert.equal(await db.getBikePhoto(other, bikeId), undefined);
+
+  await db.setBikePhoto(userId, bikeId, null);
+  assert.equal((await db.getBikes(userId))[0].photoVersion, null);
+  assert.equal(await db.getBikePhoto(userId, bikeId), undefined);
+});
+
+test('the distance of a bike on a past day leaves out the rides since', options, async () => {
+  await db.addBike(userId, bike);
+  const [{ id: bikeId }] = await db.getBikes(userId);
+  const { id } = await importTrace('08:00', '08:30');
+  await db.updateTrace(userId, id, { title: null, type: 'other', bikeId });
+
+  // Typed after the ride, so it covers it
+  await db.updateBike(userId, bikeId, { ...bike, distance: 100_000 });
+  assert.equal(await db.getBikeDistance(userId, bikeId, '2026-07-13'), 100_000);
+  assert.equal(await db.getBikeDistance(userId, bikeId, '2026-07-12'), 95_000);
+
+  await db.updateBike(userId, bikeId, { ...bike, distance: 1000 });
+  assert.equal(await db.getBikeDistance(userId, bikeId, '2026-07-12'), 0);
+  assert.equal(
+    await db.getBikeDistance(await db.createUser('o', null), bikeId, '2026-07-12'),
+    null,
+  );
+});
+
+test('the maintenances belong to a bike, and go with it', options, async () => {
+  await db.addBike(userId, bike);
+  const [{ id: bikeId }] = await db.getBikes(userId);
+  const other = await db.createUser('other', null);
+  const chain = { type: 'chain', date: '2026-07-13', distance: 3_000_000, note: '' };
+  const list = () => db.getMaintenances(userId, bikeId);
+
+  assert.equal(await db.saveMaintenance(other, bikeId, null, chain), false);
+  assert.equal(await db.saveMaintenance(userId, bikeId, null, chain), true);
+  await db.saveMaintenance(userId, bikeId, null, { ...chain, date: '2026-07-14', distance: null });
+  const [latest, first] = await list();
+  assert.deepEqual(first, { ...chain, id: first.id });
+  assert.deepEqual([latest.date, latest.distance], ['2026-07-14', null]);
+  assert.deepEqual(await db.getMaintenances(other, bikeId), []);
+
+  assert.equal(await db.saveMaintenance(other, bikeId, first.id, chain), false);
+  await db.deleteMaintenance(other, bikeId, first.id);
+  assert.equal(await db.saveMaintenance(userId, bikeId, first.id, { ...chain, note: 'KMC' }), true);
+  assert.equal((await list())[1].note, 'KMC');
+
+  await db.deleteMaintenance(userId, bikeId, latest.id);
+  assert.equal((await list()).length, 1);
+  await db.deleteBike(userId, bikeId);
+  assert.equal(await count('bike_maintenances'), 0);
+});

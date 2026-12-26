@@ -1,6 +1,6 @@
-import { getLegacyProfilePictures, replaceLegacyProfilePicture, type TAvatar } from './db';
+import { getLegacyProfilePictures, replaceLegacyProfilePicture, type TImage } from './db';
 
-export const AVATAR_TYPES = ['image/webp', 'image/png', 'image/jpeg'];
+export const IMAGE_TYPES = ['image/webp', 'image/png', 'image/jpeg'];
 export const AVATAR_MAX_BYTES = 200 * 1024;
 
 function sourceUrl(url: string) {
@@ -14,13 +14,13 @@ function sourceUrl(url: string) {
 }
 
 // The provider picture, copied once: null when it cannot be stored as is
-export async function downloadAvatar(url: string | null): Promise<TAvatar | null> {
+export async function downloadAvatar(url: string | null): Promise<TImage | null> {
   if (!url) return null;
 
   try {
     const response = await fetch(sourceUrl(url), { signal: AbortSignal.timeout(10_000) });
     const type = response.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
-    if (!response.ok || !AVATAR_TYPES.includes(type)) return null;
+    if (!response.ok || !IMAGE_TYPES.includes(type)) return null;
 
     const data = Buffer.from(await response.arrayBuffer());
 

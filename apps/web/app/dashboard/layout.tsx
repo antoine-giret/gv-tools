@@ -61,9 +61,12 @@ export default function DashboardLayout({
   const nativeApp = useIsNativeApp();
   const periodQuery = useSharedPeriodQuery(tracesPaths.includes(pathname));
 
-  // Without padding: the map of the recorder, and the header of a trace or trip page
+  const accountActive = pathname === accountPath || pathname.startsWith(`${accountPath}/`);
+
+  // Without padding: the map of the recorder, and the header of a trace, trip or bike page
   const fullWidth =
-    pathname === recordItem.path || /^\/dashboard\/(traces|trips)\/[^/]+$/.test(pathname);
+    pathname === recordItem.path ||
+    /^\/dashboard\/(traces|trips|account\/bikes)\/[^/]+$/.test(pathname);
 
   return (
     <div className="flex flex-grow flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:flex-row">
@@ -99,8 +102,8 @@ export default function DashboardLayout({
         <div className="mt-auto hidden md:block">
           <div className="mx-6 my-3 border-t border-line" />
           <Link
-            aria-current={pathname === accountPath ? 'page' : undefined}
-            className={getNavItemClassName(pathname === accountPath)}
+            aria-current={accountActive ? 'page' : undefined}
+            className={getNavItemClassName(accountActive)}
             href={accountPath}
           >
             <UserIcon aria-hidden="true" className="size-4" />

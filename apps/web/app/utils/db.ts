@@ -7,6 +7,7 @@ import type { TBike, TBikeInput } from './bikes';
 import type { TAddressInput, TCommuteSave } from './commutes';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
 import { isNear, matchCommute, type TCommuteMatch } from './geometry';
+import type { TMaintenance, TMaintenanceInput } from './maintenances';
 import { decryptToken, encryptToken } from './token-crypto';
 import type { TTracePoint } from './trace-points';
 import type { TStageInput, TTrip, TTripInput } from './trips';
@@ -242,6 +243,17 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE bikes ADD COLUMN odometer DOUBLE PRECISION CHECK (odometer >= 0),
      ADD COLUMN "odometerAt" TIMESTAMPTZ,
      ADD CHECK ((odometer IS NULL) = ("odometerAt" IS NULL));`,
+  `ALTER TABLE bikes ADD COLUMN photo BYTEA, ADD COLUMN "photoType" TEXT,
+     ADD COLUMN "photoVersion" INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE bike_maintenances (
+     id SERIAL PRIMARY KEY,
+     "bikeId" INTEGER NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+     type TEXT NOT NULL,
+     date DATE NOT NULL,
+     distance DOUBLE PRECISION CHECK (distance >= 0),
+     note TEXT NOT NULL
+   );
+   CREATE INDEX bike_maintenances_bike ON bike_maintenances ("bikeId");`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -399,10 +411,10 @@ export async function findUserByEmail(provider: TProvider, email: string) {
   return rows[0];
 }
 
-export type TAvatar = { data: Buffer; type: string };
+export type TImage = { data: Buffer; type: string };
 
 // The profile is only set here: neither later sign-ins nor linked providers change it
-export async function createUser(username: string | null, avatar: TAvatar | null) {
+export async function createUser(username: string | null, avatar: TImage | null) {
   const { rows } = await query<{ id: string }>(
     `INSERT INTO users ("createdAt", username, avatar, "avatarType")
      VALUES ($1, $2, $3, $4) RETURNING id::text`,
@@ -440,7 +452,7 @@ export async function setUsername(userId: string, username: string) {
 }
 
 // The version changes the avatar URL, so browsers can cache each one for good
-export async function setAvatar(userId: string, avatar: TAvatar | null) {
+export async function setAvatar(userId: string, avatar: TImage | null) {
   await query(
     `UPDATE users SET avatar = $2, "avatarType" = $3, "avatarVersion" = "avatarVersion" + 1,
        "profilePicture" = NULL
@@ -470,7 +482,7 @@ export async function getLegacyProfilePictures() {
 export async function replaceLegacyProfilePicture(
   userId: string,
   profilePicture: string,
-  avatar: TAvatar | null,
+  avatar: TImage | null,
 ) {
   await query(
     `UPDATE users SET avatar = $3, "avatarType" = $4, "avatarVersion" = "avatarVersion" + 1,
@@ -1633,6 +1645,7 @@ export async function getBikes(userId: string) {
   const { rows } = await query<TBike>(
     `SELECT bikes.id, name, brand, model,
        bikes.id IS NOT DISTINCT FROM "defaultBikeId" AS "isDefault",
+       CASE WHEN photo IS NOT NULL THEN "photoVersion" END AS "photoVersion",
        COALESCE(odometer, 0) + COALESCE((
          SELECT SUM(traces.distance) FROM traces
          WHERE traces."bikeId" = bikes.id AND traces."deletedAt" IS NULL AND ${IS_AFTER_ODOMETER}
@@ -1688,6 +1701,85 @@ export async function updateBike(
 // Its traces are kept without a bike
 export async function deleteBike(userId: string, bikeId: number) {
   await query('DELETE FROM bikes WHERE "userId" = $1 AND id = $2', [userId, bikeId]);
+}
+
+// The version changes the photo URL, as for the avatars. Returns whether the bike was found
+export async function setBikePhoto(userId: string, bikeId: number, photo: TImage | null) {
+  const { rowCount } = await query(
+    `UPDATE bikes SET photo = $3, "photoType" = $4, "photoVersion" = "photoVersion" + 1
+     WHERE "userId" = $1 AND id = $2`,
+    [userId, bikeId, photo?.data ?? null, photo?.type ?? null],
+  );
+
+  return rowCount === 1;
+}
+
+export async function getBikePhoto(userId: string, bikeId: number) {
+  const { rows } = await query<TImage>(
+    `SELECT photo AS data, "photoType" AS type FROM bikes
+     WHERE "userId" = $1 AND id = $2 AND photo IS NOT NULL`,
+    [userId, bikeId],
+  );
+
+  return rows[0];
+}
+
+// At the end of a day: the current distance without the rides started since
+export async function getBikeDistance(userId: string, bikeId: number, date: string) {
+  const bike = (await getBikes(userId)).find(({ id }) => id === bikeId);
+  if (!bike) return null;
+
+  const { rows } = await query<{ distance: number }>(
+    `SELECT COALESCE(SUM(distance), 0) AS distance FROM traces
+     WHERE "bikeId" = $1 AND "deletedAt" IS NULL
+       AND ("startedAt" AT TIME ZONE 'Europe/Paris')::date > $2`,
+    [bikeId, date],
+  );
+
+  return Math.max(bike.distance - (rows[0]?.distance ?? 0), 0);
+}
+
+// Latest first
+export async function getMaintenances(userId: string, bikeId: number) {
+  const { rows } = await query<TMaintenance>(
+    `SELECT maintenances.id, type, to_char(date, 'YYYY-MM-DD') AS date, distance, note
+     FROM bike_maintenances AS maintenances JOIN bikes ON bikes.id = "bikeId"
+     WHERE "userId" = $1 AND bikes.id = $2
+     ORDER BY maintenances.date DESC, maintenances.id DESC`,
+    [userId, bikeId],
+  );
+
+  return rows;
+}
+
+// Adds a maintenance, or replaces the one with that id. Returns whether it was found
+export async function saveMaintenance(
+  userId: string,
+  bikeId: number,
+  maintenanceId: number | null,
+  { type, date, distance, note }: TMaintenanceInput,
+) {
+  const values = [userId, bikeId, type, date, distance, note];
+  const { rowCount } = await query(
+    maintenanceId === null
+      ? `INSERT INTO bike_maintenances ("bikeId", type, date, distance, note)
+         SELECT id, $3, $4, $5, $6 FROM bikes WHERE "userId" = $1 AND id = $2`
+      : `UPDATE bike_maintenances SET type = $3, date = $4, distance = $5, note = $6
+         FROM bikes
+         WHERE bikes.id = "bikeId" AND "userId" = $1 AND bikes.id = $2
+           AND bike_maintenances.id = $7`,
+    maintenanceId === null ? values : [...values, maintenanceId],
+  );
+
+  return rowCount === 1;
+}
+
+export async function deleteMaintenance(userId: string, bikeId: number, maintenanceId: number) {
+  await query(
+    `DELETE FROM bike_maintenances USING bikes
+     WHERE bikes.id = "bikeId" AND "userId" = $1 AND bikes.id = $2 AND bike_maintenances.id = $3`,
+    [userId, bikeId, maintenanceId],
+  );
 }
 
 // With their stages and traces, both in the order set by the user
