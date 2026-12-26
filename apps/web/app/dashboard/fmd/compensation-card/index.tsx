@@ -1,29 +1,22 @@
 import { GearSixIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { Button, Card, Menu, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
-import {
-  toOccurrencesMap,
-  useCommutesToWorkOccurrences,
-} from '../../../hooks/queries/use-commutes-to-work';
 import { useDeleteFmdConfig } from '../../../hooks/queries/use-fmd-configs';
-import { fromDayKey, getCompensation, getCycle, TFmdConfig, toDayKey } from '../../../utils/fmd';
+import { getCompensation, getPeriodConfigs, TFmdConfig, toDayKey } from '../../../utils/fmd';
 import { weekDays, weekDaysMap } from '../../stats/types';
+import { euros, formatDay } from '../format';
 
 import { ConfigDialog } from './config-dialog';
 
-const euros = new Intl.NumberFormat('fr', { style: 'currency', currency: 'EUR' });
 const rate = new Intl.NumberFormat('fr', {
   style: 'currency',
   currency: 'EUR',
   maximumFractionDigits: 3,
 });
-const longDate = new Intl.DateTimeFormat('fr', { dateStyle: 'long' });
 const monthFormat = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' });
-
-const formatDay = (key: string) => longDate.format(fromDayKey(key));
 
 const units = { fixed: 'an', perKm: 'km', perDay: 'jour' } as const;
 
@@ -31,10 +24,10 @@ export function CompensationCard({
   configs,
   period,
   commutesToWork,
-  commuteToWorkIds,
+  cyclesOccurrencesMap,
 }: {
   commutesToWork: TCommuteToWork[] | undefined;
-  commuteToWorkIds: number[] | undefined;
+  cyclesOccurrencesMap: TCommuteToWorkOccurencesMap | undefined;
   configs: TFmdConfig[] | undefined;
   period: TPeriod;
 }) {
@@ -46,43 +39,13 @@ export function CompensationCard({
   const monthStart = toDayKey(period.startDate);
   const monthEnd = toDayKey(period.endDate);
   const today = toDayKey(new Date());
-  const inMonth = (config: TFmdConfig) =>
-    config.startDate <= monthEnd && (!config.endDate || config.endDate >= monthStart);
+  const monthConfigs = getPeriodConfigs(configs ?? [], monthStart, monthEnd);
 
-  // The yearly cycles of the month's configs, whose caps need every day of the cycle
-  const cyclesPeriod = useMemo<TPeriod | undefined>(() => {
-    const bounds = (configs ?? [])
-      .filter(({ type, startDate, endDate }) => {
-        return type !== 'fixed' && startDate <= monthEnd && (!endDate || endDate >= monthStart);
-      })
-      // A month may cross the start of a new cycle: from the first cycle to the last one
-      .flatMap((config) => {
-        const { startDate, endDate } = config;
-
-        return [
-          getCycle(config, startDate > monthStart ? startDate : monthStart).start,
-          getCycle(config, endDate && endDate < monthEnd ? endDate : monthEnd).end,
-        ];
-      })
-      .sort();
-    if (bounds.length === 0) return undefined;
-
-    return {
-      type: 'year',
-      startDate: fromDayKey(bounds[0] as string),
-      endDate: fromDayKey(bounds.at(-1) as string),
-    };
-  }, [configs, monthStart, monthEnd]);
-
-  const { data: cyclesOccurrences } = useCommutesToWorkOccurrences({
-    user: signedInUser,
-    period: cyclesPeriod ?? period,
-    commuteToWorkIds: cyclesPeriod ? commuteToWorkIds : undefined,
-  });
-  const cyclesMap = useMemo(() => toOccurrencesMap(cyclesOccurrences), [cyclesOccurrences]);
+  // The amounts are at the top of the page, unless several configs share the month
+  const month = monthConfigs.length > 1 ? { start: monthStart, end: monthEnd } : undefined;
 
   const visible = configs?.filter(
-    (config) => !config.endDate || config.endDate >= today || inMonth(config),
+    (config) => !config.endDate || config.endDate >= today || monthConfigs.includes(config),
   );
   const past = configs?.filter((config) => !visible?.includes(config)) ?? [];
 
@@ -90,10 +53,11 @@ export function CompensationCard({
     <ConfigItem
       commutesToWork={commutesToWork}
       config={config}
+      inMonth={monthConfigs.includes(config)}
       key={config.id}
-      month={inMonth(config) ? { start: monthStart, end: monthEnd } : undefined}
+      month={month}
       monthLabel={monthFormat.format(period.startDate)}
-      occurrencesMap={cyclesMap}
+      occurrencesMap={cyclesOccurrencesMap}
       onDelete={() => {
         if (confirm('Supprimer cette config ?')) deleteConfig(config.id);
       }}
@@ -153,6 +117,7 @@ export function CompensationCard({
 
 function ConfigItem({
   config,
+  inMonth,
   month,
   monthLabel,
   occurrencesMap,
@@ -162,6 +127,7 @@ function ConfigItem({
 }: {
   commutesToWork: TCommuteToWork[] | undefined;
   config: TFmdConfig;
+  inMonth: boolean;
   month: { end: string; start: string } | undefined;
   monthLabel: string;
   occurrencesMap: TCommuteToWorkOccurencesMap | undefined;
@@ -170,14 +136,14 @@ function ConfigItem({
 }) {
   const { type, amount, annualCap, startDate, endDate, weekdays } = config;
   const compensation =
-    month && type !== 'fixed' && occurrencesMap && commutesToWork
+    inMonth && month && type !== 'fixed' && occurrencesMap && commutesToWork
       ? getCompensation(config, month.start, month.end, occurrencesMap, commutesToWork)
       : undefined;
 
   return (
     <Card>
       <div
-        className={`flex flex-col gap-2 rounded-md p-4 ${month ? 'border-l-2 border-l-accent' : ''}`}
+        className={`flex flex-col gap-2 rounded-md p-4 ${inMonth ? 'border-l-2 border-l-accent' : ''}`}
       >
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-2xl font-semibold leading-none">
@@ -210,7 +176,7 @@ function ConfigItem({
               .join(', ')}
           </li>
         </ul>
-        {month && type !== 'fixed' && (
+        {inMonth && month && type !== 'fixed' && (
           <div className="flex flex-col gap-0.5">
             {compensation ? (
               <>

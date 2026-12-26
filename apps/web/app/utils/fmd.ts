@@ -65,6 +65,10 @@ export const fromDayKey = (key: string) => new Date(`${key}T12:00:00`);
 export const findConfig = (configs: TFmdConfig[] | undefined, key: string) =>
   configs?.find(({ startDate, endDate }) => startDate <= key && (!endDate || key <= endDate));
 
+// Two of them never overlap, but one may follow another during the period
+export const getPeriodConfigs = (configs: TFmdConfig[], start: string, end: string) =>
+  configs.filter(({ startDate, endDate }) => startDate <= end && (!endDate || endDate >= start));
+
 export const getWeekdays = (configs: TFmdConfig[] | undefined, key: string) =>
   findConfig(configs, key)?.weekdays ?? defaultWeekdays;
 
@@ -218,4 +222,39 @@ export function getCompensation(
   }
 
   return { cycle, period, year };
+}
+
+// What the configs of the period earn together. Null while the occurrences load
+export function getPeriodAmount(
+  configs: TFmdConfig[],
+  start: string,
+  end: string,
+  occurrencesMap: TCommuteToWorkOccurencesMap | undefined,
+  commutesToWork: TCommuteToWork[] | undefined,
+) {
+  const periodConfigs = getPeriodConfigs(configs, start, end);
+  const [first] = periodConfigs;
+  if (!first) return { type: 'none' as const };
+
+  const variable = periodConfigs.filter(({ type }) => type !== 'fixed');
+  // A yearly amount is not split by month
+  if (variable.length === 0)
+    return { type: 'fixed' as const, amount: (periodConfigs.at(-1) ?? first).amount };
+  if (!occurrencesMap || !commutesToWork) return null;
+
+  const compensations = variable.map((config) =>
+    getCompensation(config, start, end, occurrencesMap, commutesToWork),
+  );
+  const [compensation] = compensations;
+
+  return {
+    type: 'variable' as const,
+    amount: compensations.reduce((total, { period }) => total + period, 0),
+    // The configs each have their own yearly cycle
+    cycle:
+      periodConfigs.length === 1 && compensation
+        ? { ...compensation.cycle, amount: compensation.year, cap: first.annualCap }
+        : null,
+    withFixed: variable.length < periodConfigs.length,
+  };
 }
