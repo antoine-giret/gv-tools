@@ -8,7 +8,9 @@ import {
   MapTrifoldIcon,
   PathIcon,
   RecordIcon,
+  SignOutIcon,
   UploadSimpleIcon,
+  UserIcon,
 } from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -36,6 +38,16 @@ const navItems = [
   { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
 ];
 
+const accountPath = '/dashboard/account';
+
+function getNavItemClassName(active: boolean) {
+  return `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 -outline-offset-2 outline-accent focus-visible:outline-2 md:h-auto md:w-full md:flex-none md:flex-row md:justify-start md:gap-3 md:px-6 md:py-3 ${
+    active
+      ? 'font-semibold text-accent'
+      : 'font-medium text-muted hover:bg-subtle hover:text-foreground md:font-normal'
+  }`;
+}
+
 // Nothing to show there without any trace. They share their period
 const tracesPaths = ['/dashboard/stats', '/dashboard/traces', '/dashboard/heatmap'];
 
@@ -45,6 +57,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
+  const { signOut } = useContext(UserContext);
   const nativeApp = useIsNativeApp();
   const periodQuery = useSharedPeriodQuery(tracesPaths.includes(pathname));
 
@@ -57,7 +70,7 @@ export default function DashboardLayout({
       <div className="hidden md:block w-64 shrink-0 border-r-1 border-line" />
       <nav
         aria-label="Navigation du tableau de bord"
-        className="fixed bottom-0 left-0 z-100 flex w-full border-t border-line bg-background pb-[env(safe-area-inset-bottom)] md:top-[calc(4rem+env(safe-area-inset-top))] md:bottom-auto md:w-64 md:flex-col md:border-t-0 md:bg-transparent md:py-3 md:pr-[1px]"
+        className="fixed bottom-0 left-0 z-100 flex w-full border-t border-line bg-background pb-[env(safe-area-inset-bottom)] md:top-[calc(4rem+env(safe-area-inset-top))] md:bottom-[calc(4rem+env(safe-area-inset-bottom))] md:w-64 md:flex-col md:overflow-y-auto md:border-t-0 md:bg-transparent md:pt-3 md:pb-0 md:pr-[1px]"
       >
         {(nativeApp ? [recordItem, ...navItems] : navItems).map(({ key, Icon, label, path }) => {
           const active = pathname === path || pathname.startsWith(`${path}/`);
@@ -65,11 +78,7 @@ export default function DashboardLayout({
           return (
             <Link
               aria-current={active ? 'page' : undefined}
-              className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 -outline-offset-2 outline-accent focus-visible:outline-2 md:h-auto md:w-full md:flex-none md:flex-row md:justify-start md:gap-3 md:px-6 md:py-3 ${
-                active
-                  ? 'font-semibold text-accent'
-                  : 'font-medium text-muted hover:bg-subtle hover:text-foreground md:font-normal'
-              }`}
+              className={getNavItemClassName(active)}
               href={tracesPaths.includes(path) ? `${path}${periodQuery}` : path}
               key={key}
             >
@@ -86,6 +95,26 @@ export default function DashboardLayout({
             </Link>
           );
         })}
+        {/* No room for them on a phone: the header links to the account page, which has the sign-out */}
+        <div className="mt-auto hidden md:block">
+          <div className="mx-6 my-3 border-t border-line" />
+          <Link
+            aria-current={pathname === accountPath ? 'page' : undefined}
+            className={getNavItemClassName(pathname === accountPath)}
+            href={accountPath}
+          >
+            <UserIcon aria-hidden="true" className="size-4" />
+            Mon compte
+          </Link>
+          <button
+            className={`cursor-pointer ${getNavItemClassName(false)}`}
+            onClick={signOut}
+            type="button"
+          >
+            <SignOutIcon aria-hidden="true" className="size-4" />
+            Se déconnecter
+          </button>
+        </div>
       </nav>
       <main
         className={`grow flex scroll-mt-16 flex-col min-w-0 outline-none ${fullWidth ? '' : 'p-6'}`}
