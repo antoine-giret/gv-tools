@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isId } from '../../../../utils/commutes';
 import { getTracesPage, importTrace, type TTraceType } from '../../../../utils/db';
 import { simplifyLineString } from '../../../../utils/geometry';
 import { processTrace, type TTracePoint } from '../../../../utils/trace-points';
@@ -21,17 +22,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const bounds = parseBounds(searchParams);
   const page = Number(searchParams.get('page') ?? '1');
   const type = searchParams.get('type');
+  const bike = searchParams.get('bike');
   if (
     !bounds ||
     !Number.isInteger(page) ||
     page < 1 ||
-    (type !== null && !traceTypes.includes(type))
+    (type !== null && !traceTypes.includes(type)) ||
+    (bike !== null && bike !== 'none' && !isId(Number(bike)))
   )
     return NextResponse.json({ detail: 'Invalid parameters.' }, { status: 400 });
 
   const { count, traces } = await getTracesPage(id, bounds.startDate, bounds.endDate, {
     title: searchParams.get('title')?.trim() ?? '',
     type: type as TTraceType | null,
+    bike,
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   });
@@ -44,9 +48,9 @@ const isPoint = (point: unknown): point is TTracePoint =>
   point.length === 4 &&
   point.every((value) => value === null || typeof value === 'number');
 
-// Body: { title, type, source, segments }, source being 'app' for a ride recorded here or 'gpx',
-// the default, for an imported file. Each segment a list of [longitude, latitude, elevation,
-// epoch in ms]. 409 with the id of the stored trace when it is already there: a client that got
+// Body: { title, type, source, segments, bikeId }, source being 'app' for a ride recorded here or
+// 'gpx', the default, for an imported file. Each segment a list of [longitude, latitude,
+// elevation, epoch in ms]. 409 with the id of the stored trace when it is already there: a client that got
 // no answer can send it again
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -57,6 +61,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (Number(request.headers.get('content-length')) > MAX_BYTES) return tooLarge();
 
   const body = (await request.json().catch(() => null)) as {
+    bikeId?: unknown;
     segments?: unknown;
     source?: unknown;
     title?: unknown;
@@ -68,6 +73,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     typeof body.type !== 'string' ||
     !traceTypes.includes(body.type) ||
     ![undefined, 'app', 'gpx'].includes(body.source as string | undefined) ||
+    // Missing from the pages opened before bikes existed
+    ((body.bikeId ?? null) !== null && !isId(body.bikeId)) ||
     !Array.isArray(body.segments) ||
     !body.segments.every((segment) => Array.isArray(segment) && segment.every(isPoint))
   )
@@ -88,6 +95,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       source: body.source === 'app' ? 'app' : 'gpx',
       geometry: simplifyLineString(trace.geometry, SIMPLIFY_TOLERANCE_M),
       points: segments,
+      bikeId: (body.bikeId ?? null) as number | null,
     },
     getTraceCells(trace.geometry),
   );

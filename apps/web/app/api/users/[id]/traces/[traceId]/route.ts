@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isId } from '../../../../../utils/commutes';
 import { deleteTrace, getTrace, type TTraceType, updateTrace } from '../../../../../utils/db';
 import { syncInBackground, traceTypes } from '../../../../../utils/traces-sync';
 import { unauthorized } from '../../../../utils';
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest, { params }: TParams) {
     distance: trace.distance,
     duration: trace.duration,
     geometry: trace.geometry,
+    bike_id: trace.bikeId,
   });
 }
 
@@ -38,18 +40,26 @@ export async function PATCH(request: NextRequest, { params }: TParams) {
   const { error, id, trace } = await findTrace(request, params);
   if (error) return error;
 
-  const body = (await request.json().catch(() => null)) as { title?: unknown; type?: unknown };
+  const body = (await request.json().catch(() => null)) as {
+    bikeId?: unknown;
+    title?: unknown;
+    type?: unknown;
+  } | null;
+  // Kept when missing: sent by a page opened before bikes existed
+  const bikeId = body?.bikeId === undefined ? trace.bikeId : body.bikeId;
   if (
     typeof body?.title !== 'string' ||
     body.title.length > 255 ||
     typeof body.type !== 'string' ||
-    !traceTypes.includes(body.type)
+    !traceTypes.includes(body.type) ||
+    (bikeId !== null && !isId(bikeId))
   )
     return NextResponse.json({ detail: 'Invalid trace.' }, { status: 400 });
 
   await updateTrace(id, trace.id, {
     title: body.title.trim() || null,
     type: body.type as TTraceType,
+    bikeId,
   });
   syncInBackground(id);
 

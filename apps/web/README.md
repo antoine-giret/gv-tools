@@ -75,6 +75,14 @@ the database first and marked as pending: the sync sends them to Geovelo before 
 overwrites a pending change. A change is sent right away when Geovelo is linked,
 dropped when Geovelo answers 404, and retried at the next sync on other errors. Stats are grouped by day in the Europe/Paris time zone.
 
+## Bikes
+
+Bikes are managed from "Mon compte". The name can only be left out when the brand and the model
+are both set. At most one bike is the default: it is preselected when a ride is finished or a GPX
+file imported, and set on the new traces synced from Geovelo. The first sync of a Geovelo account
+sets none, so that the history is not given a recent bike. Bikes are never sent to Geovelo, and
+deleting one keeps its traces.
+
 ## Commutes
 
 The home and work addresses, the commutes and their occurrences are imported from

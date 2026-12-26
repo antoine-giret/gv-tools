@@ -11,6 +11,7 @@ export const traceTypes = ['daily', 'commute', 'leisure', 'sport', 'other'] as c
 export type TTraceType = (typeof traceTypes)[number];
 
 export type TTraceItem = {
+  bikeId: number | null;
   distance: number | null;
   duration: number | null;
   endedAt: string | null;
@@ -27,8 +28,11 @@ export function useTracesList({
   period,
   title,
   type,
+  bike,
   page,
 }: {
+  // An id, or 'none' for the traces without a bike
+  bike: string | null;
   page: number;
   period: TPeriod;
   title: string;
@@ -48,6 +52,7 @@ export function useTracesList({
       end.toISOString(),
       title,
       type,
+      bike,
       page,
       syncedAt?.getTime(),
     ],
@@ -59,6 +64,7 @@ export function useTracesList({
         page: `${page}`,
       });
       if (type) searchParams.set('type', type);
+      if (bike) searchParams.set('bike', bike);
 
       const response = await fetchApi(`/api/users/${userId}/traces?${searchParams}`);
 
@@ -98,7 +104,15 @@ export function useUpdateTrace(user: TUser | null | undefined) {
   const invalidate = useInvalidateTraces(userId);
 
   return useMutation({
-    mutationFn: async ({ id, ...trace }: { id: number; title: string; type: TTraceType }) => {
+    mutationFn: async ({
+      id,
+      ...trace
+    }: {
+      bikeId: number | null;
+      id: number;
+      title: string;
+      type: TTraceType;
+    }) => {
       await fetchApi(`/api/users/${userId}/traces/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

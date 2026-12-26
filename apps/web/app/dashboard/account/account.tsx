@@ -11,6 +11,7 @@ import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { fetchApi } from '../../utils/fetch-api';
 
+import { Bikes } from './bikes';
 import { Profile } from './profile';
 
 const themeOptions = [
@@ -33,6 +34,7 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
         <div className="flex max-w-2xl flex-col gap-6">
           <h1 className="font-display text-xl font-semibold text-muted">Mon compte</h1>
           <Profile user={signedInUser} />
+          <Bikes user={signedInUser} />
           <section aria-labelledby="connections-title" className="flex flex-col gap-3">
             <h2 className="font-display text-2xl font-semibold" id="connections-title">
               Connexions externes

@@ -6,6 +6,7 @@ import { UserContext } from '../../context';
 import { TImportResult, useImportTraces } from '../../hooks/queries/use-import-traces';
 import { TTraceType } from '../../hooks/queries/use-traces-list';
 
+import { BikeSelect, useEditedBikeId } from './bike-select';
 import { openedFromList } from './trace-card';
 import { typeOptions } from './trace-dialogs';
 
@@ -15,6 +16,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [type, setType] = useState<TTraceType>('other');
+  const [bikeId, setBikeId] = useEditedBikeId();
   const [results, setResults] = useState<TImportResult[]>([]);
   const { mutate, isPending } = useImportTraces(signedInUser);
 
@@ -23,7 +25,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   function submit(event: FormEvent) {
     event.preventDefault();
     setResults([]);
-    mutate({ files, type, onResult: (result) => setResults((current) => [...current, result]) });
+    mutate({
+      files,
+      type,
+      bikeId,
+      onResult: (result) => setResults((current) => [...current, result]),
+    });
   }
 
   return (
@@ -66,6 +73,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           onChange={setType}
           options={typeOptions}
           value={type}
+        />
+        <BikeSelect
+          disabled={isPending}
+          id="traces-import-bike"
+          onChange={setBikeId}
+          value={bikeId}
         />
         <ul
           aria-live="polite"

@@ -7,6 +7,7 @@ import { useContext, useState } from 'react';
 import { IconButton, Menu, Skeleton, StatCard } from '../../../components';
 import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
+import { useBikes } from '../../../hooks/queries/use-bikes';
 import { useTrace } from '../../../hooks/queries/use-commutes-to-work';
 import { TTraceItem } from '../../../hooks/queries/use-traces-list';
 import { usePageTitle } from '../../../hooks/use-page-title';
@@ -26,6 +27,8 @@ export default function TracePage() {
   const { traceId: traceIdParam } = useParams<{ traceId: string }>();
   const traceId = /^\d{1,9}$/.test(traceIdParam) ? Number(traceIdParam) : null;
   const { data, isError, error } = useTrace({ user: signedInUser, traceId });
+  // Loaded along with the trace, whose tags show it
+  useBikes(signedInUser);
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
   // Kept once deleted, while going back to the list
   const trace: TTraceItem | null = data
@@ -39,6 +42,7 @@ export default function TracePage() {
         distance: data.distance,
         duration: data.duration,
         geometry: data.geometry,
+        bikeId: data.bike_id,
       }
     : null;
   usePageTitle(trace && (trace.title || 'Trace'));

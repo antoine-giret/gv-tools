@@ -6,6 +6,7 @@ import { useContext, useState } from 'react';
 
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
+import { useBikes } from '../../hooks/queries/use-bikes';
 import { useCommutesToWork } from '../../hooks/queries/use-commutes-to-work';
 import { formatTimer, getDefaultDetails, getLiveFigures } from '../../utils/recording';
 import { statsMap } from '../stats/types';
@@ -31,6 +32,7 @@ function Recorder() {
   const { signedInUser } = useContext(UserContext);
   // Loaded before the end of the ride, which may be offline
   const { data: commutes } = useCommutesToWork({ user: signedInUser });
+  useBikes(signedInUser);
   const { restricted, allow } = useBattery();
   const [finishing, setFinishing] = useState(false);
   const [pending, setPending] = useState(false);
