@@ -1,47 +1,24 @@
-import { TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
+import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
+import { useState } from 'react';
 
-import { Skeleton } from '../../components';
-import { getWeekdays, TFmdConfig } from '../../utils/fmd';
+import { Button, Skeleton } from '../../components';
+import { getPeriodSummary, TFmdConfig } from '../../utils/fmd';
 
-import { getCommuteStatus } from './calendar/day';
-
-function getCounts(
-  period: TPeriod,
-  occurrencesMap: TCommuteToWorkOccurencesMap,
-  configs: TFmdConfig[] | undefined,
-) {
-  let workingDays = 0;
-  let validated = 0;
-  let candidates = 0;
-  const day = new Date(period.startDate);
-
-  // Same days and same status as the calendar: holidays are not taken out
-  while (day.getTime() <= period.endDate.getTime()) {
-    const key = day.toISOString().split('T')[0] as string;
-    if (getWeekdays(configs, key).includes(day.getDay())) {
-      ++workingDays;
-      const occurrences = occurrencesMap[key];
-      for (const direction of ['homeToWork', 'workToHome'] as const) {
-        const status = occurrences ? getCommuteStatus(occurrences[direction]) : 'missing';
-        if (status === 'validated') ++validated;
-        if (status === 'candidate') ++candidates;
-      }
-    }
-    day.setDate(day.getDate() + 1);
-  }
-
-  return { workingDays, validated, candidates };
-}
+import { OccurrencesDialog } from './calendar/occurrences-dialog';
 
 export function FMDHero({
+  commutesToWork,
   configs,
   occurrencesMap,
   period,
 }: {
+  commutesToWork: TCommuteToWork[] | undefined;
   configs: TFmdConfig[] | undefined;
   occurrencesMap: TCommuteToWorkOccurencesMap | undefined;
   period: TPeriod;
 }) {
+  const [reviewing, setReviewing] = useState(false);
+
   if (!occurrencesMap)
     return (
       <div className="flex flex-col gap-3">
@@ -50,7 +27,12 @@ export function FMDHero({
       </div>
     );
 
-  const { workingDays, validated, candidates } = getCounts(period, occurrencesMap, configs);
+  const { workingDays, validated, candidates } = getPeriodSummary(period, occurrencesMap, configs);
+  // The next one takes its place in the dialog once it is validated or refused
+  const [candidate] = candidates;
+  // All checked: does not open again for another month
+  if (reviewing && !candidate) setReviewing(false);
+
   const month = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' }).format(
     period.startDate,
   );
@@ -63,9 +45,22 @@ export function FMDHero({
       <p className="max-w-[34em] text-xl">
         {validated > 1 ? 'trajets vélotaf validés' : 'trajet vélotaf validé'} en {month}, sur{' '}
         {workingDays} jours applicables.
-        {candidates > 0 &&
-          ` ${candidates} ${candidates > 1 ? 'trajets restent' : 'trajet reste'} à valider.`}
+        {candidate &&
+          ` ${candidates.length} ${candidates.length > 1 ? 'trajets restent' : 'trajet reste'} à valider.`}
       </p>
+      {candidate && (
+        <div className="flex">
+          <Button label="Vérifier" onClick={() => setReviewing(true)} variant="outlined" />
+        </div>
+      )}
+      {reviewing && candidate && (
+        <OccurrencesDialog
+          {...candidate}
+          commutesToWork={commutesToWork}
+          onClose={() => setReviewing(false)}
+          remaining={candidates.length}
+        />
+      )}
     </div>
   );
 }
