@@ -1,4 +1,4 @@
-import { CheckIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react/ssr';
+import { PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
 import { useContext, useEffect, useRef, useState } from 'react';
 
@@ -73,7 +73,7 @@ export function OccurrencesDialog({
             />
           );
         })}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           {occurrences.length === 1 && (
             <Actions key={occurrences[0]!.id} occurrence={occurrences[0]!} />
           )}
@@ -245,26 +245,21 @@ function SuggestionButtons({ occurrence }: { occurrence: TCommuteToWorkOccurence
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <div className="flex flex-wrap gap-1">
-        <button
-          className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+      <div className="flex gap-2">
+        <Button
           disabled={pending}
+          label="Valider"
           onClick={() => add.mutate(occurrence)}
-          type="button"
-        >
-          <CheckIcon aria-hidden="true" className="size-4" />
-          Valider le trajet
-        </button>
+          size="sm"
+        />
         {occurrence.status === 'potential' && (
-          <button
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+          <Button
             disabled={pending}
+            label="Refuser"
             onClick={() => refuse.mutate(occurrence)}
-            type="button"
-          >
-            <XIcon aria-hidden="true" className="size-4" />
-            Refuser
-          </button>
+            size="sm"
+            variant="outlined"
+          />
         )}
       </div>
       {(add.isError || refuse.isError) && (
