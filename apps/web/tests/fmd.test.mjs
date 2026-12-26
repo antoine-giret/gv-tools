@@ -5,6 +5,7 @@ import {
   getCommuteStatus,
   getCompensation,
   getCycle,
+  getPeriodAmount,
   getPeriodSummary,
   getWeekdays,
   parseFmdConfig,
@@ -113,4 +114,37 @@ test('a refused trip is left to validate only when another suggestion remains', 
     candidates.map(({ direction }) => direction),
     ['homeToWork'],
   );
+});
+
+test('adds up the configs of a month, without splitting a yearly amount', () => {
+  const amount = (configs) =>
+    getPeriodAmount(configs, '2026-01-01', '2026-01-31', map, commutesToWork);
+  const capped = config({ annualCap: 600 });
+
+  assert.equal(amount([]).type, 'none');
+  assert.equal(amount([config({ startDate: '2026-02-01' })]).type, 'none');
+  assert.deepEqual(amount([config({ type: 'fixed', amount: 300 })]), {
+    type: 'fixed',
+    amount: 300,
+  });
+  assert.deepEqual(amount([capped]), {
+    type: 'variable',
+    amount: 55,
+    cycle: { start: '2026-01-01', end: '2026-12-31', amount: 55, cap: 600 },
+    withFixed: false,
+  });
+
+  // 11 weekdays each side of the 16th
+  const first = config({ endDate: '2026-01-15' });
+  const second = config({ id: 2, type: 'perDay', amount: 2, startDate: '2026-01-16' });
+  assert.deepEqual(amount([first, second]), {
+    type: 'variable',
+    amount: 11 * 2.5 + 11 * 2,
+    cycle: null,
+    withFixed: false,
+  });
+  assert.equal(amount([first, { ...second, type: 'fixed' }]).withFixed, true);
+
+  // The occurrences are not loaded yet
+  assert.equal(getPeriodAmount([capped], '2026-01-01', '2026-01-31', undefined, []), null);
 });

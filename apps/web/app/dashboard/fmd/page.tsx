@@ -19,6 +19,7 @@ import { Calendar } from './calendar';
 import { CompensationCard } from './compensation-card';
 import { ConfigCard } from './config-card';
 import { FMDHero } from './hero';
+import { useCyclesOccurrences } from './use-cycles-occurrences';
 
 // Its own month, not shared with the other pages
 const periodTypes: TPeriodType[] = ['month'];
@@ -34,6 +35,13 @@ export default function FMDPage() {
   const commuteToWorkIds = useMemo(() => commutesToWork?.map(({ id }) => id), [commutesToWork]);
   const { data: commutesToWorkOccurrencesData } = useCommutesToWorkOccurrences({
     user: signedInUser,
+    period,
+    commuteToWorkIds,
+  });
+
+  const cyclesOccurrencesMap = useCyclesOccurrences({
+    user: signedInUser,
+    configs: fmdConfigs,
     period,
     commuteToWorkIds,
   });
@@ -67,6 +75,7 @@ export default function FMDPage() {
         <FMDHero
           commutesToWork={commutesToWork}
           configs={fmdConfigs}
+          cyclesOccurrencesMap={cyclesOccurrencesMap}
           occurrencesMap={commuteToWorkOccurrencesMap}
           period={period}
         />
@@ -83,8 +92,8 @@ export default function FMDPage() {
             <ConfigCard commutesToWork={commutesToWork} />
             <CompensationCard
               commutesToWork={commutesToWork}
-              commuteToWorkIds={commuteToWorkIds}
               configs={fmdConfigs}
+              cyclesOccurrencesMap={cyclesOccurrencesMap}
               period={period}
             />
           </div>
