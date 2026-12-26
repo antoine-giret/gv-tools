@@ -14,6 +14,7 @@ import { Button, IconButton, Menu, Skeleton, StatCard } from '../../../component
 import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useSortStages, useTrips } from '../../../hooks/queries/use-trips';
+import { usePageTitle } from '../../../hooks/use-page-title';
 import { getSummary, moveItem, type TStage, type TTrip } from '../../../utils/trips';
 import { statsMap } from '../../stats/types';
 import { formatDays } from '../format';
@@ -30,6 +31,7 @@ export default function TripPage() {
   const { data: trips, isError } = useTrips(signedInUser);
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
   const trip = trips?.find(({ id }) => `${id}` === tripId);
+  usePageTitle(trip?.title);
   const days = trip && formatDays(...getDays(trip));
   const goBack = () => router.push('/dashboard/trips');
 
