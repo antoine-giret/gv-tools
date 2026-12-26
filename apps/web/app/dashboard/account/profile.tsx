@@ -46,8 +46,8 @@ async function resizeAvatar(file: File) {
 function Avatar({ src }: { src: string | null }) {
   if (!src)
     return (
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
-        <UserIcon aria-hidden="true" className="size-6" />
+      <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent xl:size-20">
+        <UserIcon aria-hidden="true" className="size-6 xl:size-10" />
       </div>
     );
 
@@ -56,10 +56,10 @@ function Avatar({ src }: { src: string | null }) {
     <Image
       unoptimized
       alt=""
-      className="size-12 shrink-0 rounded-full object-cover"
-      height={48}
+      className="size-12 shrink-0 rounded-full object-cover xl:size-20"
+      height={80}
       src={src}
-      width={48}
+      width={80}
     />
   );
 }
@@ -72,9 +72,9 @@ export function Profile({ user }: { user: TUser }) {
       {editing ? (
         <ProfileForm onClose={() => setEditing(false)} user={user} />
       ) : (
-        <div className="flex flex-wrap items-center gap-4 p-6">
+        <div className="flex flex-wrap items-center gap-4 p-6 xl:flex-col xl:text-center">
           <Avatar src={user.profilePicture} />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col xl:w-full xl:flex-none">
             <span className="truncate font-semibold">{user.username}</span>
             {user.email && <span className="truncate text-muted">{user.email}</span>}
           </div>

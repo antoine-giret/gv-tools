@@ -20,16 +20,19 @@ export function Footer() {
     setTheme(theme === 'light' ? 'dark' : 'light');
   }
 
+  const inDashboard = pathname.startsWith('/dashboard');
+
   // The map of the recorder goes down to the bottom of the screen
   if (pathname === '/dashboard/record') return null;
 
   return (
     // On a phone, the navigation of the dashboard takes its place: the account page shows its content
     <footer
-      className={`h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted ${pathname.startsWith('/dashboard') ? 'max-md:hidden' : ''}`}
+      className={`h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted ${inDashboard ? 'max-md:hidden' : ''}`}
     >
       <span className="text-sm">© Giret {date.getFullYear()}</span>
-      {mounted && (
+      {/* The account page has the theme of signed-in users */}
+      {mounted && !inDashboard && (
         <>
           <span className="text-sm">|</span>
           <button

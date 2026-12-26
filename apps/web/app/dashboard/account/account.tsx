@@ -31,38 +31,47 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
   return (
     <PrivatePage>
       {signedInUser && (
-        <div className="flex max-w-2xl flex-col gap-6">
-          <h1 className="font-display text-xl font-semibold text-muted">Mon compte</h1>
+        <div className="flex max-w-2xl flex-col gap-6 xl:grid xl:max-w-6xl xl:grid-cols-[20rem_minmax(0,1fr)] xl:grid-rows-[auto_auto_1fr]">
+          <h1 className="font-display text-xl font-semibold text-muted xl:col-span-2">
+            Mon compte
+          </h1>
           <Profile user={signedInUser} />
-          <Bikes user={signedInUser} />
-          <section aria-labelledby="connections-title" className="flex flex-col gap-3">
-            <h2 className="font-display text-2xl font-semibold" id="connections-title">
-              Connexions externes
-            </h2>
-            {error && (
-              <p className="text-red-700 dark:text-red-300" role="alert">
-                {errorMessages[error] ?? errorMessages.failed}
-              </p>
-            )}
-            <Card>
-              <div className="flex flex-col divide-y divide-line">
-                <GeoveloConnection user={signedInUser} />
-                {(googleEnabled || signedInUser.googleLinked) && (
-                  <Connection
-                    description="Pour vous connecter avec votre compte Google."
-                    linked={signedInUser.googleLinked}
-                    name="Google"
-                  >
-                    {!signedInUser.googleLinked && (
-                      <Button href="/api/login/google?mode=link" label="Lier" variant="outlined" />
-                    )}
-                  </Connection>
-                )}
-              </div>
-            </Card>
-          </section>
+          <div className="flex flex-col gap-6 xl:row-span-2">
+            <Bikes user={signedInUser} />
+            <section aria-labelledby="connections-title" className="flex flex-col gap-3">
+              <h2 className="font-display text-2xl font-semibold" id="connections-title">
+                Connexions externes
+              </h2>
+              {error && (
+                <p className="text-red-700 dark:text-red-300" role="alert">
+                  {errorMessages[error] ?? errorMessages.failed}
+                </p>
+              )}
+              <Card>
+                <div className="flex flex-col divide-y divide-line">
+                  <GeoveloConnection user={signedInUser} />
+                  {(googleEnabled || signedInUser.googleLinked) && (
+                    <Connection
+                      description="Pour vous connecter avec votre compte Google."
+                      linked={signedInUser.googleLinked}
+                      name="Google"
+                    >
+                      {!signedInUser.googleLinked && (
+                        <Button
+                          href="/api/login/google?mode=link"
+                          label="Lier"
+                          variant="outlined"
+                        />
+                      )}
+                    </Connection>
+                  )}
+                </div>
+              </Card>
+            </section>
+          </div>
           <Appearance />
-          <div className="flex">
+          {/* In the sidebar on a larger screen */}
+          <div className="flex md:hidden">
             <Button
               Icon={SignOutIcon}
               label="Se déconnecter"
@@ -79,13 +88,12 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
   );
 }
 
-// On a phone only, the footer has it on a larger screen. Rendered once the user is known, so in
-// the browser: the stored theme can be read
+// Rendered once the user is known, so in the browser: the stored theme can be read
 function Appearance() {
   const { theme = 'system', setTheme } = useTheme();
 
   return (
-    <section aria-labelledby="appearance-title" className="flex flex-col gap-3 md:hidden">
+    <section aria-labelledby="appearance-title" className="flex flex-col gap-3 xl:col-start-1">
       <h2 className="font-display text-2xl font-semibold" id="appearance-title">
         Apparence
       </h2>
