@@ -6,7 +6,6 @@ import { useContext } from 'react';
 import { Button } from '../components';
 import { UserContext } from '../context';
 import GuestPage from '../guards/guest';
-import { ProfileShape } from '../landing/profile';
 
 export function Login({ error, googleEnabled }: { error: boolean; googleEnabled: boolean }) {
   const { sessionExpired } = useContext(UserContext);
@@ -45,11 +44,6 @@ export function Login({ error, googleEnabled }: { error: boolean; googleEnabled:
             )}
           </div>
         </div>
-      </div>
-      <div aria-hidden="true" className="relative h-48 shrink-0 md:h-72">
-        <ProfileShape />
-        {/* On the highest summit of the profile */}
-        <span className="absolute bottom-[56%] left-3/4 size-4 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-foreground bg-record" />
       </div>
     </GuestPage>
   );
