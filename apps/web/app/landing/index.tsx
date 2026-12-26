@@ -6,6 +6,8 @@ import fmdDark from './images/fmd-dark.webp';
 import fmdLight from './images/fmd-light.webp';
 import heatmapDark from './images/heatmap-dark.webp';
 import heatmapLight from './images/heatmap-light.webp';
+import maintenanceDark from './images/maintenance-dark.webp';
+import maintenanceLight from './images/maintenance-light.webp';
 import recordDark from './images/record-dark.webp';
 import recordLight from './images/record-light.webp';
 import statsDark from './images/stats-dark.webp';
@@ -132,6 +134,19 @@ export function Landing() {
           se reportent dans le calendrier. Vous confirmez ceux qui sont incertains et ajoutez ceux
           qui manquent. Le site calcule l&apos;indemnité selon la règle de votre employeur : montant
           fixe, au kilomètre ou à la journée, avec ou sans plafond annuel.
+        </Feature>
+        <Feature
+          reversed
+          alt="Page d'un vélo : sa photo, ses 3 214 km et son carnet d'entretien, avec la chaîne changée il y a 344 km"
+          dark={maintenanceDark}
+          id="entretien"
+          light={maintenanceLight}
+          title="Quand avez-vous changé la chaîne ?"
+        >
+          Chaque vélo a son carnet d&apos;entretien : révision, chaîne, pneus, freins. Notez la date
+          et ce qui a été fait&nbsp;; le kilométrage est calculé d&apos;après les traces du vélo, et
+          vous pouvez le corriger. Vous voyez ensuite combien de kilomètres vous avez roulé depuis
+          chaque entretien.
         </Feature>
 
         <section
