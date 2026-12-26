@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { deleteTrace, getTrace, type TTraceType, updateTrace } from '../../../../../utils/db';
-import { syncInBackground, TRACE_TYPES } from '../../../../../utils/traces-sync';
+import { syncInBackground, traceTypes } from '../../../../../utils/traces-sync';
 import { unauthorized } from '../../../../utils';
 
 type TParams = { params: Promise<{ id: string; traceId: string }> };
@@ -43,7 +43,7 @@ export async function PATCH(request: NextRequest, { params }: TParams) {
     typeof body?.title !== 'string' ||
     body.title.length > 255 ||
     typeof body.type !== 'string' ||
-    !Object.values(TRACE_TYPES).includes(body.type as TTraceType)
+    !traceTypes.includes(body.type)
   )
     return NextResponse.json({ detail: 'Invalid trace.' }, { status: 400 });
 

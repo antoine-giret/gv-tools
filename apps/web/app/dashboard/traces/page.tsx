@@ -95,22 +95,22 @@ export default function TracesPage() {
       <div className="flex flex-col items-stretch gap-6 grow">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              Icon={UploadSimpleIcon}
-              label="Importer"
-              onClick={() => setImportOpen(true)}
-              variant="outlined"
-            />
-            <Button
-              Icon={FunnelIcon}
-              label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
-              onClick={() => setFiltersOpen(true)}
-              variant="outlined"
-            />
-          </div>
+          <Button
+            Icon={UploadSimpleIcon}
+            label="Importer"
+            onClick={() => setImportOpen(true)}
+            variant="outlined"
+          />
         </div>
-        <PeriodSelector period={period} setPeriod={setPeriod} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PeriodSelector period={period} setPeriod={setPeriod} />
+          <Button
+            Icon={FunnelIcon}
+            label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
+            onClick={() => setFiltersOpen(true)}
+            variant="outlined"
+          />
+        </div>
         {day && (
           <button
             aria-label={`${dayFormat.format(day)}, retirer ce jour`}

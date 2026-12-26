@@ -6,6 +6,7 @@ export const traceTypesLabels: { [key in TTraceType]: string } = {
   daily: 'Quotidien',
   commute: 'Domicile-travail',
   leisure: 'Loisir',
+  sport: 'Sportif',
   other: 'Autre',
 };
 

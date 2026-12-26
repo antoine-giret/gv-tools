@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTracesPage, importTrace, type TTraceType } from '../../../../utils/db';
 import { simplifyLineString } from '../../../../utils/geometry';
 import { processTrace, type TTracePoint } from '../../../../utils/trace-points';
-import { getTraceCells, TRACE_TYPES } from '../../../../utils/traces-sync';
+import { getTraceCells, traceTypes } from '../../../../utils/traces-sync';
 import { parseBounds, unauthorized } from '../../../utils';
 
 const PAGE_SIZE = 12;
@@ -11,7 +11,6 @@ const PAGE_SIZE = 12;
 const SIMPLIFY_TOLERANCE_M = 2;
 const MAX_POINTS = 100_000;
 const MAX_BYTES = 10 * 1024 * 1024;
-const traceTypes: string[] = Object.values(TRACE_TYPES);
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
