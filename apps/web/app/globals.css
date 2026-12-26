@@ -19,6 +19,48 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 
+/* The same behind a map in fullscreen */
+html:has(.maplibregl-map[popover]) {
+  overflow: hidden;
+}
+
+/* The message of the gestures stays under the navigation */
+.maplibregl-map {
+  isolation: isolate;
+}
+
+.maplibregl-map[popover] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.maplibregl-map[popover] .maplibregl-ctrl-top-right {
+  top: env(safe-area-inset-top);
+}
+
+.maplibregl-map[popover] .maplibregl-ctrl-bottom-right {
+  bottom: env(safe-area-inset-bottom);
+}
+
+.maplibregl-ctrl-group button {
+  width: var(--control);
+  height: var(--control);
+}
+
+.maplibregl-cooperative-gesture-screen {
+  font-family: var(--font-barlow);
+  background: rgb(0 0 0 / 0.65);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .light {
   --background: #f4f6f3;
   --foreground: #1e2622;

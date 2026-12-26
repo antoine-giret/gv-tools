@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes';
 import { forwardRef, Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 import { getBounds } from '../../utils/map';
+import { addMapControls, pageMapOptions } from '../../utils/map-gestures';
 
 import { TLayer } from './types';
 
@@ -61,7 +62,9 @@ function MapRender(
           canvasContextAttributes: {
             preserveDrawingBuffer: exported,
           },
+          ...(!exported && pageMapOptions),
         });
+        if (!exported) addMapControls(mapRef.current, { fullscreen: true });
       }
     }
 

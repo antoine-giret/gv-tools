@@ -4,6 +4,8 @@ import { Map as MaplibreMap, Marker } from 'maplibre-gl';
 import { useTheme } from 'next-themes';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
+import { addMapControls, pageMapOptions } from '../../../utils/map-gestures';
+
 export type TLngLat = [number, number];
 
 const FRANCE: TLngLat = [2.4, 46.6];
@@ -43,7 +45,9 @@ export function AddressMap({
       center: center ?? FRANCE,
       zoom: center ? 15 : 4,
       attributionControl: { compact: true },
+      ...pageMapOptions,
     });
+    addMapControls(map, { fullscreen: false });
     const marker = new Marker({ color: '#10b981', draggable: true });
     if (center) marker.setLngLat(center);
 
