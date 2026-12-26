@@ -15,6 +15,7 @@ import { Button, IconButton, PeriodSelector, Skeleton } from '../../components';
 import { EmptyState } from '../../components/empty-state';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
+import { useBikes } from '../../hooks/queries/use-bikes';
 import { traceTypes, TTraceType, useTracesList } from '../../hooks/queries/use-traces-list';
 import { usePeriod } from '../../hooks/use-period';
 import { dayFromSearchParam, periodToSearchParams } from '../../utils/period';
@@ -38,7 +39,11 @@ export default function TracesPage() {
   const title = searchParams.get('title') ?? '';
   const typeParam = searchParams.get('type') as TTraceType;
   const type: TTraceType | 'all' = traceTypes.includes(typeParam) ? typeParam : 'all';
+  const bikeParam = searchParams.get('bike') ?? '';
+  const bike = /^(none|[1-9]\d{0,8})$/.test(bikeParam) ? bikeParam : 'all';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  // Loaded along with the traces, whose cards show them
+  useBikes(signedInUser);
   const [titleInput, setTitleInput] = useState(title);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -50,7 +55,7 @@ export default function TracesPage() {
     Object.entries(params).forEach(([key, value]) => next.set(key, value));
     if (!params.page) next.delete('page');
     for (const [key, value] of [...next])
-      if (!value || (key === 'type' && value === 'all')) next.delete(key);
+      if (!value || (key !== 'title' && value === 'all')) next.delete(key);
 
     router.replace(`${pathname}?${next}`, { scroll: false });
   }
@@ -62,6 +67,7 @@ export default function TracesPage() {
     period: listedPeriod,
     title,
     type: type === 'all' ? null : type,
+    bike: bike === 'all' ? null : bike,
     page,
   });
 
@@ -81,13 +87,15 @@ export default function TracesPage() {
     if (pastTheEnd) setPage(1);
   }, [pastTheEnd]);
 
-  const filtersCount = Number(title !== '') + Number(type !== 'all');
+  const filtersCount = Number(title !== '') + Number(type !== 'all') + Number(bike !== 'all');
   const filtered = filtersCount > 0;
   const filtersProps = {
     title: titleInput,
     type,
+    bike,
     onTitleChange: setTitleInput,
     onTypeChange: (value: TTraceType | 'all') => setParams({ type: value }),
+    onBikeChange: (value: string) => setParams({ bike: value }),
   };
 
   return (
@@ -180,7 +188,7 @@ export default function TracesPage() {
           onClose={() => setFiltersOpen(false)}
           onReset={() => {
             setTitleInput('');
-            filtersProps.onTypeChange('all');
+            setParams({ type: 'all', bike: 'all' });
           }}
           {...filtersProps}
         />

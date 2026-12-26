@@ -8,6 +8,7 @@ import { UserContext } from '../../context';
 import { sendTrace } from '../../hooks/queries/use-import-traces';
 import { type TTraceType, useInvalidateTraces } from '../../hooks/queries/use-traces-list';
 import type { TTracePoint } from '../../utils/trace-points';
+import { BikeSelect, useEditedBikeId } from '../traces/bike-select';
 import { typeOptions } from '../traces/trace-dialogs';
 
 // The recording goes on until it is saved or deleted
@@ -33,6 +34,7 @@ export function FinishDialog({
   // The defaults follow the last points until the user changes them
   const title = editedTitle ?? defaults.title;
   const type = editedType ?? defaults.type;
+  const [bikeId, setBikeId] = useEditedBikeId();
   const [deleting, setDeleting] = useState(false);
   const save = useMutation({
     // Fails right away without a network, instead of waiting for it
@@ -41,6 +43,7 @@ export function FinishDialog({
       const result = await sendTrace(userId!, {
         title,
         type,
+        bikeId,
         source: 'app',
         segments: await finish(),
       });
@@ -107,6 +110,7 @@ export function FinishDialog({
         value={title}
       />
       <Select id="record-type" label="Type" onChange={setType} options={typeOptions} value={type} />
+      <BikeSelect id="record-bike" onChange={setBikeId} value={bikeId} />
     </FormDialog>
   );
 }

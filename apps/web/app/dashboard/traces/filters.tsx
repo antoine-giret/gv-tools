@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 
 import { Button, Input, Select } from '../../components';
+import { UserContext } from '../../context';
+import { useBikes } from '../../hooks/queries/use-bikes';
 import { traceTypes, TTraceType } from '../../hooks/queries/use-traces-list';
+import { getBikeLabel } from '../../utils/bikes';
 
 import { traceTypesLabels } from './format';
 
@@ -11,6 +14,8 @@ const typeOptions: Array<{ label: string; value: TTraceType | 'all' }> = [
 ];
 
 type TFiltersProps = {
+  bike: string;
+  onBikeChange: (value: string) => void;
   onTitleChange: (value: string) => void;
   onTypeChange: (value: TTraceType | 'all') => void;
   title: string;
@@ -20,11 +25,15 @@ type TFiltersProps = {
 export function FiltersDialog({
   onClose,
   onReset,
+  bike,
+  onBikeChange,
   title,
   type,
   onTitleChange,
   onTypeChange,
 }: TFiltersProps & { onClose: () => void; onReset: () => void }) {
+  const { signedInUser } = useContext(UserContext);
+  const { data: bikes } = useBikes(signedInUser);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   // Mounted only while open
@@ -55,6 +64,19 @@ export function FiltersDialog({
           options={typeOptions}
           value={type}
         />
+        {!!bikes?.length && (
+          <Select
+            id="traces-filter-bike"
+            label="Vélo"
+            onChange={onBikeChange}
+            options={[
+              { value: 'all', label: 'Tous les vélos' },
+              { value: 'none', label: 'Sans vélo' },
+              ...bikes.map((bike) => ({ value: `${bike.id}`, label: getBikeLabel(bike) })),
+            ]}
+            value={bike}
+          />
+        )}
         <div className="flex items-center justify-between gap-3">
           <Button label="Réinitialiser" onClick={onReset} variant="text" />
           <Button label="Fermer" onClick={() => dialogRef.current?.close()} />

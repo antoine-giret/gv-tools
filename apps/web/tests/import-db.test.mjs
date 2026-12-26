@@ -152,7 +152,7 @@ test('a trace keeps its source, in the list and alone', options, async () => {
     userId,
     new Date('2026-07-13T00:00:00Z'),
     new Date('2026-07-14T00:00:00Z'),
-    { title: '', type: null, limit: 12, offset: 0 },
+    { title: '', type: null, bike: null, limit: 12, offset: 0 },
   );
 
   assert.deepEqual(
@@ -199,4 +199,94 @@ test('a sport trace stays so while Geovelo has it as leisure', options, async ()
     await sync(null);
     assert.equal(await getType(), null);
   }
+});
+
+const bike = { name: 'Ville', brand: null, model: null, isDefault: true };
+const getBikeId = async (id) => (await db.getTrace(userId, id)).bikeId;
+
+test('a user has one default bike at most', options, async () => {
+  await db.addBike(userId, bike);
+  await db.addBike(userId, { ...bike, name: 'Route' });
+  const [first, second] = await db.getBikes(userId);
+  assert.deepEqual([first.isDefault, second.isDefault], [false, true]);
+
+  // Saving another bike keeps the default one, unchecking it removes it
+  await db.updateBike(userId, first.id, { ...bike, isDefault: false });
+  assert.equal((await db.getBikes(userId))[1].isDefault, true);
+  await db.updateBike(userId, second.id, { ...bike, isDefault: false });
+  assert.ok((await db.getBikes(userId)).every(({ isDefault }) => !isDefault));
+
+  const other = await db.createUser('other', null);
+  assert.equal(await db.updateBike(other, first.id, bike), false);
+  await db.deleteBike(other, first.id);
+  assert.equal((await db.getBikes(userId)).length, 2);
+});
+
+test('only the traces synced after the first sync get the default bike', options, async () => {
+  await db.addBike(userId, bike);
+  const [{ id: bikeId }] = await db.getBikes(userId);
+  const sync = (externalId) =>
+    db.saveTrace(userId, { externalId, type: null, startedAt: '2026-07-13T08:00:00Z' }, []);
+  const getBikeIds = async () =>
+    (await pool.query('SELECT "bikeId" FROM traces ORDER BY "externalId"')).rows.map(
+      (row) => row.bikeId,
+    );
+
+  await sync('1');
+  await db.importCommutes(userId, []);
+  await sync('1');
+  await sync('2');
+  assert.deepEqual(await getBikeIds(), [null, bikeId]);
+});
+
+test('a trace is given a bike of its user, and found by it', options, async () => {
+  await db.addBike(userId, bike);
+  const other = await db.createUser('other', null);
+  await db.addBike(other, bike);
+  const [{ id: bikeId }] = await db.getBikes(userId);
+  const [{ id: otherBikeId }] = await db.getBikes(other);
+  const id = await addGeoveloTrace('08:00', 1800);
+  const update = (values) =>
+    db.updateTrace(userId, id, { title: null, type: 'other', bikeId, ...values });
+  const list = async (bike) =>
+    (
+      await db.getTracesPage(userId, new Date('2026-07-13'), new Date('2026-07-14'), {
+        title: '',
+        type: null,
+        bike,
+        limit: 12,
+        offset: 0,
+      })
+    ).count;
+
+  assert.deepEqual([await list(`${bikeId}`), await list('none')], [0, 1]);
+  await update({});
+  assert.equal(await getBikeId(id), bikeId);
+  assert.deepEqual([await list(`${bikeId}`), await list('none')], [1, 0]);
+  // The bike alone is not sent to Geovelo
+  assert.deepEqual(await db.getPendingTraces(userId), []);
+  await update({ title: 'Travail' });
+  assert.equal((await db.getPendingTraces(userId)).length, 1);
+
+  await update({ bikeId: otherBikeId });
+  assert.equal(await getBikeId(id), null);
+
+  await update({});
+  await db.deleteBike(userId, bikeId);
+  assert.equal(await getBikeId(id), null);
+});
+
+test('merged users keep their bikes and the default one of the user kept', options, async () => {
+  const into = await db.createUser('into', null);
+  await db.addBike(userId, bike);
+  await db.addBike(into, { ...bike, name: 'Route' });
+  await db.mergeUserInto(userId, into);
+
+  assert.deepEqual(
+    (await db.getBikes(into)).map(({ name, isDefault }) => [name, isDefault]),
+    [
+      ['Ville', false],
+      ['Route', true],
+    ],
+  );
 });

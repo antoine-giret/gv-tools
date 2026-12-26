@@ -17,7 +17,13 @@ const REFUSALS: Record<number, string> = {
 // id: the new trace, or the one already covering this ride
 export async function sendTrace(
   userId: number,
-  trace: { segments: TTracePoint[][]; source: 'app' | 'gpx'; title: string; type: TTraceType },
+  trace: {
+    bikeId: number | null;
+    segments: TTracePoint[][];
+    source: 'app' | 'gpx';
+    title: string;
+    type: TTraceType;
+  },
 ): Promise<{ created: boolean; id: number } | { refusal: string }> {
   try {
     const response = await fetch(`/api/users/${userId}/traces`, {
@@ -42,7 +48,12 @@ export type TImportResult = { message: string; name: string; traceId?: number };
 
 async function importTrack(
   userId: number,
-  { title, track, type }: { title: string; track: TGpxTrack; type: TTraceType },
+  {
+    bikeId,
+    title,
+    track,
+    type,
+  }: { bikeId: number | null; title: string; track: TGpxTrack; type: TTraceType },
 ): Promise<TImportResult> {
   const refuse = (message: string) => ({ name: title, message });
   if (isOtherSport(track)) return refuse("Refusée : ce n'est pas une sortie à vélo.");
@@ -52,6 +63,7 @@ async function importTrack(
   const result = await sendTrace(userId, {
     title,
     type,
+    bikeId,
     source: 'gpx',
     segments: track.segments,
   });
@@ -73,8 +85,10 @@ export function useImportTraces(user: TUser | null | undefined) {
     mutationFn: async ({
       files,
       type,
+      bikeId,
       onResult,
     }: {
+      bikeId: number | null;
       files: File[];
       onResult: (result: TImportResult) => void;
       type: TTraceType;
@@ -98,7 +112,7 @@ export function useImportTraces(user: TUser | null | undefined) {
 
         for (const track of tracks ?? []) {
           const title = (track.title ?? file.name.replace(/\.gpx$/i, '')).slice(0, 255);
-          onResult(await importTrack(userId, { title, track, type }));
+          onResult(await importTrack(userId, { title, track, type, bikeId }));
         }
       }
     },

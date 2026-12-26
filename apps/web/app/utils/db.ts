@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
 import { Pool, type PoolClient } from 'pg';
 
+import type { TBike, TBikeInput } from './bikes';
 import type { TAddressInput, TCommuteSave } from './commutes';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
 import { isNear, matchCommute, type TCommuteMatch } from './geometry';
@@ -224,6 +225,19 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE traces DROP CONSTRAINT traces_type_check;
    ALTER TABLE traces ADD CONSTRAINT traces_type_check
      CHECK (type IN ('daily', 'commute', 'leisure', 'sport', 'other'));`,
+  // Without a name, a bike goes by its brand and model
+  `CREATE TABLE bikes (
+     id SERIAL PRIMARY KEY,
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT,
+     brand TEXT,
+     model TEXT,
+     CHECK (name IS NOT NULL OR (brand IS NOT NULL AND model IS NOT NULL))
+   );
+   CREATE INDEX bikes_user ON bikes ("userId");
+   ALTER TABLE users ADD COLUMN "defaultBikeId" INTEGER REFERENCES bikes(id) ON DELETE SET NULL;
+   ALTER TABLE traces ADD COLUMN "bikeId" INTEGER REFERENCES bikes(id) ON DELETE SET NULL;
+   CREATE INDEX traces_bike ON traces ("bikeId");`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -473,6 +487,7 @@ export async function mergeUserInto(fromId: string, intoId: string) {
       intoId,
     ]);
     await client.query('UPDATE trips SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
+    await client.query('UPDATE bikes SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
     await client.query(
       'UPDATE traces SET "userId" = $2, "commutesDetected" = false WHERE "userId" = $1',
       [fromId, intoId],
@@ -489,14 +504,16 @@ export async function mergeUserInto(fromId: string, intoId: string) {
     );
     for (const { startDate } of commutes) await recheckTraces(client, intoId, startDate);
     await detect(client, intoId);
-    const { rows } = await client.query<{ googleId: string | null; email: string | null }>(
-      'DELETE FROM users WHERE id = $1 RETURNING "googleId", email',
-      [fromId],
-    );
+    const { rows } = await client.query<{
+      googleId: string | null;
+      email: string | null;
+      defaultBikeId: number | null;
+    }>('DELETE FROM users WHERE id = $1 RETURNING "googleId", email, "defaultBikeId"', [fromId]);
     await client.query(
-      `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE(email, $3)
+      `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE(email, $3),
+         "defaultBikeId" = COALESCE("defaultBikeId", $4)
        WHERE id = $1`,
-      [intoId, rows[0]?.googleId ?? null, rows[0]?.email ?? null],
+      [intoId, rows[0]?.googleId ?? null, rows[0]?.email ?? null, rows[0]?.defaultBikeId ?? null],
     );
   });
 }
@@ -683,13 +700,16 @@ export async function getStoredTraces(userId: string, externalIds: string[]) {
 const syncedType = (type: string) =>
   `CASE WHEN traces.type = 'sport' AND ${type} = 'leisure' THEN 'sport' ELSE ${type} END`;
 
-// Upserts the trace and replaces its heatmap cells. The title is only set on creation
+// Upserts the trace and replaces its heatmap cells. The title and the bike are only set on
+// creation. The history has no bike: the commutes are imported at the end of the first sync
 export async function saveTrace(userId: string, trace: TTraceInput, h3Indexes: string[]) {
   await transaction(async (client) => {
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
-         distance, duration, "elevationGain", "cleanedVersion", geometry)
-       SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM users
+         distance, duration, "elevationGain", "cleanedVersion", geometry, "bikeId")
+       SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+         CASE WHEN "commutesImportedAt" IS NOT NULL THEN "defaultBikeId" END
+       FROM users
        WHERE id = $1
        ON CONFLICT ("userId", source, "externalId") DO UPDATE SET
          type = ${syncedType('EXCLUDED.type')},
@@ -742,7 +762,12 @@ export type TImportedTrace = {
   duration: number;
   geometry: GeoJSON.LineString;
   points: TTracePoint[][];
+  bikeId: number | null;
 };
+
+// None when the bike was deleted meanwhile, or belongs to someone else
+const ownBike = (userId: string, bikeId: string) =>
+  `(SELECT id FROM bikes WHERE "userId" = ${userId} AND id = ${bikeId})`;
 
 // Unless a trace, from any source, already covers more than half of the shorter of the two:
 // its id is returned instead
@@ -766,8 +791,9 @@ export async function importTrace(userId: string, trace: TImportedTrace, h3Index
 
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
-         distance, duration, geometry, points)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+         distance, duration, geometry, points, "bikeId")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ${ownBike('$1', '$12')})
+       RETURNING id`,
       [
         userId,
         trace.source,
@@ -780,6 +806,7 @@ export async function importTrace(userId: string, trace: TImportedTrace, h3Index
         trace.duration,
         JSON.stringify(trace.geometry),
         JSON.stringify(trace.points),
+        trace.bikeId,
       ],
     );
     const { id } = rows[0] as { id: number };
@@ -1090,12 +1117,14 @@ export type TTraceRow = {
   distance: number | null;
   duration: number | null;
   geometry: GeoJSON.LineString | null;
+  bikeId: number | null;
 };
 
 const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, traces."startedAt",
-  traces."endedAt", traces.distance, traces.duration, traces.geometry`;
+  traces."endedAt", traces.distance, traces.duration, traces.geometry, traces."bikeId"`;
 
-// The traces of the period, latest first. 'other' also matches the traces without a type
+// The traces of the period, latest first. 'other' also matches the traces without a type.
+// bike: an id, or 'none' for the traces without one
 export async function getTracesPage(
   userId: string,
   startDate: Date,
@@ -1103,33 +1132,46 @@ export async function getTracesPage(
   {
     title,
     type,
+    bike,
     limit,
     offset,
-  }: { title: string; type: TTraceType | null; limit: number; offset: number },
+  }: {
+    title: string;
+    type: TTraceType | null;
+    bike: string | null;
+    limit: number;
+    offset: number;
+  },
 ) {
   const { rows } = await query<TTraceRow & { count: number }>(
     `SELECT ${TRACE_COLUMNS}, count(*) OVER ()::int AS count
      ${TRACES_IN_PERIOD}
        AND ($4 = '' OR traces.title ILIKE '%' || $4 || '%')
        AND ($5::text IS NULL OR traces.type = $5 OR ($5 = 'other' AND traces.type IS NULL))
+       AND ($6::text IS NULL OR COALESCE(traces."bikeId"::text, 'none') = $6)
      ORDER BY traces."startedAt" DESC, traces.id DESC
-     LIMIT $6 OFFSET $7`,
+     LIMIT $7 OFFSET $8`,
     // LIKE wildcards typed by the user are searched as is
-    [userId, startDate, endDate, title.replace(/[\\%_]/g, '\\$&'), type, limit, offset],
+    [userId, startDate, endDate, title.replace(/[\\%_]/g, '\\$&'), type, bike, limit, offset],
   );
 
   return { count: rows[0]?.count ?? 0, traces: rows.map(({ count: _, ...trace }) => trace) };
 }
 
+// The bike stays in the app: changing it alone sends nothing to Geovelo
 export async function updateTrace(
   userId: string,
   traceId: number,
-  { title, type }: { title: string | null; type: TTraceType },
+  { title, type, bikeId }: { title: string | null; type: TTraceType; bikeId: number | null },
 ) {
   await query(
-    `UPDATE traces SET title = $3, type = $4, "pendingAt" = now() FROM users
+    `UPDATE traces SET title = $3, type = $4, "bikeId" = ${ownBike('$1', '$5')},
+       "pendingAt" = CASE
+         WHEN title IS DISTINCT FROM $3 OR COALESCE(type, 'other') <> $4 THEN now()
+         ELSE "pendingAt" END
+     FROM users
      WHERE users.id = $1 AND traces."userId" = users.id AND traces.id = $2`,
-    [userId, traceId, title, type],
+    [userId, traceId, title, type, bikeId],
   );
 }
 
@@ -1556,6 +1598,56 @@ export async function deleteFmdConfig(userId: string, configId: number) {
      WHERE fmd_configs.id = $2 AND users.id = fmd_configs."userId" AND users.id = $1`,
     [userId, configId],
   );
+}
+
+export async function getBikes(userId: string) {
+  const { rows } = await query<TBike>(
+    `SELECT bikes.id, name, brand, model,
+       bikes.id IS NOT DISTINCT FROM "defaultBikeId" AS "isDefault"
+     FROM bikes JOIN users ON users.id = "userId"
+     WHERE users.id = $1 ORDER BY bikes.id`,
+    [userId],
+  );
+
+  return rows;
+}
+
+// Applied to the bike saved by the same query: at most one per user is the default
+const SET_DEFAULT_BIKE = `UPDATE users SET "defaultBikeId" = CASE
+    WHEN $5 THEN saved.id
+    WHEN "defaultBikeId" = saved.id THEN NULL
+    ELSE "defaultBikeId" END
+  FROM saved WHERE users.id = $1`;
+
+export async function addBike(userId: string, { name, brand, model, isDefault }: TBikeInput) {
+  await query(
+    `WITH saved AS (
+       INSERT INTO bikes ("userId", name, brand, model) VALUES ($1, $2, $3, $4) RETURNING id
+     ) ${SET_DEFAULT_BIKE}`,
+    [userId, name, brand, model, isDefault],
+  );
+}
+
+// Returns whether the bike was found
+export async function updateBike(
+  userId: string,
+  bikeId: number,
+  { name, brand, model, isDefault }: TBikeInput,
+) {
+  const { rowCount } = await query(
+    `WITH saved AS (
+       UPDATE bikes SET name = $2, brand = $3, model = $4
+       WHERE "userId" = $1 AND id = $6 RETURNING id
+     ) ${SET_DEFAULT_BIKE}`,
+    [userId, name, brand, model, isDefault, bikeId],
+  );
+
+  return !!rowCount;
+}
+
+// Its traces are kept without a bike
+export async function deleteBike(userId: string, bikeId: number) {
+  await query('DELETE FROM bikes WHERE "userId" = $1 AND id = $2', [userId, bikeId]);
 }
 
 // With their stages and traces, both in the order set by the user

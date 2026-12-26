@@ -10,6 +10,7 @@ import {
   useUpdateTrace,
 } from '../../hooks/queries/use-traces-list';
 
+import { BikeSelect } from './bike-select';
 import { traceTypesLabels } from './format';
 
 export const typeOptions = traceTypes.map((value) => ({ value, label: traceTypesLabels[value] }));
@@ -18,13 +19,16 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
   const { signedInUser } = useContext(UserContext);
   const [title, setTitle] = useState(trace.title ?? '');
   const [type, setType] = useState<TTraceType>(trace.type ?? 'other');
+  const [bikeId, setBikeId] = useState(trace.bikeId);
   const update = useUpdateTrace(signedInUser);
 
   return (
     <FormDialog
       error={update.isError ? "L'enregistrement a échoué." : null}
       onClose={onClose}
-      onSubmit={(close) => update.mutate({ id: trace.id, title, type }, { onSuccess: close })}
+      onSubmit={(close) =>
+        update.mutate({ id: trace.id, title, type, bikeId }, { onSuccess: close })
+      }
       pending={update.isPending}
       submit="save"
       title="Modifier la trace"
@@ -37,6 +41,7 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
         value={title}
       />
       <Select id="trace-type" label="Type" onChange={setType} options={typeOptions} value={type} />
+      <BikeSelect id="trace-bike" onChange={setBikeId} value={bikeId} />
     </FormDialog>
   );
 }

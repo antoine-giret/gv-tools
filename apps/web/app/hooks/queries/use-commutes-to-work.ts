@@ -215,6 +215,7 @@ export function useTrace({
       const response = await fetchApi(`/api/users/${userId}/traces/${traceId}`);
 
       return response.json() as Promise<{
+        bike_id: number | null;
         distance: number | null;
         duration: number;
         end_datetime: string | null;

@@ -127,6 +127,7 @@ function AddressPicker({
     period: allTraces,
     title: '',
     type: null,
+    bike: null,
     page: 1,
   });
   const query = text.trim();

@@ -49,6 +49,7 @@ export function TracePicker({
     },
     title,
     type: null,
+    bike: null,
     page,
   });
 
