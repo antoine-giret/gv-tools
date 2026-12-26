@@ -14,7 +14,7 @@ export function ConfigCard({ commutesToWork }: { commutesToWork: TCommuteToWork[
     <section aria-labelledby="config-card-title" className="flex flex-col gap-4" id="config-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-semibold" id="config-card-title">
-          Mes trajets
+          Mes trajets domicile-travail
         </h2>
         <Button
           aria-label="Ajouter un trajet"

@@ -43,7 +43,7 @@ export function Legend({
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className="size-4 shrink-0 rounded-sm bg-record/70" />
-            Plus grand super hexa
+            Mon plus grand hexagone
           </span>
           {showNewZones && (
             <span className="flex items-center gap-2">

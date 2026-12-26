@@ -74,7 +74,7 @@ export function FMDHero({
         )}
       </div>
       <p className="max-w-[34em] text-xl">
-        En {month}, sur {workingDays} jours applicables.
+        En {month}, sur {workingDays} jours travaillés.
         {candidate &&
           ` ${candidates.length} ${candidates.length > 1 ? 'trajets restent' : 'trajet reste'} à valider.`}
       </p>

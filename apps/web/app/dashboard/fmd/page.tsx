@@ -62,7 +62,7 @@ export default function FMDPage() {
             <div className="lg:hidden">
               <IconButton
                 Icon={GearSixIcon}
-                label="Mes trajets"
+                label="Aller à mes trajets et à ma règle"
                 onClick={() => {
                   const element = document.getElementById('config-card');
                   if (element) element.scrollIntoView();

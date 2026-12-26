@@ -98,7 +98,7 @@ export function Calendar({
         ))}
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-        <span>Pour chaque jour applicable, l'aller puis le retour :</span>
+        <span>Pour chaque jour travaillé, l'aller puis le retour :</span>
         {legend.map(({ status, label }) => {
           const { className, Icon } = statusStyles[status];
 

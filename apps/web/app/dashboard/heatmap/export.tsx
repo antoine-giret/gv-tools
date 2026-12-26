@@ -51,7 +51,7 @@ export function HeatmapExport({
     ...(showTiles
       ? [
           { label: 'Zones explorées', swatch: 'size-[36px] rounded-[6px] bg-accent-fill/60' },
-          { label: 'Plus grand super hexa', swatch: 'size-[36px] rounded-[6px] bg-record/70' },
+          { label: 'Mon plus grand hexagone', swatch: 'size-[36px] rounded-[6px] bg-record/70' },
           ...(newZones
             ? [
                 {

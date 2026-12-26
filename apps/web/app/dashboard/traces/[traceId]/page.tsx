@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftIcon, GearSixIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr';
+import { ArrowLeftIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useState } from 'react';
 
@@ -77,7 +77,6 @@ export default function TracePage() {
         </div>
         {trace && (
           <Menu
-            Icon={GearSixIcon}
             items={[
               { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
               {
