@@ -1,7 +1,8 @@
 import { TPeriod } from '@repo/models';
-import { useMemo } from 'react';
+import { type KeyboardEvent, useMemo } from 'react';
 
 import { Tooltip } from '../../../components';
+import { Selection, useSelection } from '../selection';
 import { statsMap, TValues, weekDaysMap } from '../types';
 
 const {
@@ -62,7 +63,7 @@ export function Calendar({
     for (let index = 0; day.getTime() <= period.endDate.getTime(); ++index) {
       result.push({
         index,
-        date: day.getDate(),
+        day: new Date(day),
         label: new Intl.DateTimeFormat('fr', {
           weekday: 'short',
           day: 'numeric',
@@ -85,9 +86,22 @@ export function Calendar({
     return values.distancesByDays[best] ? best : -1;
   }, [values, exported]);
 
-  return (
+  const [selectedIndex, select] = useSelection(period);
+  const Cell = exported ? 'div' : 'button';
+
+  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+    if (!step) return;
+
+    event.preventDefault();
+    const buttons = [...event.currentTarget.querySelectorAll('button')];
+    buttons[buttons.findIndex((button) => button === event.target) + step]?.focus();
+  }
+
+  const calendar = (
     <div
       className={`w-full grid ${isMonth ? 'grid-cols-7' : exported ? 'grid-cols-21' : 'grid-cols-28'} ${exported ? (isMonth ? 'gap-[12px]' : 'gap-[8px]') : `gap-1 ${isMonth ? 'max-w-md' : ''}`}`}
+      onKeyDown={exported ? undefined : moveFocus}
     >
       {headers.map(({ key, label }) => (
         <div className="flex justify-center" key={key}>
@@ -97,7 +111,7 @@ export function Calendar({
       {fakeDays.map((_, index) => (
         <div key={index} />
       ))}
-      {days.map(({ index, date, label }) => {
+      {days.map(({ index, day, label }) => {
         if (!values)
           return <div className="animate-pulse aspect-square rounded-sm bg-line" key={index} />;
 
@@ -119,14 +133,44 @@ export function Calendar({
             }
             position="bottom"
           >
-            <div
-              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${(exported ? exportedDistanceShades : distanceShades)[getShade(distance)]} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''}`}
+            <Cell
+              {...(!exported && {
+                'aria-label': `${label}, ${distance > 0 ? `${formatDistance(distance)} km` : 'pas de trajet'}`,
+                'aria-pressed': index === selectedIndex,
+                onClick: () => select(index),
+                // A single stop for the keyboard, then the arrows
+                tabIndex: index === (selectedIndex ?? 0) ? 0 : -1,
+                type: 'button' as const,
+              })}
+              className={`aspect-square flex items-center justify-center ${exported ? 'rounded-[8px] text-[40px] font-semibold' : 'rounded-sm text-xs'} ${(exported ? exportedDistanceShades : distanceShades)[getShade(distance)]} ${index === recordIndex ? 'ring-3 ring-inset ring-record' : ''} ${exported ? '' : `w-full cursor-pointer outline-offset-1 focus-visible:outline-2 ${index === selectedIndex ? 'outline-2 outline-foreground' : 'outline-accent'}`}`}
             >
-              {isMonth && date}
-            </div>
+              {isMonth && day.getDate()}
+            </Cell>
           </Tooltip>
         );
       })}
+    </div>
+  );
+  if (exported) return calendar;
+
+  const selectedDay = selectedIndex === null ? undefined : days[selectedIndex];
+
+  return (
+    <div className="flex flex-col gap-3">
+      {calendar}
+      <Selection
+        period={period}
+        selected={
+          selectedDay && values
+            ? {
+                date: selectedDay.day,
+                distance: values.distancesByDays[selectedDay.index] || 0,
+                label: selectedDay.label,
+              }
+            : null
+        }
+        unit="day"
+      />
     </div>
   );
 }

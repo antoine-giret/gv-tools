@@ -17,6 +17,7 @@ import { useContext, useState } from 'react';
 import { Button } from '../components';
 import { UserContext } from '../context';
 import { useIsNativeApp } from '../hooks/use-is-native-app';
+import { useSharedPeriodQuery } from '../hooks/use-period';
 
 import { ImportDialog } from './traces/import-dialog';
 
@@ -35,7 +36,7 @@ const navItems = [
   { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
 ];
 
-// Nothing to show there without any trace
+// Nothing to show there without any trace. They share their period
 const tracesPaths = ['/dashboard/stats', '/dashboard/traces', '/dashboard/heatmap'];
 
 export default function DashboardLayout({
@@ -45,6 +46,7 @@ export default function DashboardLayout({
 }>) {
   const pathname = usePathname();
   const nativeApp = useIsNativeApp();
+  const periodQuery = useSharedPeriodQuery(tracesPaths.includes(pathname));
 
   // Without padding: the map of the recorder, and the header of a trace or trip page
   const fullWidth =
@@ -68,7 +70,7 @@ export default function DashboardLayout({
                   ? 'font-semibold text-accent'
                   : 'font-medium text-muted hover:bg-subtle hover:text-foreground md:font-normal'
               }`}
-              href={path}
+              href={tracesPaths.includes(path) ? `${path}${periodQuery}` : path}
               key={key}
             >
               <Icon

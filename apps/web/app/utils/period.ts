@@ -38,14 +38,65 @@ export function getInitialPeriod(periodType: Exclude<TPeriodType, 'allTime'>): T
   return { type: periodType, startDate, endDate };
 }
 
-// A period in the URL: its type and its first day, the end follows
-export function periodToSearchParams({ type, startDate }: TPeriod) {
-  const day = (value: number) => `${value}`.padStart(2, '0');
+export function isCurrentPeriod(period: TPeriod) {
+  const { start, end } = getPeriodBounds(period);
+  const now = Date.now();
 
-  return {
-    period: type,
-    start: `${startDate.getFullYear()}-${day(startDate.getMonth() + 1)}-${day(startDate.getDate())}`,
-  };
+  return start.getTime() <= now && now < end.getTime();
+}
+
+// "du 7 au 13 déc. 2026", the month and the year of the first day only when they differ
+export function formatWeek({ startDate, endDate }: TPeriod) {
+  const sameYear = startDate.getFullYear() === endDate.getFullYear();
+  const sameMonth = sameYear && startDate.getMonth() === endDate.getMonth();
+  const start = new Intl.DateTimeFormat('fr', {
+    day: 'numeric',
+    month: sameMonth ? undefined : 'short',
+    year: sameYear ? undefined : 'numeric',
+  }).format(startDate);
+  const end = new Intl.DateTimeFormat('fr', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(endDate);
+
+  return `du ${start} au ${end}`;
+}
+
+function dayToSearchParam(date: Date) {
+  const pad = (value: number) => `${value}`.padStart(2, '0');
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function dayFromSearchParam(value: string | null) {
+  const [, year, month, day] = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/) ?? [];
+
+  return year ? new Date(Number(year), Number(month) - 1, Number(day), 12) : null;
+}
+
+// A period in the URL: its type and its first day, the end follows
+export function periodToSearchParams({ type, startDate }: Pick<TPeriod, 'startDate' | 'type'>) {
+  return { period: type, start: dayToSearchParam(startDate) };
+}
+
+// Only the period of a query string, empty without any
+export function getPeriodQuery(searchParams: { get: (key: string) => string | null }) {
+  const period = searchParams.get('period');
+  const start = searchParams.get('start');
+
+  return period && start ? `?${new URLSearchParams({ period, start })}` : '';
+}
+
+// The traces of a day within the period, or of a whole month or year
+export function getTracesHref(period: TPeriod, unit: 'day' | 'month' | 'year', date: Date) {
+  const params = new URLSearchParams(
+    unit === 'day'
+      ? { ...periodToSearchParams(period), day: dayToSearchParam(date) }
+      : periodToSearchParams({ type: unit, startDate: date }),
+  );
+
+  return `/dashboard/traces?${params}`;
 }
 
 export function periodFromSearchParams(
@@ -63,11 +114,10 @@ export function periodFromSearchParams(
     return { type, startDate, endDate };
   }
 
-  const [, year, month, day] = start?.match(/^(\d{4})-(\d{2})-(\d{2})$/) ?? [];
-  if ((type !== 'week' && type !== 'month' && type !== 'year') || !year)
+  const startDate = dayFromSearchParam(start);
+  if ((type !== 'week' && type !== 'month' && type !== 'year') || !startDate)
     return getInitialPeriod('month');
 
-  const startDate = new Date(Number(year), Number(month) - 1, Number(day), 12);
   endDate.setTime(startDate.getTime());
 
   match(type)

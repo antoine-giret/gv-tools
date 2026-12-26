@@ -9,6 +9,7 @@ import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useTrace } from '../../../hooks/queries/use-commutes-to-work';
 import { TTraceItem } from '../../../hooks/queries/use-traces-list';
+import { getKeptPeriodQuery } from '../../../hooks/use-period';
 import { ApiError } from '../../../utils/fetch-api';
 import { formatNumber } from '../../../utils/stats';
 import { TraceMap } from '../../fmd/calendar/trace-map';
@@ -45,13 +46,13 @@ export default function TracePage() {
     if (openedFromList.current) {
       openedFromList.current = false;
       router.back();
-    } else router.push('/dashboard/traces');
+    } else router.push(`/dashboard/traces${getKeptPeriodQuery()}`);
   }
 
   return (
     <PrivatePage>
       <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
-        <IconButton Icon={ArrowLeftIcon} label="Retour aux traces" onClick={goBack} />
+        <IconButton Icon={ArrowLeftIcon} label="Retour" onClick={goBack} />
         <div className="flex min-w-0 grow flex-col">
           {trace ? (
             <>

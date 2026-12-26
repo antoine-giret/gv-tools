@@ -1,13 +1,14 @@
 'use client';
 
-import { CaretDoubleRightIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr';
 import { periodTypes as defaultPeriodTypes, TPeriod, TPeriodType } from '@repo/models';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo } from 'react';
 import { match } from 'ts-pattern';
 
 import { UserContext } from '../context';
-import { getInitialPeriod } from '../utils/period';
+import { formatWeek, getInitialPeriod, isCurrentPeriod } from '../utils/period';
 
+import { Button } from './button';
 import { IconButton } from './icon-button';
 import { Select } from './select';
 import { Tooltip } from './tooltip';
@@ -19,35 +20,35 @@ const periodTypesLabels: { [key in TPeriodType]: string } = {
   allTime: 'Depuis le début',
 };
 
-const now = new Date();
+const navigationLabels = {
+  week: { prev: 'Semaine précédente', next: 'Semaine suivante' },
+  month: { prev: 'Mois précédent', next: 'Mois suivant' },
+  year: { prev: 'Année précédente', next: 'Année suivante' },
+};
+
+// Wide enough for the arrows not to move from one period to the next
+const labelWidths = { week: 'min-w-46', month: 'min-w-24', year: 'min-w-12' };
+
+function formatPeriod(period: TPeriod) {
+  if (period.type === 'week') return formatWeek(period);
+
+  return new Intl.DateTimeFormat('fr', {
+    month: period.type === 'month' ? 'short' : undefined,
+    year: 'numeric',
+  }).format(period.startDate);
+}
 
 export function PeriodSelector({
-  periodTypes: customPeriodTypes,
+  periodTypes = defaultPeriodTypes,
   period,
   setPeriod,
 }: {
   period: TPeriod;
-  periodTypes?: TPeriodType[];
+  periodTypes?: readonly TPeriodType[];
   setPeriod: (period: TPeriod) => void;
 }) {
   const { signedInUser } = useContext(UserContext);
-  const [periodTypes] = useState(customPeriodTypes || defaultPeriodTypes);
-  const [periodType, setPeriodType] = useState<TPeriodType>(period.type);
-  const [periodTypesOptions] = useState<Array<{ label: string; value: TPeriodType }>>(
-    periodTypes.map((value) => ({ value, label: periodTypesLabels[value] })),
-  );
-  const disablePeriodTypeSelector = useMemo(() => periodTypes.length < 2, [periodTypes]);
-  const isCurrentPeriod = useMemo(() => {
-    return now.getTime() >= period.startDate.getTime() && now.getTime() <= period.endDate.getTime();
-  }, [period]);
-  const startAndEndDateDuringSameYear = useMemo(() => {
-    return period.startDate.getFullYear() === period.endDate.getFullYear();
-  }, [period]);
-  const startAndEndDateDuringSameMonth = useMemo(() => {
-    return (
-      startAndEndDateDuringSameYear && period.startDate.getMonth() === period.endDate.getMonth()
-    );
-  }, [startAndEndDateDuringSameYear, period]);
+  const periodType = period.type;
   const prevPeriod = useMemo(() => {
     if (!signedInUser || periodType === 'allTime') return null;
 
@@ -80,7 +81,7 @@ export function PeriodSelector({
     return { type: periodType, startDate, endDate };
   }, [signedInUser, periodType, period]);
   const nextPeriod = useMemo(() => {
-    if (periodType === 'allTime') return null;
+    if (periodType === 'allTime' || isCurrentPeriod(period)) return null;
 
     const { startDate: _startDate, endDate: _endDate } = period;
     const startDate = new Date(_startDate);
@@ -102,24 +103,12 @@ export function PeriodSelector({
       })
       .exhaustive();
 
-    if (startDate.getTime() > new Date().getTime()) return null;
-
     return { type: periodType, startDate, endDate };
   }, [periodType, period]);
 
-  function displayPrevPeriod() {
-    if (prevPeriod) setPeriod(prevPeriod);
-  }
-
-  function displayNextPeriod() {
-    if (nextPeriod) setPeriod(nextPeriod);
-  }
-
-  const { startDate, endDate } = period;
-
   return (
-    <div className="flex items-center gap-6">
-      {!disablePeriodTypeSelector && (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {periodTypes.length > 1 && (
         <div className="w-40">
           <Select
             id="periodType"
@@ -132,138 +121,47 @@ export function PeriodSelector({
                 startDate.setHours(12, 0, 0, 0);
                 endDate.setHours(12, 0, 0, 0);
 
-                setPeriodType(type);
                 setPeriod({ type: 'allTime', startDate, endDate });
-              } else {
-                setPeriodType(type);
-                setPeriod(getInitialPeriod(type));
-              }
+              } else setPeriod(getInitialPeriod(type));
             }}
-            options={periodTypesOptions}
+            options={periodTypes.map((value) => ({ value, label: periodTypesLabels[value] }))}
             value={periodType}
           />
         </div>
       )}
       {periodType !== 'allTime' && (
-        <div className="flex items-center gap-3">
-          {periodType === 'week' ? (
-            <>
-              <div className="flex items-center gap-1">
-                <Tooltip label="Semaine précédente" position="bottom">
-                  <IconButton
-                    disabled={!prevPeriod}
-                    Icon={CaretLeftIcon}
-                    label="Semaine précédente"
-                    onClick={displayPrevPeriod}
-                  />
-                </Tooltip>
-                <Tooltip label="Semaine suivante" position="bottom">
-                  <IconButton
-                    disabled={!nextPeriod}
-                    Icon={CaretRightIcon}
-                    label="Semaine suivante"
-                    onClick={displayNextPeriod}
-                  />
-                </Tooltip>
-                <Tooltip label="Revenir à la semaine courante" position="bottom">
-                  <IconButton
-                    disabled={isCurrentPeriod}
-                    Icon={CaretDoubleRightIcon}
-                    label="Revenir à la semaine courante"
-                    onClick={() => setPeriod(getInitialPeriod('week'))}
-                  />
-                </Tooltip>
-              </div>
-              <span className="font-semibold">
-                Du{' '}
-                {new Intl.DateTimeFormat('fr', {
-                  day: '2-digit',
-                  month: startAndEndDateDuringSameMonth ? undefined : 'short',
-                  year: startAndEndDateDuringSameYear ? undefined : 'numeric',
-                }).format(startDate)}{' '}
-                au{' '}
-                {new Intl.DateTimeFormat('fr', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                }).format(endDate)}
-              </span>
-            </>
-          ) : periodType === 'month' ? (
-            <>
-              <div className="flex items-center gap-1">
-                <Tooltip label="Mois précédent" position="bottom">
-                  <IconButton
-                    disabled={!prevPeriod}
-                    Icon={CaretLeftIcon}
-                    label="Mois précédent"
-                    onClick={displayPrevPeriod}
-                  />
-                </Tooltip>
-                {disablePeriodTypeSelector && (
-                  <span className="w-25 font-semibold text-center capitalize">
-                    {new Intl.DateTimeFormat('fr', { month: 'short', year: 'numeric' }).format(
-                      startDate,
-                    )}
-                  </span>
-                )}
-                <Tooltip label="Mois suivant" position="bottom">
-                  <IconButton
-                    disabled={isCurrentPeriod}
-                    Icon={CaretRightIcon}
-                    label="Mois suivant"
-                    onClick={displayNextPeriod}
-                  />
-                </Tooltip>
-                <Tooltip label="Revenir au mois courant" position="bottom">
-                  <IconButton
-                    disabled={isCurrentPeriod}
-                    Icon={CaretDoubleRightIcon}
-                    label="Revenir au mois courant"
-                    onClick={() => setPeriod(getInitialPeriod('month'))}
-                  />
-                </Tooltip>
-              </div>
-              {!disablePeriodTypeSelector && (
-                <span className="font-semibold text-center capitalize">
-                  {new Intl.DateTimeFormat('fr', { month: 'short', year: 'numeric' }).format(
-                    startDate,
-                  )}
-                </span>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="flex items-center gap-1">
-                <Tooltip label="Année précédente" position="bottom">
-                  <IconButton
-                    disabled={!prevPeriod}
-                    Icon={CaretLeftIcon}
-                    label="Année précédente"
-                    onClick={displayPrevPeriod}
-                  />
-                </Tooltip>
-                <Tooltip label="Année suivante" position="bottom">
-                  <IconButton
-                    disabled={isCurrentPeriod}
-                    Icon={CaretRightIcon}
-                    label="Année suivante"
-                    onClick={displayNextPeriod}
-                  />
-                </Tooltip>
-                <Tooltip label="Revenir à l'année courante" position="bottom">
-                  <IconButton
-                    disabled={isCurrentPeriod}
-                    Icon={CaretDoubleRightIcon}
-                    label="Revenir à l'année courante"
-                    onClick={() => setPeriod(getInitialPeriod('year'))}
-                  />
-                </Tooltip>
-              </div>
-              <span className="font-semibold">
-                {new Intl.DateTimeFormat('fr', { year: 'numeric' }).format(startDate)}
-              </span>
-            </>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-1">
+            <Tooltip label={navigationLabels[periodType].prev} position="bottom">
+              <IconButton
+                disabled={!prevPeriod}
+                Icon={CaretLeftIcon}
+                label={navigationLabels[periodType].prev}
+                onClick={() => prevPeriod && setPeriod(prevPeriod)}
+              />
+            </Tooltip>
+            <span
+              aria-live="polite"
+              className={`text-center font-semibold first-letter:uppercase ${labelWidths[periodType]} inline-block`}
+            >
+              {formatPeriod(period)}
+            </span>
+            <Tooltip label={navigationLabels[periodType].next} position="bottom">
+              <IconButton
+                disabled={!nextPeriod}
+                Icon={CaretRightIcon}
+                label={navigationLabels[periodType].next}
+                onClick={() => nextPeriod && setPeriod(nextPeriod)}
+              />
+            </Tooltip>
+          </div>
+          {!isCurrentPeriod(period) && (
+            <Button
+              label="Aujourd'hui"
+              onClick={() => setPeriod(getInitialPeriod(periodType))}
+              size="sm"
+              variant="text"
+            />
           )}
         </div>
       )}

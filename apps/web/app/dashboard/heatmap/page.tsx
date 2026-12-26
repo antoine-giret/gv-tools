@@ -13,8 +13,8 @@ import { useNewH3Cells } from '../../hooks/queries/use-new-h3-cells';
 import { useStats } from '../../hooks/queries/use-stats';
 import { useTraces } from '../../hooks/queries/use-traces';
 import { useTracesSync } from '../../hooks/queries/use-traces-sync';
+import { usePeriod } from '../../hooks/use-period';
 import { getH3FeatureCollection } from '../../utils/h3';
-import { getInitialPeriod } from '../../utils/period';
 import { useExport } from '../stats/hooks/export';
 import { SharePrompt } from '../stats/hooks/share-prompt';
 
@@ -25,7 +25,7 @@ import { Map, TMapRef } from './map';
 import { TLayer } from './types';
 
 export default function HeatmapPage() {
-  const [period, setPeriod] = useState(getInitialPeriod('month'));
+  const [period, setPeriod] = usePeriod();
   const [selectedLayers, selectLayers] = useState<TLayer[]>(['traces']);
   const [downloading, setDownloading] = useState(false);
   const [mapToDownloadBounds, seMapToDownloadBounds] = useState<LngLatBounds | undefined>();
@@ -137,11 +137,7 @@ export default function HeatmapPage() {
                 />
               )}
             </div>
-            <PeriodSelector
-              period={period}
-              periodTypes={['month', 'year', 'allTime']}
-              setPeriod={setPeriod}
-            />
+            <PeriodSelector period={period} setPeriod={setPeriod} />
           </div>
           {isSyncing && (
             <Card>

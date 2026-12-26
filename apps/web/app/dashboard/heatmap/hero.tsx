@@ -2,6 +2,7 @@ import { TPeriod } from '@repo/models';
 import { match } from 'ts-pattern';
 
 import { Skeleton } from '../../components';
+import { formatWeek } from '../../utils/period';
 import { formatNumber } from '../../utils/stats';
 import { statsMap } from '../stats/types';
 
@@ -18,6 +19,7 @@ function getSentence({
 }) {
   const when = match(period.type)
     .with('allTime', () => 'depuis le début')
+    .with('week', () => formatWeek(period))
     .otherwise(
       () =>
         `en ${new Intl.DateTimeFormat('fr', period.type === 'year' ? { year: 'numeric' } : { month: 'long', year: 'numeric' }).format(period.startDate)}`,

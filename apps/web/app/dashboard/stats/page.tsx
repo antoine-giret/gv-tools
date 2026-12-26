@@ -10,7 +10,7 @@ import { EmptyState } from '../../components/empty-state';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { TStatsData, useStats } from '../../hooks/queries/use-stats';
-import { getInitialPeriod } from '../../utils/period';
+import { usePeriod } from '../../hooks/use-period';
 
 import { Days } from './days';
 import { DaysCalendar } from './days-calendar';
@@ -188,7 +188,7 @@ function getPrevPeriod(period: TPeriod, full?: boolean): TPeriod | null {
 }
 
 export default function StatsPage() {
-  const [period, setPeriod] = useState(getInitialPeriod('month'));
+  const [period, setPeriod] = usePeriod();
   const prevPeriod = useMemo(() => getPrevPeriod(period), [period]);
   // Exports compare with the whole previous month or year, not cut at today's date.
   const fullPrevPeriod = useMemo(() => getPrevPeriod(period, true), [period]);

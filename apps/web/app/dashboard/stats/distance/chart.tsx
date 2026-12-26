@@ -11,8 +11,9 @@ import {
   Tooltip,
 } from 'chart.js';
 import { useTheme } from 'next-themes';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
+import { Selection, useSelection } from '../selection';
 import { statsMap, TValues } from '../types';
 
 Chart.register(
@@ -41,18 +42,20 @@ function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | unde
   const labels: string[] = [];
   const tooltipLabels: string[] = [];
   const data: Array<number | null> = [];
+  const dates: Date[] = [];
   const now = Date.now();
 
   if (type === 'year') {
     for (let index = 0; index < 12; ++index) {
       const month = new Date(startDate.getFullYear(), index, 1);
+      dates.push(month);
       labels.push(formatters.shortMonth.format(month));
       tooltipLabels.push(formatters.fullMonth.format(month));
       // Months still to come stay empty.
       data.push(values && month.getTime() <= now ? (values.distancesByMonth[index] ?? 0) : null);
     }
 
-    return { labels, tooltipLabels, data };
+    return { labels, tooltipLabels, data, dates, unit: 'month' as const };
   }
 
   if (type === 'allTime') {
@@ -60,6 +63,7 @@ function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | unde
     const firstYear = startDate.getFullYear();
     if (endDate.getFullYear() - firstYear + 1 >= 5) {
       for (let year = firstYear; year <= endDate.getFullYear(); ++year) {
+        dates.push(new Date(year, 0, 1));
         labels.push(`${year}`);
         tooltipLabels.push(`${year}`);
         data.push(values ? 0 : null);
@@ -69,22 +73,24 @@ function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | unde
         if (yearIndex < data.length) data[yearIndex] = (data[yearIndex] ?? 0) + distance;
       });
 
-      return { labels, tooltipLabels, data };
+      return { labels, tooltipLabels, data, dates, unit: 'year' as const };
     }
 
     const month = new Date(firstYear, startDate.getMonth(), 1);
     for (let index = 0; month.getTime() <= endDate.getTime(); ++index) {
+      dates.push(new Date(month));
       labels.push(month.getMonth() === 0 ? `${month.getFullYear()}` : '');
       tooltipLabels.push(formatters.fullMonth.format(month));
       data.push(values?.distancesByMonthsSinceStart[index] ?? null);
       month.setMonth(month.getMonth() + 1);
     }
 
-    return { labels, tooltipLabels, data };
+    return { labels, tooltipLabels, data, dates, unit: 'month' as const };
   }
 
   const day = new Date(startDate);
   for (let index = 0; day.getTime() <= endDate.getTime(); ++index) {
+    dates.push(new Date(day));
     labels.push(
       type === 'week'
         ? formatters.weekDay.format(day)
@@ -100,7 +106,7 @@ function getSeries({ type, startDate, endDate }: TPeriod, values: TValues | unde
     day.setDate(day.getDate() + 1);
   }
 
-  return { labels, tooltipLabels, data };
+  return { labels, tooltipLabels, data, dates, unit: 'day' as const };
 }
 
 export function DistanceChart({
@@ -118,6 +124,8 @@ export function DistanceChart({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart>(null);
   const { resolvedTheme: theme } = useTheme();
+  const series = useMemo(() => getSeries(period, values), [period, values]);
+  const [selectedIndex, select] = useSelection(period);
 
   useEffect(() => {
     let timeout: NodeJS.Timeout;
@@ -127,7 +135,7 @@ export function DistanceChart({
       // Read the palette from the canvas so exports, rendered inside a `.brand` box, get its colors.
       const styles = getComputedStyle(ctx);
       const color = (name: string) => styles.getPropertyValue(name).trim();
-      const { labels, tooltipLabels, data } = getSeries(period, values);
+      const { labels, tooltipLabels, data } = series;
       const recordIndex = data.reduce<number>(
         (best, value, index) => ((value ?? 0) > (data[best] ?? 0) ? index : best),
         0,
@@ -181,6 +189,10 @@ export function DistanceChart({
           maintainAspectRatio: false,
           animation: exported ? false : undefined,
           interaction: { mode: 'index', intersect: false },
+          // Not the days or months still to come
+          onClick: (_, [element]) => {
+            if (!exported && element && data[element.index] !== null) select(element.index);
+          },
           scales: {
             x: {
               offset: bars,
@@ -230,9 +242,9 @@ export function DistanceChart({
         chartRef.current = null;
       }
     };
-  }, [period, theme, values]);
+  }, [period, theme, series]);
 
-  return (
+  const chart = (
     <div className={exported ? 'relative min-h-0 grow' : 'h-56 @2xl:h-72'}>
       <canvas
         aria-label={
@@ -242,9 +254,29 @@ export function DistanceChart({
               ? 'Distance parcourue depuis le début'
               : 'Profil de la distance parcourue sur la période'
         }
-        className="w-full h-full"
+        className={`w-full h-full ${exported ? '' : 'cursor-pointer'}`}
         ref={canvasRef}
         role="img"
+      />
+    </div>
+  );
+  if (exported) return chart;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {chart}
+      <Selection
+        period={period}
+        selected={
+          selectedIndex === null
+            ? null
+            : {
+                date: series.dates[selectedIndex],
+                distance: series.data[selectedIndex] ?? 0,
+                label: series.tooltipLabels[selectedIndex],
+              }
+        }
+        unit={series.unit}
       />
     </div>
   );
