@@ -5,6 +5,7 @@ import {
   CaretRightIcon,
   FunnelIcon,
   UploadSimpleIcon,
+  XIcon,
 } from '@phosphor-icons/react/ssr';
 import { TPeriod } from '@repo/models';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -15,11 +16,14 @@ import { EmptyState } from '../../components/empty-state';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { traceTypes, TTraceType, useTracesList } from '../../hooks/queries/use-traces-list';
-import { periodFromSearchParams, periodToSearchParams } from '../../utils/period';
+import { usePeriod } from '../../hooks/use-period';
+import { dayFromSearchParam, periodToSearchParams } from '../../utils/period';
 
 import { FiltersDialog } from './filters';
 import { ImportDialog } from './import-dialog';
 import { TraceCard } from './trace-card';
+
+const dayFormat = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function TracesPage() {
   const { signedInUser } = useContext(UserContext);
@@ -27,11 +31,10 @@ export default function TracesPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // Kept in the URL to find them back when returning from a trace
-  const period = periodFromSearchParams(
-    searchParams.get('period'),
-    searchParams.get('start'),
-    signedInUser?.firstDate ?? new Date(),
-  );
+  const [period] = usePeriod();
+  // A single day of the period, opened from the stats
+  const day = dayFromSearchParam(searchParams.get('day'));
+  const listedPeriod = day ? { ...period, startDate: day, endDate: day } : period;
   const title = searchParams.get('title') ?? '';
   const typeParam = searchParams.get('type') as TTraceType;
   const type: TTraceType | 'all' = traceTypes.includes(typeParam) ? typeParam : 'all';
@@ -52,11 +55,11 @@ export default function TracesPage() {
     router.replace(`${pathname}?${next}`, { scroll: false });
   }
 
-  const setPeriod = (value: TPeriod) => setParams(periodToSearchParams(value));
+  const setPeriod = (value: TPeriod) => setParams({ ...periodToSearchParams(value), day: '' });
   const setPage = (value: number) => setParams({ page: value > 1 ? `${value}` : '' });
   const { data, isLoading, isError, isPlaceholderData } = useTracesList({
     user: signedInUser,
-    period,
+    period: listedPeriod,
     title,
     type: type === 'all' ? null : type,
     page,
@@ -108,6 +111,17 @@ export default function TracesPage() {
           </div>
         </div>
         <PeriodSelector period={period} setPeriod={setPeriod} />
+        {day && (
+          <button
+            aria-label={`${dayFormat.format(day)}, retirer ce jour`}
+            className="flex h-9 cursor-pointer items-center gap-2 self-start rounded-full bg-subtle px-4 text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2"
+            onClick={() => setParams({ day: '' })}
+            type="button"
+          >
+            {dayFormat.format(day)}
+            <XIcon aria-hidden="true" className="size-4" />
+          </button>
+        )}
         {isError ? (
           <p className="text-center" role="alert">
             Impossible de charger les traces. Vérifiez votre connexion et réessayez.
@@ -124,7 +138,7 @@ export default function TracesPage() {
               Aucune trace ne correspond à ces filtres.
             </p>
           ) : (
-            <EmptyState period={period} />
+            <EmptyState period={listedPeriod} />
           )
         ) : (
           <>

@@ -1,5 +1,6 @@
 import { PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
+import Link from 'next/link';
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { Button, Select, Skeleton } from '../../../components';
@@ -11,6 +12,7 @@ import {
   useTrace,
 } from '../../../hooks/queries/use-commutes-to-work';
 import { statsMap } from '../../stats/types';
+import { openedFromList } from '../../traces/trace-card';
 
 import { TDirection } from './day';
 import { TraceMap } from './trace-map';
@@ -213,6 +215,13 @@ function Occurrence({
               .join(' · ')}
           </p>
           <TraceMap geometry={trace.geometry} />
+          <Link
+            className="self-start text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2"
+            href={`/dashboard/traces/${occurrence.userTraceId}`}
+            onClick={() => (openedFromList.current = true)}
+          >
+            Voir la trace
+          </Link>
         </>
       )}
       {withActionButton && <Actions occurrence={occurrence} />}

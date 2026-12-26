@@ -1,7 +1,8 @@
 'use client';
 
 import { GearSixIcon } from '@phosphor-icons/react/ssr';
-import { useContext, useMemo, useState } from 'react';
+import { TPeriodType } from '@repo/models';
+import { useContext, useMemo } from 'react';
 
 import { IconButton, PeriodSelector } from '../../components';
 import { UserContext } from '../../context';
@@ -12,15 +13,18 @@ import {
   useCommutesToWorkOccurrences,
 } from '../../hooks/queries/use-commutes-to-work';
 import { useFmdConfigs } from '../../hooks/queries/use-fmd-configs';
-import { getInitialPeriod } from '../../utils/period';
+import { usePeriod } from '../../hooks/use-period';
 
 import { Calendar } from './calendar';
 import { CompensationCard } from './compensation-card';
 import { ConfigCard } from './config-card';
 import { FMDHero } from './hero';
 
+// Its own month, not shared with the other pages
+const periodTypes: TPeriodType[] = ['month'];
+
 export default function FMDPage() {
-  const [period, setPeriod] = useState(getInitialPeriod('month'));
+  const [period, setPeriod] = usePeriod(periodTypes);
   const { signedInUser } = useContext(UserContext);
   const { data: fmdConfigs } = useFmdConfigs(signedInUser);
 
@@ -58,7 +62,7 @@ export default function FMDPage() {
               />
             </div>
           </div>
-          <PeriodSelector period={period} periodTypes={['month']} setPeriod={setPeriod} />
+          <PeriodSelector period={period} periodTypes={periodTypes} setPeriod={setPeriod} />
         </div>
         <FMDHero
           commutesToWork={commutesToWork}
