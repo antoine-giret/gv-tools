@@ -162,7 +162,7 @@ function TraceOption({
 
   return (
     <label
-      className={`flex items-center gap-3 rounded-md p-2 ${usedBy === undefined ? 'cursor-pointer hover:bg-subtle' : 'opacity-60'}`}
+      className={`flex items-center gap-3 rounded-md p-2 pointer-coarse:min-h-11 ${usedBy === undefined ? 'cursor-pointer hover:bg-subtle' : 'opacity-60'}`}
     >
       <input
         checked={checked}

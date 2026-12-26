@@ -163,7 +163,7 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
     >
       <div className="flex flex-wrap items-center gap-4">
         <Avatar src={shownAvatar} />
-        <label className="cursor-pointer rounded-md px-6 h-9 flex items-center font-semibold text-accent border-1 border-accent hover:bg-subtle focus-within:outline-2 outline-offset-2 outline-accent">
+        <label className="cursor-pointer rounded-md px-6 h-control flex items-center font-semibold text-accent border-1 border-accent hover:bg-subtle focus-within:outline-2 outline-offset-2 outline-accent">
           Choisir une image
           <input
             accept="image/*"

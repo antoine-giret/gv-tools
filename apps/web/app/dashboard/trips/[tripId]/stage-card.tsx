@@ -82,7 +82,7 @@ export function StageCard({
       {description && <p className="whitespace-pre-line break-words">{description}</p>}
       {traces.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm font-semibold text-accent">
+          <summary className="cursor-pointer pointer-coarse:py-3 text-sm font-semibold text-accent">
             {traces.length > 1 ? `${traces.length} traces` : '1 trace'}
           </summary>
           <ul className="mt-3 flex flex-col gap-3">

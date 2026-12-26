@@ -76,7 +76,7 @@ export function FormDialog({
             <Button disabled={pending} label={saveLabel} size={size} type="submit" />
           ) : (
             <button
-              className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-red-700 outline-offset-2 outline-red-700 hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted dark:text-red-300 dark:outline-red-300"
+              className="flex h-control cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-red-700 outline-offset-2 outline-red-700 hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted dark:text-red-300 dark:outline-red-300"
               disabled={pending}
               type="submit"
             >

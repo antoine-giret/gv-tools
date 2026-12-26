@@ -157,7 +157,7 @@ export function AddOccurrenceDialog({
         )}
         <div className="flex items-center justify-between gap-3">
           <button
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+            className="flex h-control cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
             disabled={isPending || commuteToWorkId === undefined}
             onClick={() =>
               commuteToWorkId !== undefined &&
@@ -216,7 +216,7 @@ function Occurrence({
           </p>
           <TraceMap geometry={trace.geometry} />
           <Link
-            className="self-start text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2"
+            className="self-start text-sm font-semibold text-accent underline pointer-coarse:py-3 outline-offset-2 outline-accent focus-visible:outline-2"
             href={`/dashboard/traces/${occurrence.userTraceId}`}
             onClick={() => (openedFromList.current = true)}
           >
@@ -289,7 +289,7 @@ function RemoveButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
   return (
     <div className="flex flex-col items-start gap-1">
       <button
-        className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-red-700 outline-offset-2 outline-red-700 hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted dark:text-red-300 dark:outline-red-300"
+        className="flex h-control cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-red-700 outline-offset-2 outline-red-700 hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted dark:text-red-300 dark:outline-red-300"
         disabled={isPending}
         onClick={() => {
           if (

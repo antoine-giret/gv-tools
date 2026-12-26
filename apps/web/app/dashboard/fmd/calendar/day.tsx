@@ -80,7 +80,7 @@ function CommuteButton({
   onSelect: (status: TCommuteStatus) => void;
   status: TCommuteStatus | undefined;
 }) {
-  if (!status) return <Skeleton height="h-7" variant="rounded" width="w-full" />;
+  if (!status) return <Skeleton height="h-7 pointer-coarse:h-9" variant="rounded" width="w-full" />;
 
   const { className, Icon } = statusStyles[status];
   // A future day cannot be added yet
@@ -91,7 +91,7 @@ function CommuteButton({
     <Tooltip label={label} position="bottom" style={{ display: 'block' }}>
       <button
         aria-label={label}
-        className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 disabled:cursor-default disabled:opacity-50 ${className}`}
+        className={`flex h-7 pointer-coarse:h-9 w-full cursor-pointer items-center justify-center rounded-sm text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2 disabled:cursor-default disabled:opacity-50 ${className}`}
         disabled={disabled}
         onClick={() => onSelect(status)}
         type="button"

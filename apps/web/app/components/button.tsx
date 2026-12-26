@@ -1,6 +1,6 @@
 import type { Icon as TIcon } from '@phosphor-icons/react';
 
-const sizeClassNames = { sm: 'h-9 px-3', md: 'h-9 px-6' };
+const sizeClassNames = { sm: 'h-control px-3', md: 'h-control px-6' };
 
 export function Button({
   disabled,

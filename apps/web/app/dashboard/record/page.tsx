@@ -86,7 +86,7 @@ function Recorder() {
             )}
             {restricted && status !== 'recording' && (
               <button
-                className="cursor-pointer rounded-md px-2 py-1 text-center text-sm outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2"
+                className="cursor-pointer rounded-md px-2 py-1 pointer-coarse:min-h-11 text-center text-sm outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2"
                 onClick={allow}
                 type="button"
               >

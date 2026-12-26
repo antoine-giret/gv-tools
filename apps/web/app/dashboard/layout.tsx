@@ -87,9 +87,13 @@ export default function DashboardLayout({
           );
         })}
       </nav>
-      <div className={`grow flex flex-col min-w-0 ${fullWidth ? '' : 'p-6'}`}>
+      <main
+        className={`grow flex scroll-mt-16 flex-col min-w-0 outline-none ${fullWidth ? '' : 'p-6'}`}
+        id="content"
+        tabIndex={-1}
+      >
         {tracesPaths.includes(pathname) ? <TracesContent>{children}</TracesContent> : children}
-      </div>
+      </main>
     </div>
   );
 }

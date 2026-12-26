@@ -25,18 +25,22 @@ export function Footer() {
 
   return (
     // On a phone, the navigation of the dashboard takes its place: the account page shows its content
-    <div
+    <footer
       className={`h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted ${pathname.startsWith('/dashboard') ? 'max-md:hidden' : ''}`}
     >
       <span className="text-sm">© Giret {date.getFullYear()}</span>
       {mounted && (
         <>
           <span className="text-sm">|</span>
-          <a className="text-sm underline" href="#" onClick={toggleTheme}>
+          <button
+            className="cursor-pointer rounded-sm text-sm underline outline-offset-2 outline-accent focus-visible:outline-2 pointer-coarse:min-h-11"
+            onClick={toggleTheme}
+            type="button"
+          >
             {theme === 'dark' ? <>Thème clair</> : <>Thème sombre</>}
-          </a>
+          </button>
         </>
       )}
-    </div>
+    </footer>
   );
 }

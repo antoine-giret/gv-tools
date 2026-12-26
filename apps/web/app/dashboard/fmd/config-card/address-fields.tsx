@@ -167,7 +167,7 @@ function AddressPicker({
       <div aria-live="polite" className="flex flex-col text-sm">
         {showResults &&
           (isError ? (
-            <p className="text-record">
+            <p className="text-red-700 dark:text-red-300">
               La recherche ne répond pas. Vous pouvez placer le point sur la carte.
             </p>
           ) : results && results.length > 0 ? (
@@ -175,7 +175,7 @@ function AddressPicker({
               {results.map(({ label, point }) => (
                 <li key={`${label}-${point}`}>
                   <button
-                    className="w-full cursor-pointer px-3 py-2 text-left outline-accent hover:bg-subtle focus-visible:outline-2"
+                    className="w-full cursor-pointer px-3 py-2 pointer-coarse:min-h-11 text-left outline-accent hover:bg-subtle focus-visible:outline-2"
                     onClick={() => {
                       onChange({ ...value, title: value.title || label, point });
                       setText('');

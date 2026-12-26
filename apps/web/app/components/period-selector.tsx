@@ -111,7 +111,9 @@ export function PeriodSelector({
       {periodTypes.length > 1 && (
         <div className="w-40">
           <Select
+            labelHidden
             id="periodType"
+            label="Type de période"
             onChange={(type) => {
               if (type === 'allTime') {
                 if (!signedInUser) return;

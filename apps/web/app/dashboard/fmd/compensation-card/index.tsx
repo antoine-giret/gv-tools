@@ -92,7 +92,7 @@ export function CompensationCard({
           {past.length > 0 && (
             <button
               aria-expanded={showPast}
-              className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
+              className="cursor-pointer self-start pointer-coarse:min-h-11 text-sm font-semibold text-accent hover:underline"
               onClick={() => setShowPast((value) => !value)}
               type="button"
             >

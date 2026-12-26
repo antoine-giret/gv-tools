@@ -56,7 +56,7 @@ export function Menu({ Icon, items, label }: { Icon: TIcon; items: TMenuItem[]; 
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={label}
-        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full outline-offset-2 outline-accent hover:bg-subtle focus:bg-subtle focus-visible:outline-2"
+        className="flex size-control cursor-pointer items-center justify-center rounded-full outline-offset-2 outline-accent hover:bg-subtle focus:bg-subtle focus-visible:outline-2"
         onClick={() => setOpen(!open)}
         ref={buttonRef}
         type="button"
@@ -74,7 +74,7 @@ export function Menu({ Icon, items, label }: { Icon: TIcon; items: TMenuItem[]; 
           {items.map(({ danger, Icon, label, onClick }) => (
             <li key={label} role="none">
               <button
-                className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none hover:bg-subtle focus:bg-subtle ${danger ? 'text-red-700 dark:text-red-300' : ''}`}
+                className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 pointer-coarse:min-h-11 text-left outline-none hover:bg-subtle focus:bg-subtle ${danger ? 'text-red-700 dark:text-red-300' : ''}`}
                 onClick={() => {
                   close();
                   onClick();
