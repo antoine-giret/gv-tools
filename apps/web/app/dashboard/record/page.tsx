@@ -53,7 +53,7 @@ function Recorder() {
     <div className="relative grow">
       <RecorderMap segments={segments} />
       {/* The map can be moved around the start button */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 mx-auto flex max-w-md flex-col items-center gap-5 *:pointer-events-auto">
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] mx-auto flex max-w-md flex-col items-center gap-5 *:pointer-events-auto">
         {(status || error || restricted) && (
           <div className="flex w-full flex-col gap-3 rounded-xl border border-line bg-surface p-4">
             {status && (
