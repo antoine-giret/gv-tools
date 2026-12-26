@@ -28,7 +28,7 @@ const statsAlt =
 
 export function Landing() {
   return (
-    <main className="flex flex-col">
+    <main className="flex scroll-mt-16 flex-col outline-none" id="content" tabIndex={-1}>
       {/* On mobile, the profile stands at the bottom of the screen, under the header */}
       <div className="flex flex-col max-md:min-h-[calc(100svh-4rem-env(safe-area-inset-top))]">
         <div

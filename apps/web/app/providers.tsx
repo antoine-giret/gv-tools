@@ -68,19 +68,24 @@ function UserProvider({
 
   if (userId && isError && !userData)
     return (
-      <div className="flex flex-col items-center gap-3 p-6 text-center" role="alert">
-        <p>
-          Impossible de vérifier votre connexion. Vérifiez votre connexion internet et réessayez.
-        </p>
-        <div className="flex gap-3">
-          <button className="underline" onClick={() => void refetch()}>
-            Réessayer
-          </button>
-          <button className="underline" onClick={signOut}>
-            Se déconnecter
-          </button>
+      <main>
+        <div className="flex flex-col items-center gap-3 p-6 text-center" role="alert">
+          <p>
+            Impossible de vérifier votre connexion. Vérifiez votre connexion internet et réessayez.
+          </p>
+          <div className="flex gap-3">
+            <button
+              className="cursor-pointer underline pointer-coarse:min-h-11"
+              onClick={() => void refetch()}
+            >
+              Réessayer
+            </button>
+            <button className="cursor-pointer underline pointer-coarse:min-h-11" onClick={signOut}>
+              Se déconnecter
+            </button>
+          </div>
         </div>
-      </div>
+      </main>
     );
 
   return <>{children}</>;

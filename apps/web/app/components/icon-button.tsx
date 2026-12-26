@@ -10,7 +10,7 @@ export function IconButton({
   Icon: TIcon;
   label: string;
 } & ({ href: string } | { onClick: () => void })) {
-  const className = `rounded-full flex items-center justify-center h-9 w-9 ${disabled ? 'pointer-events-none' : 'hover:bg-subtle focus:bg-subtle'} focus-visible:outline-2 outline-offset-2 outline-accent cursor-pointer`;
+  const className = `rounded-full flex items-center justify-center size-control ${disabled ? 'pointer-events-none' : 'hover:bg-subtle focus:bg-subtle'} focus-visible:outline-2 outline-offset-2 outline-accent cursor-pointer`;
   const iconClassName = `size-4 ${disabled ? 'text-muted opacity-50' : 'text-foreground'}`;
   const ariaProps = { 'aria-label': label };
 

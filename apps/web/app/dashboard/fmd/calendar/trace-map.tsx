@@ -52,7 +52,7 @@ export function TraceMap({
       aria-label="Carte du trajet"
       className={`w-full rounded-md ${className}`}
       ref={containerRef}
-      role="img"
+      role="group"
     />
   );
 }

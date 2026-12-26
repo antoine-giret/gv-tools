@@ -114,7 +114,7 @@ export default function TracesPage() {
         {day && (
           <button
             aria-label={`${dayFormat.format(day)}, retirer ce jour`}
-            className="flex h-9 cursor-pointer items-center gap-2 self-start rounded-full bg-subtle px-4 text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2"
+            className="flex h-control cursor-pointer items-center gap-2 self-start rounded-full bg-subtle px-4 text-sm font-semibold outline-offset-2 outline-accent hover:opacity-80 focus-visible:outline-2"
             onClick={() => setParams({ day: '' })}
             type="button"
           >

@@ -12,7 +12,11 @@ export function Login({ error, googleEnabled }: { error: boolean; googleEnabled:
 
   return (
     <GuestPage>
-      <div className="flex flex-col items-center justify-center grow p-6">
+      <main
+        className="flex scroll-mt-16 flex-col items-center justify-center grow p-6 outline-none"
+        id="content"
+        tabIndex={-1}
+      >
         <div className="w-100 max-w-full flex flex-col items-center gap-6">
           <Image priority alt="" height={72} src="/logo.png" width={72} />
           {/* The header only shows the name on wider screens */}
@@ -44,7 +48,7 @@ export function Login({ error, googleEnabled }: { error: boolean; googleEnabled:
             )}
           </div>
         </div>
-      </div>
+      </main>
     </GuestPage>
   );
 }

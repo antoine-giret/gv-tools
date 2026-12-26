@@ -68,7 +68,7 @@ export function TripDialog({
             <input
               aria-label={label}
               checked={color === value}
-              className="size-8 cursor-pointer appearance-none rounded-full outline-offset-2 outline-accent checked:ring-2 checked:ring-foreground checked:ring-offset-2 checked:ring-offset-surface focus-visible:outline-2"
+              className="size-8 cursor-pointer appearance-none pointer-coarse:size-11 rounded-full outline-offset-2 outline-accent checked:ring-2 checked:ring-foreground checked:ring-offset-2 checked:ring-offset-surface focus-visible:outline-2"
               key={value}
               name="trip-color"
               onChange={() => setColor(value)}

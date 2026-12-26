@@ -138,7 +138,7 @@ export function CommuteDialog({
           </div>
         )}
         {error && (
-          <p className="text-sm text-record" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             Le trajet n'a pas pu être enregistré.
           </p>
         )}
@@ -207,7 +207,7 @@ export function ArchiveDialog({
           value={endDate}
         />
         {isError && (
-          <p className="text-sm text-record" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             Le trajet n'a pas pu être archivé.
           </p>
         )}

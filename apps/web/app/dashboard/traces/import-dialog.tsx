@@ -46,7 +46,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             multiple
             required
             aria-describedby="traces-import-help"
-            className="block w-full rounded-md text-sm outline-offset-2 outline-accent file:mr-3 file:h-9 file:cursor-pointer file:rounded-md file:border-0 file:bg-subtle file:px-3 file:font-semibold file:text-accent focus-visible:outline-2"
+            className="block w-full rounded-md text-sm outline-offset-2 outline-accent file:mr-3 file:h-control file:cursor-pointer file:rounded-md file:border-0 file:bg-subtle file:px-3 file:font-semibold file:text-accent focus-visible:outline-2"
             disabled={isPending}
             id="traces-import-files"
             onChange={({ currentTarget }) => {

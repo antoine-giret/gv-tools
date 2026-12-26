@@ -30,7 +30,7 @@ export function Input({
       </label>
       <input
         autoComplete="nope"
-        className="block w-full rounded-md px-3 h-9 bg-subtle focus:outline-2 outline-accent outline-offset-2 text-sm placeholder:text-muted"
+        className="block w-full rounded-md px-3 h-control bg-subtle focus:outline-2 outline-accent outline-offset-2 text-sm placeholder:text-muted"
         data-form-type="other"
         data-lpignore="true"
         disabled={disabled}

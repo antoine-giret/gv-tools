@@ -73,7 +73,7 @@ export function Nav() {
       {signedInUser && (
         <div className="flex items-center gap-2">
           <Link
-            className="flex items-center gap-2 rounded-md px-2 py-1 outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2"
+            className="flex items-center gap-2 rounded-md px-2 py-1 pointer-coarse:min-h-11 outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2"
             href="/dashboard/account"
             title="Mon compte"
           >

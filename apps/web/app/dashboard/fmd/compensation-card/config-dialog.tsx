@@ -121,7 +121,10 @@ export function ConfigDialog({
           <legend className="mb-1.5 text-sm font-medium">Jours de vélotaf</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {weekDays.map((day) => (
-              <label className="flex items-center gap-1.5 text-sm capitalize" key={day}>
+              <label
+                className="flex items-center gap-1.5 pointer-coarse:min-h-11 text-sm capitalize"
+                key={day}
+              >
                 <input
                   checked={weekdays.includes(day)}
                   className="accent-accent"
@@ -137,9 +140,11 @@ export function ConfigDialog({
             ))}
           </div>
         </fieldset>
-        {weekdays.length === 0 && <p className="text-sm text-record">Cochez au moins un jour.</p>}
+        {weekdays.length === 0 && (
+          <p className="text-sm text-red-700 dark:text-red-300">Cochez au moins un jour.</p>
+        )}
         {error && (
-          <p className="text-sm text-record" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {error instanceof ApiError && error.status === 409
               ? 'Cette période chevauche une autre config.'
               : "La config n'a pas pu être enregistrée."}

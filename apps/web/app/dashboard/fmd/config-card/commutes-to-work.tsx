@@ -96,7 +96,7 @@ export function CommutesToWork({
         {past.length > 0 && (
           <button
             aria-expanded={showPast}
-            className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
+            className="cursor-pointer self-start pointer-coarse:min-h-11 text-sm font-semibold text-accent hover:underline"
             onClick={() => setShowPast((value) => !value)}
             type="button"
           >
@@ -106,7 +106,7 @@ export function CommutesToWork({
         {showPast && past.map(renderCommute)}
       </div>
       {(setEndDate.isError || deleteCommute.isError) && (
-        <p className="text-sm text-record" role="alert">
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
           Le trajet n'a pas pu être modifié.
         </p>
       )}
