@@ -2,6 +2,8 @@ export const BIKE_TEXT_MAX_LENGTH = 50;
 
 export const BIKE_MAX_KM = 999_999;
 
+export const BIKE_PHOTO_MAX_BYTES = 1024 * 1024;
+
 export type TBikeInput = {
   brand: string | null;
   // In meters. Null goes back to the distance of the traces, undefined changes nothing
@@ -11,13 +13,25 @@ export type TBikeInput = {
   name: string | null;
 };
 
-export type TBike = TBikeInput & { distance: number; id: number };
+export type TBike = TBikeInput & {
+  distance: number;
+  id: number;
+  // Null without a photo
+  photoVersion: number | null;
+};
 
 // The name can only be left out when the brand and the model both stand for it
 export const isNameRequired = ({ brand, model }: { brand: string; model: string }) =>
   !brand.trim() || !model.trim();
 
 export const getBikeLabel = ({ name, brand, model }: TBike) => name ?? `${brand} ${model}`;
+
+// Already the label without a name
+export const getBikeDetails = ({ name, brand, model }: TBike) =>
+  name ? [brand, model].filter(Boolean).join(' ') : '';
+
+export const getBikePhotoUrl = (userId: number, { id, photoVersion }: TBike) =>
+  photoVersion === null ? null : `/api/users/${userId}/bikes/${id}/photo?v=${photoVersion}`;
 
 const isText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length <= BIKE_TEXT_MAX_LENGTH;

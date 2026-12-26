@@ -1,19 +1,15 @@
 import { PencilSimpleIcon, PlusIcon, StarIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TUser } from '@repo/models';
+import Link from 'next/link';
 import { useState } from 'react';
 
-import { Button, Card, FormDialog, Input, Menu, Skeleton } from '../../components';
-import { useBikes, useDeleteBike, useSaveBike } from '../../hooks/queries/use-bikes';
-import {
-  BIKE_MAX_KM,
-  BIKE_TEXT_MAX_LENGTH,
-  getBikeLabel,
-  isNameRequired,
-  type TBike,
-} from '../../utils/bikes';
+import { Button, Card, Menu, Skeleton } from '../../components';
+import { useBikes } from '../../hooks/queries/use-bikes';
+import { getBikeDetails, getBikeLabel, getBikePhotoUrl, type TBike } from '../../utils/bikes';
 import { formatNumber } from '../../utils/stats';
 
-const toKm = (distance: number) => Math.round(distance / 1000);
+import { BikeDialog, DeleteBikeDialog, toKm } from './bike-dialogs';
+import { BikePhoto } from './bike-photo';
 
 export function Bikes({ user }: { user: TUser }) {
   const { data: bikes, isError } = useBikes(user);
@@ -45,6 +41,7 @@ export function Bikes({ user }: { user: TUser }) {
                   key={bike.id}
                   onDelete={() => setDialog({ type: 'delete', bike })}
                   onEdit={() => setDialog({ type: 'save', bike })}
+                  user={user}
                 />
               ))}
             </ul>
@@ -69,7 +66,7 @@ export function Bikes({ user }: { user: TUser }) {
         />
       )}
       {dialog?.type === 'delete' && dialog.bike && (
-        <DeleteBikeDialog bike={dialog.bike} onClose={close} user={user} />
+        <DeleteBikeDialog bike={dialog.bike} onClose={close} onDeleted={close} user={user} />
       )}
     </section>
   );
@@ -79,30 +76,39 @@ function BikeItem({
   bike,
   onDelete,
   onEdit,
+  user,
 }: {
   bike: TBike;
   onDelete: () => void;
   onEdit: () => void;
+  user: TUser;
 }) {
   const label = getBikeLabel(bike);
-  // Already the label without a name
-  const details = bike.name ? [bike.brand, bike.model].filter(Boolean).join(' ') : '';
+  const details = getBikeDetails(bike);
 
   return (
     <li className="flex items-center justify-between gap-3 p-6">
-      <div className="flex min-w-0 flex-col">
-        <span className="flex flex-wrap items-center gap-x-2">
-          <span className="min-w-0 font-semibold wrap-anywhere">{label}</span>
-          {bike.isDefault && (
-            <span className="flex items-center gap-1 text-sm text-accent">
-              <StarIcon aria-hidden="true" className="size-4" />
-              Par défaut
+      <Link
+        className="group flex min-w-0 grow items-center gap-4 rounded-md outline-offset-2 outline-accent focus-visible:outline-2"
+        href={`/dashboard/account/bikes/${bike.id}`}
+      >
+        <BikePhoto className="size-16" src={getBikePhotoUrl(user.id, bike)} />
+        <span className="flex min-w-0 flex-col">
+          <span className="flex flex-wrap items-center gap-x-2">
+            <span className="min-w-0 font-semibold wrap-anywhere group-hover:underline">
+              {label}
             </span>
-          )}
+            {bike.isDefault && (
+              <span className="flex items-center gap-1 text-sm text-accent">
+                <StarIcon aria-hidden="true" className="size-4" />
+                Par défaut
+              </span>
+            )}
+          </span>
+          {details && <span className="text-sm wrap-anywhere text-muted">{details}</span>}
+          <span className="text-sm text-muted">{formatNumber(toKm(bike.distance))}&nbsp;km</span>
         </span>
-        {details && <span className="text-sm wrap-anywhere text-muted">{details}</span>}
-        <span className="text-sm text-muted">{formatNumber(toKm(bike.distance))}&nbsp;km</span>
-      </div>
+      </Link>
       <Menu
         items={[
           { Icon: PencilSimpleIcon, label: 'Modifier', onClick: onEdit },
@@ -111,131 +117,5 @@ function BikeItem({
         label={`Actions du vélo ${label}`}
       />
     </li>
-  );
-}
-
-// Adds a bike, or edits the given one
-function BikeDialog({
-  bike,
-  defaultChecked,
-  onClose,
-  user,
-}: {
-  bike: TBike | undefined;
-  defaultChecked: boolean;
-  onClose: () => void;
-  user: TUser;
-}) {
-  const [name, setName] = useState(bike?.name ?? '');
-  const [brand, setBrand] = useState(bike?.brand ?? '');
-  const [model, setModel] = useState(bike?.model ?? '');
-  const initialKm = bike ? `${toKm(bike.distance)}` : '';
-  const [km, setKm] = useState(initialKm);
-  const [isDefault, setIsDefault] = useState(defaultChecked);
-  const save = useSaveBike(user);
-  const nameRequired = isNameRequired({ brand, model });
-
-  return (
-    <FormDialog
-      error={save.isError ? "L'enregistrement a échoué." : null}
-      onClose={onClose}
-      onSubmit={(close) =>
-        save.mutate(
-          {
-            id: bike?.id,
-            name,
-            brand,
-            model,
-            isDefault,
-            // Left as is, the traces keep adding up to the previous one
-            distance: km === initialKm ? undefined : km ? Math.round(Number(km)) * 1000 : null,
-          },
-          { onSuccess: close },
-        )
-      }
-      pending={save.isPending}
-      submit="save"
-      title={bike ? 'Modifier le vélo' : 'Ajouter un vélo'}
-    >
-      <Input
-        id="bike-name"
-        label={nameRequired ? 'Nom' : 'Nom (facultatif)'}
-        maxLength={BIKE_TEXT_MAX_LENGTH}
-        onChange={setName}
-        placeholder="Vélo de ville"
-        required={nameRequired}
-        value={name}
-      />
-      <Input
-        id="bike-brand"
-        label="Marque (facultative)"
-        maxLength={BIKE_TEXT_MAX_LENGTH}
-        onChange={setBrand}
-        placeholder="Peugeot"
-        value={brand}
-      />
-      <Input
-        id="bike-model"
-        label="Modèle (facultatif)"
-        maxLength={BIKE_TEXT_MAX_LENGTH}
-        onChange={setModel}
-        placeholder="LC01"
-        value={model}
-      />
-      <p className="text-sm text-muted">
-        Le nom n&apos;est facultatif que si la marque et le modèle sont remplis.
-      </p>
-      <Input
-        id="bike-distance"
-        label="Distance roulée (km, facultatif)"
-        max={`${BIKE_MAX_KM}`}
-        min="0"
-        onChange={setKm}
-        placeholder="3000"
-        type="number"
-        value={km}
-      />
-      <p className="text-sm text-muted">
-        Vos prochaines sorties s&apos;ajoutent à la distance saisie. Laissez vide pour utiliser la
-        somme des traces du vélo.
-      </p>
-      <label className="flex items-center gap-2 text-sm font-medium pointer-coarse:min-h-11">
-        <input
-          checked={isDefault}
-          className="size-4 accent-accent"
-          onChange={({ currentTarget: { checked } }) => setIsDefault(checked)}
-          type="checkbox"
-        />
-        Vélo par défaut
-      </label>
-    </FormDialog>
-  );
-}
-
-function DeleteBikeDialog({
-  bike,
-  onClose,
-  user,
-}: {
-  bike: TBike;
-  onClose: () => void;
-  user: TUser;
-}) {
-  const remove = useDeleteBike(user);
-
-  return (
-    <FormDialog
-      error={remove.isError ? 'La suppression a échoué.' : null}
-      onClose={onClose}
-      onSubmit={(close) => remove.mutate(bike.id, { onSuccess: close })}
-      pending={remove.isPending}
-      submit="delete"
-      title="Supprimer le vélo"
-    >
-      <p>
-        Supprimer définitivement « {getBikeLabel(bike)} » ? Ses traces sont conservées, mais
-        n&apos;auront plus de vélo.
-      </p>
-    </FormDialog>
   );
 }

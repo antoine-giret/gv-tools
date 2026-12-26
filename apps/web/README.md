@@ -87,6 +87,12 @@ The distance of a bike is the sum of its traces, unless the user types one: it c
 started until then, and only the next ones are added. A past trace given to the bike afterwards, or
 taken from it, changes nothing, but a deleted one is always subtracted.
 
+Each bike has a page with its photo and its maintenance log. The photo is resized by the browser
+(WebP or JPEG, 1600 px and 1 MB at most, without EXIF data) and stored in the database, like the
+avatars. The distance of a maintenance is prefilled with the one of the bike that day, the current
+distance without the rides started since, then stored as typed: changing the distance of the bike
+does not change it. Deleting a bike deletes both.
+
 ## Commutes
 
 The home and work addresses, the commutes and their occurrences are imported from

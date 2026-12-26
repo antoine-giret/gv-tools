@@ -27,6 +27,8 @@ export type TBikeForm = {
   isDefault: boolean;
   model: string;
   name: string;
+  // Of an existing bike only. Null removes it, undefined changes nothing
+  photo?: Blob | null;
 };
 
 export function useSaveBike(user: TUser | null | undefined) {
@@ -34,14 +36,29 @@ export function useSaveBike(user: TUser | null | undefined) {
   const userId = user?.id;
 
   return useMutation({
-    mutationFn: async ({ id, ...bike }: TBikeForm) => {
-      await fetchApi(`/api/users/${userId}/bikes${id ? `/${id}` : ''}`, {
-        method: id ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bike),
-      });
+    mutationFn: async ({ id, photo, ...bike }: TBikeForm) => {
+      const url = `/api/users/${userId}/bikes${id ? `/${id}` : ''}`;
+      const requests = [
+        fetchApi(url, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bike),
+        }),
+      ];
+      if (id && photo !== undefined)
+        requests.push(
+          fetchApi(
+            `${url}/photo`,
+            photo
+              ? { method: 'PUT', headers: { 'Content-Type': photo.type }, body: photo }
+              : { method: 'DELETE' },
+          ),
+        );
+
+      await Promise.all(requests);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bikes', userId] }),
+    // The bike or its photo may have been saved even if the other failed
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['bikes', userId] }),
   });
 }
 
