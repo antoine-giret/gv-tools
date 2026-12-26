@@ -8,14 +8,17 @@ import {
   MapTrifoldIcon,
   PathIcon,
   RecordIcon,
+  UploadSimpleIcon,
 } from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 
 import { Button } from '../components';
 import { UserContext } from '../context';
 import { useIsNativeApp } from '../hooks/use-is-native-app';
+
+import { ImportDialog } from './traces/import-dialog';
 
 const recordItem = {
   Icon: RecordIcon,
@@ -32,21 +35,16 @@ const navItems = [
   { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
 ];
 
+// Nothing to show there without any trace
+const tracesPaths = ['/dashboard/stats', '/dashboard/traces', '/dashboard/heatmap'];
+
 export default function DashboardLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const { signedInUser } = useContext(UserContext);
   const nativeApp = useIsNativeApp();
-  // Signed up with Google and never linked Geovelo: only the trips, the FMD and the recorder
-  // work without it
-  const withoutData =
-    signedInUser?.geoveloId === null &&
-    !['/dashboard/account', '/dashboard/fmd', '/dashboard/record', '/dashboard/trips'].includes(
-      pathname,
-    );
 
   // A trace or trip page shows its own header instead of the navigation
   if (/^\/dashboard\/(traces|trips)\/[^/]+$/.test(pathname))
@@ -81,25 +79,60 @@ export default function DashboardLayout({
         })}
       </nav>
       <div className={`grow flex flex-col min-w-0 ${pathname === recordItem.path ? '' : 'p-6'}`}>
-        {withoutData ? <LinkGeoveloPrompt /> : children}
+        {tracesPaths.includes(pathname) ? <TracesContent>{children}</TracesContent> : children}
       </div>
     </div>
   );
 }
 
-function LinkGeoveloPrompt() {
+function TracesContent({ children }: { children: React.ReactNode }) {
+  const { signedInUser } = useContext(UserContext);
+  const [importing, setImporting] = useState(false);
+  // Once Geovelo was linked, the pages follow the sync themselves
+  const withoutTraces = signedInUser?.geoveloId === null && !signedInUser.hasTraces;
+
   return (
-    <div className="flex flex-col items-center gap-3 py-12">
-      <LinkIcon aria-hidden="true" className="size-12 text-muted" />
-      <div className="flex flex-col items-center">
-        <span className="text-center font-display text-2xl font-semibold">
-          Liez votre compte Geovelo
-        </span>
-        <span className="text-center text-muted">
-          Vos trajets enregistrés avec Geovelo apparaîtront ici.
-        </span>
+    <>
+      {withoutTraces ? <FirstTracesPrompt onImport={() => setImporting(true)} /> : children}
+      {/* Outside the prompt, which goes away with the first trace: the results stay shown */}
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
+    </>
+  );
+}
+
+function FirstTracesPrompt({ onImport }: { onImport: () => void }) {
+  const nativeApp = useIsNativeApp();
+
+  return (
+    <div className="flex flex-col items-center gap-6 py-12">
+      <div className="flex flex-col items-center gap-3">
+        <PathIcon aria-hidden="true" className="size-12 text-muted" />
+        <div className="flex flex-col items-center">
+          <h1 className="text-center font-display text-2xl font-semibold">
+            Ajoutez vos premiers trajets
+          </h1>
+          <p className="text-center text-muted">
+            Liez Geovelo pour récupérer votre historique, ou importez des fichiers GPX.
+          </p>
+        </div>
       </div>
-      <Button href="/api/login?mode=link" label="Lier mon compte Geovelo" />
+      <div className="flex flex-col gap-3">
+        <Button href="/api/login?mode=link" Icon={LinkIcon} label="Lier mon compte Geovelo" />
+        <Button
+          Icon={UploadSimpleIcon}
+          label="Importer des fichiers GPX"
+          onClick={onImport}
+          variant="outlined"
+        />
+        {nativeApp && (
+          <Button
+            href={recordItem.path}
+            Icon={RecordIcon}
+            label="Enregistrer un trajet"
+            variant="outlined"
+          />
+        )}
+      </div>
     </div>
   );
 }

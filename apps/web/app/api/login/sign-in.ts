@@ -185,13 +185,8 @@ export async function finishSignIn(
       ),
     );
   else {
-    const user = await getUser(result.userId);
     const userAgent = request.headers.get('user-agent') ?? '';
-    // Without Geovelo there is nothing to show on the site but the account page
-    const path =
-      currentUserId || !(user?.geoveloLinked || isNativeApp(userAgent))
-        ? '/dashboard/account'
-        : getHomePath(userAgent);
+    const path = currentUserId ? '/dashboard/account' : getHomePath(userAgent);
     response = NextResponse.redirect(frontendUrl(path, request));
 
     if (result.userId !== currentUserId)

@@ -142,24 +142,18 @@ export function StageDialog({
             })}
           </ol>
         )}
-        {signedInUser?.geoveloId === null ? (
-          <p className="text-sm text-muted">
-            Liez votre compte Geovelo, depuis « Mon compte », pour ajouter des traces.
-          </p>
-        ) : (
-          <TracePicker
-            firstDay={firstDay}
-            onToggle={(trace) =>
-              setTraces((current) =>
-                current.some(({ id }) => id === trace.id)
-                  ? current.filter(({ id }) => id !== trace.id)
-                  : insertTrace(current, trace),
-              )
-            }
-            selectedIds={traces.map(({ id }) => id)}
-            usedTraces={usedTraces}
-          />
-        )}
+        <TracePicker
+          firstDay={firstDay}
+          onToggle={(trace) =>
+            setTraces((current) =>
+              current.some(({ id }) => id === trace.id)
+                ? current.filter(({ id }) => id !== trace.id)
+                : insertTrace(current, trace),
+            )
+          }
+          selectedIds={traces.map(({ id }) => id)}
+          usedTraces={usedTraces}
+        />
       </fieldset>
       {traces.length === 0 && (
         <fieldset className="grid grid-cols-2 gap-4">

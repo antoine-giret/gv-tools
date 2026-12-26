@@ -14,6 +14,7 @@ export function useUser(userId: number | null) {
         profile_picture: string | null;
         created: string;
         email: string | null;
+        first_trace_at: string | null;
         geovelo_id: string | null;
         geovelo_linked: boolean;
         google_linked: boolean;

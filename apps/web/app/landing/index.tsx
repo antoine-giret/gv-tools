@@ -175,8 +175,8 @@ export function Landing() {
           </h2>
           <p className={textClassName}>
             Avec un compte Geovelo, votre historique est importé à la première connexion. Avec un
-            compte Google, vous avez accès aux voyages et au forfait mobilités durables. Liez-y
-            Geovelo pour ouvrir les statistiques, les traces et la heatmap.
+            compte Google, importez vos fichiers GPX, ou liez Geovelo plus tard pour récupérer votre
+            historique.
           </p>
           <Button href="/login" label="Se connecter" />
         </div>

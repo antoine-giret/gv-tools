@@ -80,6 +80,8 @@ const TRACES_QUERY_KEYS = [
   'newH3Cells',
   'commuteToWorkOccurrences',
   'trips',
+  // Its first trace
+  'user',
 ];
 
 export function useInvalidateTraces(userId: number | undefined) {

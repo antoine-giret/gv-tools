@@ -18,6 +18,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     username: user.username,
     profile_picture: user.hasAvatar ? `/api/users/${user.id}/avatar?v=${user.avatarVersion}` : null,
     created: user.createdAt,
+    first_trace_at: user.firstTraceAt,
     email: user.email,
     // Kept once unlinked: linking another account asks what to do with its data
     geovelo_id: user.geoveloId,
