@@ -9,6 +9,8 @@ const config: CapacitorConfig = {
   webDir: "www",
   // Read by the site: APP_USER_AGENT in apps/web/app/utils/native-app.ts
   appendUserAgent: "MonActiviteVeloApp",
+  // Between the launch screen of Android and the one of the site: the same green
+  backgroundColor: "#047857",
   server: { url, cleartext: url.startsWith("http:"), errorPath: "index.html" },
 };
 

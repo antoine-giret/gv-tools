@@ -1,13 +1,16 @@
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
+import { headers } from 'next/headers';
 import { Suspense } from 'react';
 
 import './globals.css';
 
+import { Splash } from './layout/splash';
 import { Wrapper } from './layout/wrapper';
 import Loading from './loading';
 import { ServiceWorkerRegister } from './service-worker-register';
+import { isNativeApp } from './utils/native-app';
 import { getPageTitle, SITE_DESCRIPTION, SITE_NAME } from './utils/site';
 
 const barlow = Barlow({
@@ -47,11 +50,13 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nativeApp = isNativeApp((await headers()).get('user-agent') ?? '');
+
   return (
     // The font variables are on html, where Tailwind reads them
     <html
@@ -61,6 +66,8 @@ export default function RootLayout({
     >
       <body className="antialiased">
         <ServiceWorkerRegister />
+        {/* Outside the boundary: its animation goes on while the page arrives */}
+        {nativeApp ? <Splash /> : null}
         <Suspense fallback={<Loading />}>
           <Wrapper>{children}</Wrapper>
         </Suspense>
