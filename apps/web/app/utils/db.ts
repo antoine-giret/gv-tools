@@ -238,6 +238,10 @@ const MIGRATIONS: string[] = [
    ALTER TABLE users ADD COLUMN "defaultBikeId" INTEGER REFERENCES bikes(id) ON DELETE SET NULL;
    ALTER TABLE traces ADD COLUMN "bikeId" INTEGER REFERENCES bikes(id) ON DELETE SET NULL;
    CREATE INDEX traces_bike ON traces ("bikeId");`,
+  // The distance typed by the user, in meters, which covers the rides started until then
+  `ALTER TABLE bikes ADD COLUMN odometer DOUBLE PRECISION CHECK (odometer >= 0),
+     ADD COLUMN "odometerAt" TIMESTAMPTZ,
+     ADD CHECK ((odometer IS NULL) = ("odometerAt" IS NULL));`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -530,7 +534,12 @@ export async function releaseGeoveloData(userId: string, keep: boolean) {
     const archive = `geovelo:${rows[0]?.geoveloId}`;
 
     if (!keep) {
-      await client.query(`DELETE FROM traces WHERE "userId" = $1 AND source = 'geovelo'`, [userId]);
+      await client.query(
+        `WITH removed AS (
+           DELETE FROM traces WHERE "userId" = $1 AND source = 'geovelo' RETURNING *
+         ) ${subtractFromBikes(`SELECT * FROM removed WHERE "deletedAt" IS NULL`)}`,
+        [userId],
+      );
       await client.query(`DELETE FROM commutes WHERE "userId" = $1 AND source = 'geovelo'`, [
         userId,
       ]);
@@ -765,6 +774,21 @@ export type TImportedTrace = {
   bikeId: number | null;
 };
 
+// Whether a trace adds up to the distance typed for its bike, rather than being covered by it
+const IS_AFTER_ODOMETER = `(bikes."odometerAt" IS NULL OR traces."startedAt" > bikes."odometerAt")`;
+
+// The typed distance of a bike also loses the traces it covers once they are deleted.
+// Not counted twice: the traces already hidden ("deletedAt") must be left out
+const subtractFromBikes = (deletedTraces: string) =>
+  `UPDATE bikes SET odometer = GREATEST(odometer - covered.distance, 0)
+   FROM (
+     SELECT bikes.id, COALESCE(SUM(traces.distance), 0) AS distance
+     FROM (${deletedTraces}) AS traces JOIN bikes ON bikes.id = traces."bikeId"
+     WHERE ${IS_AFTER_ODOMETER} IS NOT TRUE
+     GROUP BY bikes.id
+   ) AS covered
+   WHERE bikes.id = covered.id`;
+
 // None when the bike was deleted meanwhile, or belongs to someone else
 const ownBike = (userId: string, bikeId: string) =>
   `(SELECT id FROM bikes WHERE "userId" = ${userId} AND id = ${bikeId})`;
@@ -835,9 +859,11 @@ export async function setTraceTypes(
 // Traces deleted on Geovelo, with their cells
 export async function deleteTracesExcept(userId: string, externalIds: string[]) {
   await query(
-    `DELETE FROM traces USING users
-     WHERE users.id = $1 AND traces."userId" = users.id AND traces.source = 'geovelo'
-       AND NOT traces."externalId" = ANY($2::text[])`,
+    `WITH removed AS (
+       DELETE FROM traces
+       WHERE "userId" = $1 AND source = 'geovelo' AND NOT "externalId" = ANY($2::text[])
+       RETURNING *
+     ) ${subtractFromBikes(`SELECT * FROM removed WHERE "deletedAt" IS NULL`)}`,
     [userId, externalIds],
   );
 }
@@ -1180,10 +1206,13 @@ export async function updateTrace(
 export async function deleteTrace(userId: string, traceId: number) {
   await query(
     `WITH removed AS (
-       DELETE FROM traces WHERE "userId" = $1 AND id = $2 AND source <> 'geovelo'
+       DELETE FROM traces WHERE "userId" = $1 AND id = $2 AND source <> 'geovelo' RETURNING *
      ), deleted AS (
        UPDATE traces SET "deletedAt" = now(), "pendingAt" = now()
-       WHERE "userId" = $1 AND id = $2 AND source = 'geovelo' RETURNING id
+       WHERE "userId" = $1 AND id = $2 AND source = 'geovelo' AND "deletedAt" IS NULL
+       RETURNING *
+     ), subtracted AS (
+       ${subtractFromBikes('SELECT * FROM removed UNION ALL SELECT * FROM deleted')}
      ), unlinked AS (
        DELETE FROM trip_stage_traces WHERE "traceId" IN (SELECT id FROM deleted)
      )
@@ -1603,7 +1632,11 @@ export async function deleteFmdConfig(userId: string, configId: number) {
 export async function getBikes(userId: string) {
   const { rows } = await query<TBike>(
     `SELECT bikes.id, name, brand, model,
-       bikes.id IS NOT DISTINCT FROM "defaultBikeId" AS "isDefault"
+       bikes.id IS NOT DISTINCT FROM "defaultBikeId" AS "isDefault",
+       COALESCE(odometer, 0) + COALESCE((
+         SELECT SUM(traces.distance) FROM traces
+         WHERE traces."bikeId" = bikes.id AND traces."deletedAt" IS NULL AND ${IS_AFTER_ODOMETER}
+       ), 0) AS distance
      FROM bikes JOIN users ON users.id = "userId"
      WHERE users.id = $1 ORDER BY bikes.id`,
     [userId],
@@ -1619,12 +1652,16 @@ const SET_DEFAULT_BIKE = `UPDATE users SET "defaultBikeId" = CASE
     ELSE "defaultBikeId" END
   FROM saved WHERE users.id = $1`;
 
-export async function addBike(userId: string, { name, brand, model, isDefault }: TBikeInput) {
+export async function addBike(
+  userId: string,
+  { name, brand, model, isDefault, distance }: TBikeInput,
+) {
   await query(
     `WITH saved AS (
-       INSERT INTO bikes ("userId", name, brand, model) VALUES ($1, $2, $3, $4) RETURNING id
+       INSERT INTO bikes ("userId", name, brand, model, odometer, "odometerAt")
+       VALUES ($1, $2, $3, $4, $6, CASE WHEN $6::float8 IS NOT NULL THEN now() END) RETURNING id
      ) ${SET_DEFAULT_BIKE}`,
-    [userId, name, brand, model, isDefault],
+    [userId, name, brand, model, isDefault, distance ?? null],
   );
 }
 
@@ -1632,14 +1669,17 @@ export async function addBike(userId: string, { name, brand, model, isDefault }:
 export async function updateBike(
   userId: string,
   bikeId: number,
-  { name, brand, model, isDefault }: TBikeInput,
+  { name, brand, model, isDefault, distance }: TBikeInput,
 ) {
   const { rowCount } = await query(
     `WITH saved AS (
-       UPDATE bikes SET name = $2, brand = $3, model = $4
+       UPDATE bikes SET name = $2, brand = $3, model = $4,
+         odometer = CASE WHEN $7 THEN $8 ELSE odometer END,
+         "odometerAt" = CASE WHEN NOT $7 THEN "odometerAt"
+           WHEN $8::float8 IS NOT NULL THEN now() END
        WHERE "userId" = $1 AND id = $6 RETURNING id
      ) ${SET_DEFAULT_BIKE}`,
-    [userId, name, brand, model, isDefault, bikeId],
+    [userId, name, brand, model, isDefault, bikeId, distance !== undefined, distance ?? null],
   );
 
   return !!rowCount;

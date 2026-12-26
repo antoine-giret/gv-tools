@@ -22,6 +22,7 @@ export function useBikes(user: TUser | null | undefined) {
 
 export type TBikeForm = {
   brand: string;
+  distance: number | null | undefined;
   id?: number;
   isDefault: boolean;
   model: string;

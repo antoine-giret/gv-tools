@@ -290,3 +290,72 @@ test('merged users keep their bikes and the default one of the user kept', optio
     ],
   );
 });
+
+test('the distance of a bike is typed, then follows its rides and deletions', options, async () => {
+  await db.addBike(userId, bike);
+  const [{ id: bikeId }] = await db.getBikes(userId);
+  const getDistance = async () => (await db.getBikes(userId))[0].distance;
+  const addTrace = async (start, end) => {
+    const { id } = await importTrace(start, end);
+    await db.updateTrace(userId, id, { title: null, type: 'other', bikeId });
+    return id;
+  };
+  // Typed on 2026-07-13 at 12:00
+  const type = async (distance) => {
+    await db.updateBike(userId, bikeId, { ...bike, distance });
+    await pool.query(`UPDATE bikes SET "odometerAt" = '2026-07-13T12:00:00Z'`);
+  };
+
+  assert.equal(await getDistance(), 0);
+  const before = await addTrace('08:00', '08:30');
+  assert.equal(await getDistance(), 5000);
+
+  await type(100_000);
+  assert.equal(await getDistance(), 100_000);
+  const after = await addTrace('13:00', '13:30');
+  assert.equal(await getDistance(), 105_000);
+  // Covered by the typed distance
+  const old = await addTrace('09:00', '09:30');
+  assert.equal(await getDistance(), 105_000);
+  await db.updateBike(userId, bikeId, { ...bike, name: 'Route' });
+  assert.equal(await getDistance(), 105_000);
+
+  await db.deleteTrace(userId, after);
+  assert.equal(await getDistance(), 100_000);
+  await db.deleteTrace(userId, before);
+  assert.equal(await getDistance(), 95_000);
+
+  // Hidden, then removed once deleted on Geovelo: subtracted once
+  await pool.query(`UPDATE traces SET source = 'geovelo' WHERE id = $1`, [old]);
+  await db.deleteTrace(userId, old);
+  await db.deleteTrace(userId, old);
+  assert.equal(await getDistance(), 90_000);
+  await db.deleteTracesExcept(userId, []);
+  assert.equal(await count('traces'), 0);
+  assert.equal(await getDistance(), 90_000);
+
+  // Deleted on Geovelo first, or with the whole account
+  for (const [remove, expected] of [
+    [() => db.deleteTracesExcept(userId, []), 85_000],
+    [() => db.releaseGeoveloData(userId, false), 80_000],
+  ]) {
+    await addTrace('08:00', '08:30');
+    await pool.query(`UPDATE traces SET source = 'geovelo'`);
+    await remove();
+    assert.equal(await getDistance(), expected);
+  }
+
+  // Never below zero, and an unknown distance changes nothing
+  await type(1000);
+  const unknown = await addTrace('08:00', '08:30');
+  await pool.query('UPDATE traces SET distance = NULL');
+  await db.deleteTrace(userId, unknown);
+  assert.equal(await getDistance(), 1000);
+  await db.deleteTrace(userId, await addTrace('08:00', '08:30'));
+  assert.equal(await getDistance(), 0);
+
+  // Back to the traces
+  await addTrace('08:00', '08:30');
+  await db.updateBike(userId, bikeId, { ...bike, distance: null });
+  assert.equal(await getDistance(), 5000);
+});

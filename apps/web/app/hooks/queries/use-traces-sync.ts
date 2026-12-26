@@ -8,8 +8,10 @@ export function useTracesSync(user: TUser | null | undefined) {
 
   return useQuery({
     queryKey: ['tracesSync', userId],
-    queryFn: async () => {
+    queryFn: async ({ client }) => {
       const response = await fetchApi(`/api/users/${userId}/traces_sync`, { method: 'POST' });
+      // Their distance comes from the traces
+      client.invalidateQueries({ queryKey: ['bikes', userId] });
 
       const { traces_synced_at } = (await response.json()) as { traces_synced_at: string };
 

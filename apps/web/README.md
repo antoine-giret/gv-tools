@@ -83,6 +83,10 @@ file imported, and set on the new traces synced from Geovelo. The first sync of 
 sets none, so that the history is not given a recent bike. Bikes are never sent to Geovelo, and
 deleting one keeps its traces.
 
+The distance of a bike is the sum of its traces, unless the user types one: it covers the rides
+started until then, and only the next ones are added. A past trace given to the bike afterwards, or
+taken from it, changes nothing, but a deleted one is always subtracted.
+
 ## Commutes
 
 The home and work addresses, the commutes and their occurrences are imported from
