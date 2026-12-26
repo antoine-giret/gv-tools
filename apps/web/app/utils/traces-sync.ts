@@ -105,7 +105,7 @@ async function fetchJson<T>(endpoint: string, authorizationToken: string, search
 }
 
 // Labels of the Geovelo traces: commuting_status is a separate field used by the FMD
-export const TRACE_TYPES: Record<string, TTraceType> = {
+const TRACE_TYPES: Record<string, TTraceType> = {
   DAILY: 'daily',
   PRO: 'commute',
   LEISURE: 'leisure',
@@ -322,9 +322,16 @@ async function writeGeovelo(endpoint: string, token: string, method: string, bod
     );
 }
 
-const GEOVELO_LABELS = Object.fromEntries(
-  Object.entries(TRACE_TYPES).map(([label, type]) => [type, label]),
-) as Record<TTraceType, string>;
+const GEOVELO_LABELS: Record<TTraceType, string> = {
+  daily: 'DAILY',
+  commute: 'PRO',
+  leisure: 'LEISURE',
+  // Not known by Geovelo
+  sport: 'LEISURE',
+  other: 'OTHER',
+};
+
+export const traceTypes: string[] = Object.keys(GEOVELO_LABELS);
 
 // Runs one change: a 404 drops it, a refused token stops the sync, other errors keep it for
 // the next sync

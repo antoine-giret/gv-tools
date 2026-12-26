@@ -221,6 +221,9 @@ const MIGRATIONS: string[] = [
    CREATE INDEX trip_stage_traces_stage ON trip_stage_traces ("stageId");`,
   // The segments of an imported trace as received, to compute everything again if needed
   `ALTER TABLE traces ADD COLUMN points JSONB;`,
+  `ALTER TABLE traces DROP CONSTRAINT traces_type_check;
+   ALTER TABLE traces ADD CONSTRAINT traces_type_check
+     CHECK (type IN ('daily', 'commute', 'leisure', 'sport', 'other'));`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -645,7 +648,7 @@ export async function setConnectionSynced(userId: string, full: boolean) {
   );
 }
 
-export type TTraceType = 'daily' | 'commute' | 'leisure' | 'other';
+export type TTraceType = 'daily' | 'commute' | 'leisure' | 'sport' | 'other';
 
 export type TTraceInput = {
   externalId: string;
@@ -676,6 +679,10 @@ export async function getStoredTraces(userId: string, externalIds: string[]) {
   return new Map(rows.map((row) => [row.externalId, row]));
 }
 
+// Geovelo has no sport type and stores it as leisure: reading it back keeps the sport
+const syncedType = (type: string) =>
+  `CASE WHEN traces.type = 'sport' AND ${type} = 'leisure' THEN 'sport' ELSE ${type} END`;
+
 // Upserts the trace and replaces its heatmap cells. The title is only set on creation
 export async function saveTrace(userId: string, trace: TTraceInput, h3Indexes: string[]) {
   await transaction(async (client) => {
@@ -685,7 +692,8 @@ export async function saveTrace(userId: string, trace: TTraceInput, h3Indexes: s
        SELECT id, 'geovelo', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM users
        WHERE id = $1
        ON CONFLICT ("userId", source, "externalId") DO UPDATE SET
-         type = EXCLUDED.type, "startedAt" = EXCLUDED."startedAt", "endedAt" = EXCLUDED."endedAt",
+         type = ${syncedType('EXCLUDED.type')},
+         "startedAt" = EXCLUDED."startedAt", "endedAt" = EXCLUDED."endedAt",
          distance = EXCLUDED.distance, duration = EXCLUDED.duration,
          "elevationGain" = EXCLUDED."elevationGain",
          "cleanedVersion" = EXCLUDED."cleanedVersion", geometry = EXCLUDED.geometry,
@@ -789,7 +797,7 @@ export async function setTraceTypes(
   if (traces.length === 0) return;
 
   await query(
-    `UPDATE traces SET type = updates.type
+    `UPDATE traces SET type = ${syncedType('updates.type')}
      FROM users, unnest($2::text[], $3::text[]) AS updates("externalId", type)
      WHERE users.id = $1 AND traces."userId" = users.id AND traces.source = 'geovelo'
        AND traces."externalId" = updates."externalId" AND traces."pendingAt" IS NULL`,

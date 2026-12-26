@@ -172,3 +172,31 @@ test('the first trace of a user ignores the deleted ones', options, async () => 
   await pool.query('UPDATE traces SET "deletedAt" = now() WHERE id = $1', [id]);
   assert.equal((await db.getUser(userId)).firstTraceAt.toISOString(), '2026-07-13T10:00:00.000Z');
 });
+
+test('a sport trace stays so while Geovelo has it as leisure', options, async () => {
+  const id = await addGeoveloTrace('08:00', 1200);
+  const getType = async () => (await db.getTrace(userId, id)).type;
+  const setType = (type) => pool.query('UPDATE traces SET type = $1 WHERE id = $2', [type, id]);
+  // The two ways a sync writes the type
+  const syncs = [
+    (type) => db.setTraceTypes(userId, [{ externalId: '1', type }]),
+    (type) =>
+      db.saveTrace(userId, { externalId: '1', type, startedAt: '2026-07-13T08:00:00Z' }, []),
+  ];
+
+  for (const sync of syncs) {
+    await setType('sport');
+    await sync('leisure');
+    assert.equal(await getType(), 'sport');
+    await sync('daily');
+    assert.equal(await getType(), 'daily');
+
+    // Without a type, or with another one, leisure is stored as is
+    await setType(null);
+    await sync('leisure');
+    assert.equal(await getType(), 'leisure');
+    await setType('sport');
+    await sync(null);
+    assert.equal(await getType(), null);
+  }
+});
