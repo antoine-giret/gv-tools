@@ -8,6 +8,7 @@ import './globals.css';
 import { Wrapper } from './layout/wrapper';
 import Loading from './loading';
 import { ServiceWorkerRegister } from './service-worker-register';
+import { getPageTitle, SITE_DESCRIPTION, SITE_NAME } from './utils/site';
 
 const barlow = Barlow({
   variable: '--font-barlow',
@@ -21,16 +22,20 @@ const barlowCondensed = Barlow_Condensed({
   weight: ['500', '600', '800'],
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_FRONTEND_URL ?? '';
+
 export const metadata: Metadata = {
-  applicationName: 'Mon activité vélo',
-  title: 'Mon activité vélo',
-  description:
-    'Plateforme permettant de visualiser votre activité vélo à partir des données Geovelo',
+  // The previews of the links need the full address of their image
+  metadataBase: URL.canParse(siteUrl) ? new URL(siteUrl) : undefined,
+  applicationName: SITE_NAME,
+  title: { default: SITE_NAME, template: getPageTitle('%s') },
+  description: SITE_DESCRIPTION,
+  openGraph: { type: 'website', siteName: SITE_NAME, locale: 'fr_FR' },
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Mon activité vélo',
+    title: SITE_NAME,
   },
 };
 

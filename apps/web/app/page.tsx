@@ -7,9 +7,7 @@ import { getHomePath, isNativeApp } from './utils/native-app';
 import { getSignedInUserId } from './utils/session';
 
 export const metadata: Metadata = {
-  title: 'Mon activité vélo : vos trajets en chiffres et sur la carte',
-  description:
-    'Statistiques, heatmap, voyages et forfait mobilités durables, à partir de vos trajets Geovelo et de vos fichiers GPX.',
+  title: { absolute: 'Mon activité vélo : vos trajets en chiffres et sur la carte' },
 };
 
 export default async function Home() {

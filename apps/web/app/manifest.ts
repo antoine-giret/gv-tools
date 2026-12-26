@@ -1,10 +1,12 @@
 import type { MetadataRoute } from 'next';
 
+import { SITE_DESCRIPTION, SITE_NAME } from './utils/site';
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Mon activité vélo',
+    name: SITE_NAME,
     short_name: 'Activité vélo',
-    description: 'Visualisez votre activité vélo à partir de vos données Geovelo.',
+    description: SITE_DESCRIPTION,
     start_url: '/',
     scope: '/',
     display: 'standalone',

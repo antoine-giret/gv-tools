@@ -9,6 +9,7 @@ import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useTrace } from '../../../hooks/queries/use-commutes-to-work';
 import { TTraceItem } from '../../../hooks/queries/use-traces-list';
+import { usePageTitle } from '../../../hooks/use-page-title';
 import { getKeptPeriodQuery } from '../../../hooks/use-period';
 import { ApiError } from '../../../utils/fetch-api';
 import { formatNumber } from '../../../utils/stats';
@@ -40,6 +41,7 @@ export default function TracePage() {
         geometry: data.geometry,
       }
     : null;
+  usePageTitle(trace && (trace.title || 'Trace'));
   const notFound = traceId === null || (error instanceof ApiError && error.status === 404);
 
   function goBack() {

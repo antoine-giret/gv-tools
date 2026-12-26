@@ -18,6 +18,8 @@ import { isRecorderAvailable, useRecorder } from './use-recorder';
 export default function RecordPage() {
   return (
     <PrivatePage>
+      {/* The map takes the whole screen */}
+      <h1 className="sr-only">Enregistrer un trajet</h1>
       <Recorder />
     </PrivatePage>
   );
