@@ -142,3 +142,28 @@ select:not([size]) {
     clip-path: inset(0 100% 0 0);
   }
 }
+
+/* The launch screen of the Android app, until the user is known */
+.splash {
+  transition:
+    opacity 200ms,
+    visibility 200ms;
+}
+
+body:has([data-user-settled]) .splash {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* A light which rides along the profile of the logo */
+@keyframes splash-ride {
+  from {
+    opacity: 1;
+    stroke-dashoffset: 21;
+  }
+
+  to {
+    opacity: 1;
+    stroke-dashoffset: -101;
+  }
+}

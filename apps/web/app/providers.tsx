@@ -68,7 +68,7 @@ function UserProvider({
 
   if (userId && isError && !userData)
     return (
-      <main>
+      <main data-user-settled>
         <div className="flex flex-col items-center gap-3 p-6 text-center" role="alert">
           <p>
             Impossible de vérifier votre connexion. Vérifiez votre connexion internet et réessayez.
@@ -88,7 +88,13 @@ function UserProvider({
       </main>
     );
 
-  return <>{children}</>;
+  return (
+    <>
+      {/* Hides the launch screen of the Android app */}
+      {!userId || userData ? <span data-user-settled hidden /> : null}
+      {children}
+    </>
+  );
 }
 
 export function Providers({
