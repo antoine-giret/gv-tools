@@ -67,10 +67,10 @@ export default function DashboardLayout({
 
   return (
     <div className="flex flex-grow flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:flex-row">
-      <div className="hidden md:block w-64 shrink-0 border-r-1 border-line" />
+      <div className="hidden md:block w-64 shrink-0" />
       <nav
         aria-label="Navigation du tableau de bord"
-        className="fixed bottom-0 left-0 z-100 flex w-full border-t border-line bg-background pb-[env(safe-area-inset-bottom)] md:top-[calc(4rem+env(safe-area-inset-top))] md:bottom-[calc(4rem+env(safe-area-inset-bottom))] md:w-64 md:flex-col md:overflow-y-auto md:border-t-0 md:bg-transparent md:pt-3 md:pb-0 md:pr-[1px]"
+        className="fixed bottom-0 left-0 z-100 flex w-full border-t border-line bg-background pb-[env(safe-area-inset-bottom)] md:top-[calc(4rem+env(safe-area-inset-top))] md:w-64 md:flex-col md:overflow-y-auto md:border-t-0 md:border-r md:pt-3 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       >
         {(nativeApp ? [recordItem, ...navItems] : navItems).map(({ key, Icon, label, path }) => {
           const active = pathname === path || pathname.startsWith(`${path}/`);

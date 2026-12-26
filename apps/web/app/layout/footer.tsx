@@ -26,9 +26,10 @@ export function Footer() {
   if (pathname === '/dashboard/record') return null;
 
   return (
-    // On a phone, the navigation of the dashboard takes its place: the account page shows its content
+    // On a phone, the navigation of the dashboard takes its place: the account page shows its content.
+    // On a larger screen, it is next to the sidebar
     <footer
-      className={`h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted ${inDashboard ? 'max-md:hidden' : ''}`}
+      className={`h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted ${inDashboard ? 'max-md:hidden md:ml-64' : ''}`}
     >
       <span className="text-sm">© Giret {date.getFullYear()}</span>
       {/* The account page has the theme of signed-in users */}
