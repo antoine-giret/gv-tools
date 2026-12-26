@@ -1,16 +1,17 @@
 import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 import { useMemo, useState } from 'react';
 
-import { getWeekdays, TFmdConfig } from '../../../utils/fmd';
+import { getCommuteStatus, getWeekdays, type TCommuteStatus, TFmdConfig } from '../../../utils/fmd';
 import { weekDays, weekDaysMap } from '../../stats/types';
 
-import { Day, isValidated, statusStyles, TCommuteStatus, TDirection } from './day';
+import { Day, statusStyles, TDirection } from './day';
 import { AddOccurrenceDialog, OccurrencesDialog } from './occurrences-dialog';
 
 const legend: Array<{ status: TCommuteStatus; label: string }> = [
   { status: 'validated', label: 'Validé' },
   { status: 'manual', label: 'Ajouté manuellement' },
   { status: 'candidate', label: 'À valider' },
+  { status: 'refused', label: 'Refusé' },
   { status: 'missing', label: 'Non détecté' },
 ];
 
@@ -31,14 +32,12 @@ export function Calendar({
     key: string;
     status: TCommuteStatus;
   }>();
-  const validated = selected?.status === 'validated' || selected?.status === 'manual';
-  // Read from the map so the list follows the refetch after a change: the dialog closes
-  // once its last occurrence is deleted or added
-  const selectedOccurrences = selected
-    ? commuteToWorkOccurrencesMap?.[selected.key]?.[selected.direction].filter(
-        (occurrence) => isValidated(occurrence) === validated,
-      )
-    : undefined;
+  // Read from the map so the dialog follows the refetch after a change: it closes once the last
+  // occurrence with the status it was opened for is changed
+  const current =
+    selected &&
+    commuteToWorkOccurrencesMap?.[selected.key] &&
+    getCommuteStatus(commuteToWorkOccurrencesMap[selected.key]![selected.direction]);
   // Noon, like the period days, so the key is the local date
   const today = new Date();
   today.setHours(12, 0, 0, 0);
@@ -125,18 +124,15 @@ export function Calendar({
           onClose={() => setSelected(undefined)}
         />
       )}
-      {selected &&
-        selected.status !== 'missing' &&
-        selectedOccurrences &&
-        selectedOccurrences.length > 0 && (
-          <OccurrencesDialog
-            commutesToWork={commutesToWork}
-            date={selected.date}
-            direction={selected.direction}
-            occurrences={selectedOccurrences}
-            onClose={() => setSelected(undefined)}
-          />
-        )}
+      {selected && selected.status !== 'missing' && current?.status === selected.status && (
+        <OccurrencesDialog
+          commutesToWork={commutesToWork}
+          date={selected.date}
+          direction={selected.direction}
+          occurrences={current.occurrences}
+          onClose={() => setSelected(undefined)}
+        />
+      )}
     </div>
   );
 }

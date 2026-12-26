@@ -2,6 +2,7 @@ import type {
   TCommuteToWork,
   TCommuteToWorkOccurence,
   TCommuteToWorkOccurencesMap,
+  TPeriod,
 } from '@repo/models';
 
 export const fmdConfigTypes = ['fixed', 'perKm', 'perDay'] as const;
@@ -70,6 +71,58 @@ export const getWeekdays = (configs: TFmdConfig[] | undefined, key: string) =>
 // At most one per day and direction: the first one, as several traces or commutes may match
 export const getValidatedOccurrence = (occurrences: TCommuteToWorkOccurence[]) =>
   occurrences.find(({ status }) => status === 'validated');
+
+export type TCommuteStatus = 'validated' | 'manual' | 'candidate' | 'refused' | 'missing';
+
+// The occurrences that give a day and direction its status, and this status. A suggestion left
+// to check comes before the refused ones
+export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): {
+  occurrences: TCommuteToWorkOccurence[];
+  status: TCommuteStatus;
+} {
+  for (const status of ['validated', 'potential', 'refused'] as const) {
+    const matching = occurrences.filter((occurrence) => occurrence.status === status);
+    if (matching.length === 0) continue;
+    if (status === 'validated' && matching.every(({ userTraceId }) => !userTraceId))
+      return { occurrences: matching, status: 'manual' };
+
+    return { occurrences: matching, status: status === 'potential' ? 'candidate' : status };
+  }
+
+  return { occurrences: [], status: 'missing' };
+}
+
+// Same days and same status as the calendar: holidays are not taken out
+export function getPeriodSummary(
+  period: TPeriod,
+  occurrencesMap: TCommuteToWorkOccurencesMap,
+  configs: TFmdConfig[] | undefined,
+) {
+  let workingDays = 0;
+  let validated = 0;
+  const candidates: Array<{
+    date: Date;
+    direction: TCommuteToWorkOccurence['direction'];
+    occurrences: TCommuteToWorkOccurence[];
+  }> = [];
+  const day = new Date(period.startDate);
+
+  while (day.getTime() <= period.endDate.getTime()) {
+    const key = toDayKey(day);
+    if (getWeekdays(configs, key).includes(day.getDay())) {
+      ++workingDays;
+      for (const direction of ['homeToWork', 'workToHome'] as const) {
+        const { occurrences, status } = getCommuteStatus(occurrencesMap[key]?.[direction] ?? []);
+        if (status === 'validated') ++validated;
+        if (status === 'candidate')
+          candidates.push({ date: new Date(day), direction, occurrences });
+      }
+    }
+    day.setDate(day.getDate() + 1);
+  }
+
+  return { workingDays, validated, candidates };
+}
 
 function addYears(key: string, years: number) {
   const date = fromDayKey(key);

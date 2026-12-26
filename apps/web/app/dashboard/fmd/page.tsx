@@ -61,6 +61,7 @@ export default function FMDPage() {
           <PeriodSelector period={period} periodTypes={['month']} setPeriod={setPeriod} />
         </div>
         <FMDHero
+          commutesToWork={commutesToWork}
           configs={fmdConfigs}
           occurrencesMap={commuteToWorkOccurrencesMap}
           period={period}

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { getCompensation, getCycle, getWeekdays, parseFmdConfig } from '../app/utils/fmd.ts';
+import {
+  getCommuteStatus,
+  getCompensation,
+  getCycle,
+  getPeriodSummary,
+  getWeekdays,
+  parseFmdConfig,
+} from '../app/utils/fmd.ts';
 
 const commutesToWork = [{ id: 1, homeToWorkDistance: 10000, workToHomeDistance: 12000 }];
 
@@ -76,4 +83,34 @@ test('rejects invalid configs and drops the cap of a fixed one', () => {
   assert.equal(parseFmdConfig({ ...config(), weekdays: [] }), null);
   assert.equal(parseFmdConfig({ ...config(), amount: -1 }), null);
   assert.equal(parseFmdConfig({ ...config(), type: 'fixed', annualCap: 800 }).annualCap, null);
+});
+
+test('a refused trip is left to validate only when another suggestion remains', () => {
+  const [validated, potential, refused] = ['validated', 'potential', 'refused'].map((status) => ({
+    ...occurrence('homeToWork', status),
+    userTraceId: 1,
+  }));
+  const status = (...occurrences) => getCommuteStatus(occurrences).status;
+
+  assert.equal(status(), 'missing');
+  assert.equal(status(refused), 'refused');
+  assert.deepEqual(getCommuteStatus([refused, potential]), {
+    occurrences: [potential],
+    status: 'candidate',
+  });
+  assert.equal(status(refused, potential, validated), 'validated');
+  assert.equal(status({ ...validated, userTraceId: null }), 'manual');
+
+  // A Monday, then a Saturday that does not count
+  const slots = { homeToWork: [potential], workToHome: [refused] };
+  const { candidates, workingDays } = getPeriodSummary(
+    { type: 'month', startDate: new Date(2026, 0, 1, 12), endDate: new Date(2026, 0, 31, 12) },
+    { '2026-01-05': slots, '2026-01-10': slots },
+    undefined,
+  );
+  assert.equal(workingDays, 22);
+  assert.deepEqual(
+    candidates.map(({ direction }) => direction),
+    ['homeToWork'],
+  );
 });

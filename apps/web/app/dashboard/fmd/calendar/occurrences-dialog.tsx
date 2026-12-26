@@ -1,4 +1,4 @@
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
 import { useContext, useEffect, useRef, useState } from 'react';
 
@@ -12,7 +12,7 @@ import {
 } from '../../../hooks/queries/use-commutes-to-work';
 import { statsMap } from '../../stats/types';
 
-import { isValidated, TDirection } from './day';
+import { TDirection } from './day';
 import { TraceMap } from './trace-map';
 
 const dayFormat = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -25,12 +25,15 @@ export function OccurrencesDialog({
   direction,
   occurrences,
   onClose,
+  remaining,
 }: {
   commutesToWork: TCommuteToWork[] | undefined;
   date: Date;
   direction: TDirection;
   occurrences: TCommuteToWorkOccurence[];
   onClose: () => void;
+  // Set when going through the suggestions one after another
+  remaining?: number;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -48,6 +51,11 @@ export function OccurrencesDialog({
         <h2 className="font-display text-xl font-semibold" id="occurrences-dialog-title">
           {direction === 'homeToWork' ? 'Aller' : 'Retour'} du {dayFormat.format(date)}
         </h2>
+        {remaining !== undefined && (
+          <p className="text-sm text-muted" role="status">
+            {remaining > 1 ? `${remaining} trajets restent` : '1 trajet reste'} à valider.
+          </p>
+        )}
         {occurrences.map((occurrence) => {
           const index = commutesToWork?.findIndex(({ id }) => id === occurrence.commuteToWorkId);
 
@@ -65,9 +73,18 @@ export function OccurrencesDialog({
             />
           );
         })}
-        <div className="flex items-center justify-between gap-3">
-          {occurrences.length === 1 ? <ActionButton occurrence={occurrences[0]} /> : <span />}
-          <Button label="Fermer" onClick={() => dialogRef.current?.close()} variant="text" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {occurrences.length === 1 && (
+            <Actions key={occurrences[0]!.id} occurrence={occurrences[0]!} />
+          )}
+          <div className="ml-auto">
+            <Button
+              label="Fermer"
+              onClick={() => dialogRef.current?.close()}
+              size="sm"
+              variant="text"
+            />
+          </div>
         </div>
       </div>
     </dialog>
@@ -198,7 +215,7 @@ function Occurrence({
           <TraceMap geometry={trace.geometry} />
         </>
       )}
-      {withActionButton && <ActionButton occurrence={occurrence} />}
+      {withActionButton && <Actions occurrence={occurrence} />}
     </div>
   );
 }
@@ -211,42 +228,59 @@ function formatTimes(start: string | null, end: string | null) {
   return null;
 }
 
-// Validated trips can be deleted, suggestions added
-function ActionButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
-  return isValidated(occurrence) ? (
-    <DeleteButton occurrence={occurrence} />
+// Validated trips can be removed, suggestions validated or refused, refused ones validated
+function Actions({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
+  return occurrence.status === 'validated' ? (
+    <RemoveButton occurrence={occurrence} />
   ) : (
-    <AddButton occurrence={occurrence} />
+    <SuggestionButtons occurrence={occurrence} />
   );
 }
 
-function AddButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
+function SuggestionButtons({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
   const { signedInUser } = useContext(UserContext);
-  const { mutate: add, isPending, isError } = useAddOccurrence(signedInUser);
+  const add = useAddOccurrence(signedInUser);
+  const refuse = useDisableOccurrence(signedInUser);
+  const pending = add.isPending || refuse.isPending;
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button
-        className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
-        disabled={isPending}
-        onClick={() => add(occurrence)}
-        type="button"
-      >
-        <PlusIcon aria-hidden="true" className="size-4" />
-        Ajouter le trajet
-      </button>
-      {isError && (
+      <div className="flex flex-wrap gap-1">
+        <button
+          className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-accent outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+          disabled={pending}
+          onClick={() => add.mutate(occurrence)}
+          type="button"
+        >
+          <CheckIcon aria-hidden="true" className="size-4" />
+          Valider le trajet
+        </button>
+        {occurrence.status === 'potential' && (
+          <button
+            className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted"
+            disabled={pending}
+            onClick={() => refuse.mutate(occurrence)}
+            type="button"
+          >
+            <XIcon aria-hidden="true" className="size-4" />
+            Refuser
+          </button>
+        )}
+      </div>
+      {(add.isError || refuse.isError) && (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-          L'ajout a échoué.
+          Le trajet n'a pas pu être modifié.
         </p>
       )}
     </div>
   );
 }
 
-function DeleteButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
+function RemoveButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
   const { signedInUser } = useContext(UserContext);
   const { mutate: disable, isPending, isError } = useDisableOccurrence(signedInUser);
+  // One added manually is deleted, a detected one is refused and its trace kept
+  const manual = !occurrence.userTraceId;
 
   return (
     <div className="flex flex-col items-start gap-1">
@@ -254,17 +288,27 @@ function DeleteButton({ occurrence }: { occurrence: TCommuteToWorkOccurence }) {
         className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 font-semibold text-red-700 outline-offset-2 outline-red-700 hover:bg-subtle focus-visible:outline-2 disabled:pointer-events-none disabled:text-muted dark:text-red-300 dark:outline-red-300"
         disabled={isPending}
         onClick={() => {
-          if (window.confirm('Supprimer ce trajet du forfait mobilités durables ?'))
+          if (
+            window.confirm(
+              manual
+                ? 'Supprimer ce trajet du forfait mobilités durables ?'
+                : 'Retirer ce trajet du forfait mobilités durables ? La trace est conservée.',
+            )
+          )
             disable(occurrence);
         }}
         type="button"
       >
-        <TrashIcon aria-hidden="true" className="size-4" />
-        Supprimer le trajet
+        {manual ? (
+          <TrashIcon aria-hidden="true" className="size-4" />
+        ) : (
+          <XIcon aria-hidden="true" className="size-4" />
+        )}
+        {manual ? 'Supprimer le trajet' : 'Retirer du forfait'}
       </button>
       {isError && (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-          La suppression a échoué.
+          {manual ? 'La suppression a échoué.' : "Le trajet n'a pas pu être retiré."}
         </p>
       )}
     </div>

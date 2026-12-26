@@ -110,7 +110,8 @@ After each sync, the new or changed traces are matched with every enabled commut
 
 "Near" means within 300 m. Loops from work to work are ignored. Only validated
 occurrences count for the FMD, at most one per day and direction. A refused
-occurrence is kept so that it is not detected again. An occurrence without a trace
+occurrence is kept so that it is not detected again, and can still be validated from
+the calendar. An occurrence without a trace
 was added manually.
 
 ## Heatmap

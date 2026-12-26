@@ -1,24 +1,10 @@
-import { CheckIcon, PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react/ssr';
+import { CheckIcon, PencilSimpleIcon, PlusIcon, XIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWorkOccurence } from '@repo/models';
 
 import { Skeleton, Tooltip } from '../../../components';
+import { getCommuteStatus, type TCommuteStatus } from '../../../utils/fmd';
 
 export type TDirection = TCommuteToWorkOccurence['direction'];
-
-export type TCommuteStatus = 'validated' | 'manual' | 'candidate' | 'missing';
-
-export function isValidated({ status }: TCommuteToWorkOccurence) {
-  return status === 'validated';
-}
-
-// Potential and refused occurrences are both suggestions the user can add
-export function getCommuteStatus(occurrences: TCommuteToWorkOccurence[]): TCommuteStatus {
-  const validated = occurrences.filter(isValidated);
-  if (validated.length > 0)
-    return validated.every(({ userTraceId }) => !userTraceId) ? 'manual' : 'validated';
-
-  return occurrences.length > 0 ? 'candidate' : 'missing';
-}
 
 // The states differ by shape (fill, dashes, outline) and not by color alone
 export const statusStyles: {
@@ -27,6 +13,7 @@ export const statusStyles: {
   validated: { className: 'bg-accent-fill text-[#17211c]', Icon: CheckIcon },
   manual: { className: 'bg-accent-fill text-[#17211c]', Icon: PencilSimpleIcon },
   candidate: { className: 'border-2 border-dashed border-accent text-accent', Icon: null },
+  refused: { className: 'border border-line text-muted', Icon: XIcon },
   missing: { className: 'border border-line text-muted', Icon: PlusIcon },
 };
 
@@ -56,7 +43,7 @@ export function Day({
             onSelect={(status) => onSelect('homeToWork', status)}
             status={
               commuteToWorkOccurrencesMap &&
-              getCommuteStatus(commuteToWorkOccurrencesMap.homeToWork)
+              getCommuteStatus(commuteToWorkOccurrencesMap.homeToWork).status
             }
           />
           <CommuteButton
@@ -65,7 +52,7 @@ export function Day({
             onSelect={(status) => onSelect('workToHome', status)}
             status={
               commuteToWorkOccurrencesMap &&
-              getCommuteStatus(commuteToWorkOccurrencesMap.workToHome)
+              getCommuteStatus(commuteToWorkOccurrencesMap.workToHome).status
             }
           />
         </>
@@ -78,6 +65,7 @@ const labels: { [key in TCommuteStatus]: (direction: 'aller' | 'retour') => stri
   validated: () => 'Voir le trajet',
   manual: () => 'Voir le trajet ajouté manuellement',
   candidate: () => 'Voir la suggestion',
+  refused: () => 'Voir le trajet refusé',
   missing: (direction) => `Ajouter ${direction === 'aller' ? "l'aller" : 'le retour'} manuellement`,
 };
 

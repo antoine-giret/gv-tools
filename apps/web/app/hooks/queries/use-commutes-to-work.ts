@@ -174,7 +174,7 @@ function useSetOccurrenceEnabled(user: TUser | null | undefined, enabled: boolea
 export const useDisableOccurrence = (user: TUser | null | undefined) =>
   useSetOccurrenceEnabled(user, false);
 
-// Turns a suggestion into a validated commute
+// Turns a suggestion, or a refused one, into a validated commute
 export const useAddOccurrence = (user: TUser | null | undefined) =>
   useSetOccurrenceEnabled(user, true);
 
