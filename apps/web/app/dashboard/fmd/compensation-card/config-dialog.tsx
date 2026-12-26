@@ -70,7 +70,7 @@ export function ConfigDialog({
         }}
       >
         <h2 className="font-display text-xl font-semibold" id="config-dialog-title">
-          {config ? 'Modifier la config' : 'Ajouter une config'}
+          {config ? 'Modifier la règle' : 'Ajouter une règle'}
         </h2>
         <Select
           id="fmd-type"
@@ -118,7 +118,7 @@ export function ConfigDialog({
           />
         </div>
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">Jours de vélotaf</legend>
+          <legend className="mb-1.5 text-sm font-medium">Jours travaillés</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {weekDays.map((day) => (
               <label
@@ -146,8 +146,8 @@ export function ConfigDialog({
         {error && (
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">
             {error instanceof ApiError && error.status === 409
-              ? 'Cette période chevauche une autre config.'
-              : "La config n'a pas pu être enregistrée."}
+              ? 'Cette période chevauche une autre règle.'
+              : "La règle n'a pas pu être enregistrée."}
           </p>
         )}
         <div className="flex justify-end gap-2">

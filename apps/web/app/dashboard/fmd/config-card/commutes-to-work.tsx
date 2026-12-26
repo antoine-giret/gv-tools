@@ -2,7 +2,6 @@ import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
   BriefcaseIcon,
-  GearSixIcon,
   HouseIcon,
   PencilSimpleIcon,
   TrashIcon,
@@ -45,13 +44,12 @@ export function CommutesToWork({
   const renderCommute = (commute: TCommuteToWork) => {
     const title =
       commutesToWork.length > 1
-        ? `Trajet vélotaf ${commutesToWork.indexOf(commute) + 1}`
-        : 'Trajet vélotaf';
+        ? `Trajet domicile-travail ${commutesToWork.indexOf(commute) + 1}`
+        : 'Trajet domicile-travail';
 
     return (
       <CommuteToWork commuteToWork={commute} key={commute.id} title={title}>
         <Menu
-          Icon={GearSixIcon}
           items={[
             { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setEditing(commute) },
             commute.endDate
@@ -89,7 +87,7 @@ export function CommutesToWork({
       <div className="flex flex-col gap-3">
         {commutesToWork.length === 0 && (
           <p className="text-muted">
-            Ajoutez votre trajet domicile-travail pour compter vos jours de vélotaf.
+            Ajoutez votre trajet domicile-travail pour suivre vos allers et retours à vélo.
           </p>
         )}
         {commutesToWork.filter(({ endDate }) => !endDate).map(renderCommute)}

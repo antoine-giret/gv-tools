@@ -1,12 +1,13 @@
 'use client';
 
 import type { Icon as TIcon } from '@phosphor-icons/react';
+import { DotsThreeIcon } from '@phosphor-icons/react/ssr';
 import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 type TMenuItem = { danger?: boolean; Icon: TIcon; label: string; onClick: () => void };
 
 // An icon button opening a list of actions, keyboard included (WAI-ARIA menu button)
-export function Menu({ Icon, items, label }: { Icon: TIcon; items: TMenuItem[]; label: string }) {
+export function Menu({ items, label }: { items: TMenuItem[]; label: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -61,7 +62,7 @@ export function Menu({ Icon, items, label }: { Icon: TIcon; items: TMenuItem[]; 
         ref={buttonRef}
         type="button"
       >
-        <Icon className="size-4 text-foreground" />
+        <DotsThreeIcon className="size-5 text-foreground" weight="bold" />
       </button>
       {open && (
         <ul

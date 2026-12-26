@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  ArrowLeftIcon,
-  GearSixIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@phosphor-icons/react/ssr';
+import { ArrowLeftIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useMemo, useRef, useState } from 'react';
 
@@ -51,7 +45,6 @@ export default function TripPage() {
         </div>
         {trip && (
           <Menu
-            Icon={GearSixIcon}
             items={[
               { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
               {

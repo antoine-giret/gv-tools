@@ -67,7 +67,7 @@ export function OccurrencesDialog({
               occurrence={occurrence}
               title={
                 commutesToWork && commutesToWork.length > 1 && index !== undefined && index > -1
-                  ? `Trajet vélotaf ${index + 1}`
+                  ? `Trajet domicile-travail ${index + 1}`
                   : undefined
               }
               // With several trips, the action bar cannot tell which one to act on
@@ -140,12 +140,12 @@ export function AddOccurrenceDialog({
         {commutesToWork.length > 1 && commuteToWorkId !== undefined && (
           <Select
             id="add-occurrence-commute-to-work"
-            label="Trajet vélotaf"
+            label="Trajet domicile-travail"
             // The select hands back strings whatever the option type
             onChange={(id) => setCommuteToWorkId(Number(id))}
             options={commutesToWork.map(({ id }, index) => ({
               value: id,
-              label: `Trajet vélotaf ${index + 1}`,
+              label: `Trajet domicile-travail ${index + 1}`,
             }))}
             value={commuteToWorkId}
           />
@@ -169,7 +169,7 @@ export function AddOccurrenceDialog({
             type="button"
           >
             <PlusIcon aria-hidden="true" className="size-4" />
-            Ajouter le trajet
+            Ajouter
           </button>
           <Button label="Annuler" onClick={() => dialogRef.current?.close()} variant="text" />
         </div>

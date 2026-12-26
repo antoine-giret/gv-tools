@@ -51,7 +51,7 @@ export function AddressFields({
   const renamed = !!savedValue && !moved && savedValue.title !== value.title;
   const others = commutesToWork.flatMap((commute, index) =>
     commute.id !== editedId && saved && commute[type].properties.id === value.id
-      ? [`Trajet vélotaf ${index + 1}`]
+      ? [`Trajet domicile-travail ${index + 1}`]
       : [],
   );
 

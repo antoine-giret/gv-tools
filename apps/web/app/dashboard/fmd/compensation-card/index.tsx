@@ -1,4 +1,4 @@
-import { GearSixIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TCommuteToWork, TCommuteToWorkOccurencesMap, TPeriod } from '@repo/models';
 import { useContext, useState } from 'react';
 
@@ -59,7 +59,7 @@ export function CompensationCard({
       monthLabel={monthFormat.format(period.startDate)}
       occurrencesMap={cyclesOccurrencesMap}
       onDelete={() => {
-        if (confirm('Supprimer cette config ?')) deleteConfig(config.id);
+        if (confirm('Supprimer cette règle ?')) deleteConfig(config.id);
       }}
       onEdit={() => setEditing(config)}
     />
@@ -72,7 +72,7 @@ export function CompensationCard({
           Indemnité
         </h2>
         <Button
-          aria-label="Ajouter une config FMD"
+          aria-label="Ajouter une règle"
           Icon={PlusIcon}
           label="Ajouter"
           onClick={() => setEditing('new')}
@@ -85,7 +85,7 @@ export function CompensationCard({
         <div className="flex flex-col gap-3">
           {configs.length === 0 && (
             <p className="text-muted">
-              Ajoutez la config FMD de votre employeur pour calculer votre indemnité.
+              Ajoutez la règle de votre employeur pour calculer votre indemnité.
             </p>
           )}
           {visible?.map(renderConfig)}
@@ -97,8 +97,8 @@ export function CompensationCard({
               type="button"
             >
               {showPast
-                ? 'Masquer les anciennes configs'
-                : `Voir les anciennes configs (${past.length})`}
+                ? 'Masquer les anciennes règles'
+                : `Voir les anciennes règles (${past.length})`}
             </button>
           )}
           {showPast && past.map(renderConfig)}
@@ -150,12 +150,11 @@ function ConfigItem({
             {(type === 'fixed' ? euros : rate).format(amount)}&nbsp;/&nbsp;{units[type]}
           </h3>
           <Menu
-            Icon={GearSixIcon}
             items={[
               { Icon: PencilSimpleIcon, label: 'Modifier', onClick: onEdit },
               { danger: true, Icon: TrashIcon, label: 'Supprimer', onClick: onDelete },
             ]}
-            label="Actions de la config"
+            label="Actions de la règle"
           />
         </div>
         <ul className="flex flex-col gap-0.5 text-sm text-muted">

@@ -1,10 +1,4 @@
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  GearSixIcon,
-  PencilSimpleIcon,
-  TrashIcon,
-} from '@phosphor-icons/react/ssr';
+import { ArrowDownIcon, ArrowUpIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 
 import { Menu } from '../../../components';
 import { getSummary, type TStage } from '../../../utils/trips';
@@ -64,7 +58,6 @@ export function StageCard({
           )}
         </h3>
         <Menu
-          Icon={GearSixIcon}
           items={[
             { Icon: PencilSimpleIcon, label: 'Modifier', onClick: onEdit },
             ...(number > 1
