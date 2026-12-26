@@ -3,14 +3,21 @@
 import { CheckCircleIcon, SignOutIcon } from '@phosphor-icons/react/ssr';
 import { TUser } from '@repo/models';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTheme } from 'next-themes';
 import { useContext, useState } from 'react';
 
-import { Button, Card } from '../../components';
+import { Button, Card, Select } from '../../components';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { fetchApi } from '../../utils/fetch-api';
 
 import { Profile } from './profile';
+
+const themeOptions = [
+  { value: 'system', label: "Comme l'appareil" },
+  { value: 'light', label: 'Clair' },
+  { value: 'dark', label: 'Sombre' },
+];
 
 const errorMessages: Record<string, string> = {
   already_linked: 'Ce compte est déjà lié à un autre utilisateur.',
@@ -52,6 +59,7 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
               </div>
             </Card>
           </section>
+          <Appearance />
           <div className="flex">
             <Button
               Icon={SignOutIcon}
@@ -60,9 +68,37 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
               variant="outlined"
             />
           </div>
+          <p className="text-center text-sm text-muted md:hidden">
+            © Giret {new Date().getFullYear()}
+          </p>
         </div>
       )}
     </PrivatePage>
+  );
+}
+
+// On a phone only, the footer has it on a larger screen. Rendered once the user is known, so in
+// the browser: the stored theme can be read
+function Appearance() {
+  const { theme = 'system', setTheme } = useTheme();
+
+  return (
+    <section aria-labelledby="appearance-title" className="flex flex-col gap-3 md:hidden">
+      <h2 className="font-display text-2xl font-semibold" id="appearance-title">
+        Apparence
+      </h2>
+      <Card>
+        <div className="p-6">
+          <Select
+            id="theme"
+            label="Thème"
+            onChange={setTheme}
+            options={themeOptions}
+            value={theme}
+          />
+        </div>
+      </Card>
+    </section>
   );
 }
 

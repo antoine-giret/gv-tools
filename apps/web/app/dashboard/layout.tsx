@@ -46,39 +46,46 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const nativeApp = useIsNativeApp();
 
-  // A trace or trip page shows its own header instead of the navigation
-  if (/^\/dashboard\/(traces|trips)\/[^/]+$/.test(pathname))
-    return <div className="flex min-w-0 grow flex-col">{children}</div>;
+  // Without padding: the map of the recorder, and the header of a trace or trip page
+  const fullWidth =
+    pathname === recordItem.path || /^\/dashboard\/(traces|trips)\/[^/]+$/.test(pathname);
 
   return (
-    <div className="flex flex-grow flex-col md:flex-row">
+    <div className="flex flex-grow flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:flex-row">
       <div className="hidden md:block w-64 shrink-0 border-r-1 border-line" />
-      <div className="block md:hidden h-[50px] shrink-0" />
       <nav
         aria-label="Navigation du tableau de bord"
-        className="fixed top-[calc(4rem+env(safe-area-inset-top))] left-0 z-100 flex w-full overflow-x-auto border-b-1 border-line bg-background md:w-64 md:flex-col md:overflow-visible md:border-b-0 md:bg-transparent md:py-3 md:pr-[1px]"
+        className="fixed bottom-0 left-0 z-100 flex w-full border-t border-line bg-background pb-[env(safe-area-inset-bottom)] md:top-[calc(4rem+env(safe-area-inset-top))] md:bottom-auto md:w-64 md:flex-col md:border-t-0 md:bg-transparent md:py-3 md:pr-[1px]"
       >
         {(nativeApp ? [recordItem, ...navItems] : navItems).map(({ key, Icon, label, path }) => {
-          const active = pathname === path;
+          const active = pathname === path || pathname.startsWith(`${path}/`);
 
           return (
             <Link
               aria-current={active ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-3 border-b-2 px-6 py-3 md:w-full md:border-b-0 ${
+              className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 -outline-offset-2 outline-accent focus-visible:outline-2 md:h-auto md:w-full md:flex-none md:flex-row md:justify-start md:gap-3 md:px-6 md:py-3 ${
                 active
-                  ? 'border-accent font-semibold text-accent'
-                  : 'border-transparent text-muted hover:bg-subtle hover:text-foreground'
+                  ? 'font-semibold text-accent'
+                  : 'font-medium text-muted hover:bg-subtle hover:text-foreground md:font-normal'
               }`}
               href={path}
               key={key}
             >
-              <Icon aria-hidden="true" className="size-4" />
-              <span className="text-md">{label}</span>
+              <Icon
+                aria-hidden="true"
+                className={`size-6 md:hidden ${key === recordItem.key ? 'text-accent' : ''}`}
+                weight={active ? 'fill' : 'regular'}
+              />
+              <Icon aria-hidden="true" className="hidden size-4 md:block" />
+              {/* The condensed font fits six labels on the smallest phones */}
+              <span className="font-display text-[13px] leading-4 md:font-sans md:text-base md:leading-6">
+                {label}
+              </span>
             </Link>
           );
         })}
       </nav>
-      <div className={`grow flex flex-col min-w-0 ${pathname === recordItem.path ? '' : 'p-6'}`}>
+      <div className={`grow flex flex-col min-w-0 ${fullWidth ? '' : 'p-6'}`}>
         {tracesPaths.includes(pathname) ? <TracesContent>{children}</TracesContent> : children}
       </div>
     </div>

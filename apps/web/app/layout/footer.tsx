@@ -24,7 +24,10 @@ export function Footer() {
   if (pathname === '/dashboard/record') return null;
 
   return (
-    <div className="h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted">
+    // On a phone, the navigation of the dashboard takes its place: the account page shows its content
+    <div
+      className={`h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] shrink-0 px-6 flex items-center justify-center gap-3 text-muted ${pathname.startsWith('/dashboard') ? 'max-md:hidden' : ''}`}
+    >
       <span className="text-sm">© Giret {date.getFullYear()}</span>
       {mounted && (
         <>
