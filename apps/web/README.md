@@ -111,13 +111,6 @@ On Vercel, set `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS
   the branch and sets `DATABASE_URL`, but not these. Without them, images cannot be loaded or saved
   there.
 
-The images saved before the object storage are read from the database until they are copied, once the
-new version is deployed. The script can be run again, and only copies the missing ones:
-
-```bash
-node --env-file=.env.local --experimental-strip-types scripts/copy-images-to-storage.mjs
-```
-
 ## Commutes
 
 The home and work addresses, the commutes and their occurrences are imported from
