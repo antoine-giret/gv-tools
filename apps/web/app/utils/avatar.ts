@@ -1,4 +1,5 @@
 import { getLegacyProfilePictures, replaceLegacyProfilePicture, type TImage } from './db';
+import { replaceImage, storeImage } from './storage';
 
 export const IMAGE_TYPES = ['image/webp', 'image/png', 'image/jpeg'];
 export const AVATAR_MAX_BYTES = 200 * 1024;
@@ -14,7 +15,7 @@ function sourceUrl(url: string) {
 }
 
 // The provider picture, copied once: null when it cannot be stored as is
-export async function downloadAvatar(url: string | null): Promise<TImage | null> {
+async function downloadAvatar(url: string | null): Promise<TImage | null> {
   if (!url) return null;
 
   try {
@@ -30,8 +31,23 @@ export async function downloadAvatar(url: string | null): Promise<TImage | null>
   }
 }
 
+// For a new account, which is created without an avatar rather than not at all
+export async function copyAvatar(url: string | null) {
+  const image = await downloadAvatar(url);
+
+  return (
+    image &&
+    storeImage('avatars', image).catch((err) => {
+      console.error('Storing the avatar failed', err);
+      return null;
+    })
+  );
+}
+
 // Accounts created before avatars were stored: their provider picture is copied once
 export async function storeLegacyAvatars() {
   for (const { id, profilePicture } of await getLegacyProfilePictures())
-    await replaceLegacyProfilePicture(id, profilePicture, await downloadAvatar(profilePicture));
+    await replaceImage('avatars', await downloadAvatar(profilePicture), (stored) =>
+      replaceLegacyProfilePicture(id, profilePicture, stored),
+    );
 }

@@ -40,3 +40,5 @@ next-env.d.ts
 *.db
 *.db-*
 backups/
+.neon
+.env.local

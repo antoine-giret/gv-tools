@@ -364,13 +364,13 @@ test('the photo of a bike is only read and changed by its user', options, async 
   await db.addBike(userId, bike);
   const [{ id: bikeId, photoVersion }] = await db.getBikes(userId);
   const other = await db.createUser('other', null);
-  const photo = { data: Buffer.from('photo'), type: 'image/webp' };
+  const photo = { key: 'bikes/photo', type: 'image/webp' };
   assert.equal(photoVersion, null);
 
-  assert.equal(await db.setBikePhoto(other, bikeId, photo), false);
-  assert.equal(await db.setBikePhoto(userId, bikeId, photo), true);
+  assert.equal(await db.setBikePhoto(other, bikeId, photo), undefined);
+  assert.deepEqual(await db.setBikePhoto(userId, bikeId, photo), { previousKey: null });
   assert.equal((await db.getBikes(userId))[0].photoVersion, 1);
-  assert.deepEqual(await db.getBikePhoto(userId, bikeId), photo);
+  assert.deepEqual(await db.getBikePhoto(userId, bikeId), { ...photo, data: null });
   assert.equal(await db.getBikePhoto(other, bikeId), undefined);
 
   await db.setBikePhoto(userId, bikeId, null);

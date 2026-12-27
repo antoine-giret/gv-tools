@@ -254,6 +254,9 @@ const MIGRATIONS: string[] = [
      note TEXT NOT NULL
    );
    CREATE INDEX bike_maintenances_bike ON bike_maintenances ("bikeId");`,
+  // The images move to the object storage. The BYTEA columns are dropped once all are copied
+  `ALTER TABLE users ADD COLUMN "avatarKey" TEXT;
+   ALTER TABLE bikes ADD COLUMN "photoKey" TEXT;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -377,7 +380,8 @@ export type TUserRow = {
 };
 
 const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
-  users.username, users.avatar IS NOT NULL AS "hasAvatar", users."avatarVersion", users."createdAt",
+  users.username, (users."avatarKey" IS NOT NULL OR users.avatar IS NOT NULL) AS "hasAvatar",
+  users."avatarVersion", users."createdAt",
   (SELECT MIN("startedAt") FROM traces
    WHERE traces."userId" = users.id AND traces."deletedAt" IS NULL) AS "firstTraceAt",
   EXISTS (SELECT 1 FROM connections WHERE connections."userId" = users.id) AS "geoveloLinked"`;
@@ -412,13 +416,15 @@ export async function findUserByEmail(provider: TProvider, email: string) {
 }
 
 export type TImage = { data: Buffer; type: string };
+// Its key in the object storage
+export type TStoredImage = { key: string; type: string };
 
 // The profile is only set here: neither later sign-ins nor linked providers change it
-export async function createUser(username: string | null, avatar: TImage | null) {
+export async function createUser(username: string | null, avatar: TStoredImage | null) {
   const { rows } = await query<{ id: string }>(
-    `INSERT INTO users ("createdAt", username, avatar, "avatarType")
+    `INSERT INTO users ("createdAt", username, "avatarKey", "avatarType")
      VALUES ($1, $2, $3, $4) RETURNING id::text`,
-    [new Date().toISOString(), username, avatar?.data ?? null, avatar?.type ?? null],
+    [new Date().toISOString(), username, avatar?.key ?? null, avatar?.type ?? null],
   );
 
   return (rows[0] as { id: string }).id;
@@ -451,19 +457,29 @@ export async function setUsername(userId: string, username: string) {
   await query('UPDATE users SET username = $2 WHERE id = $1', [userId, username]);
 }
 
-// The version changes the avatar URL, so browsers can cache each one for good
-export async function setAvatar(userId: string, avatar: TImage | null) {
-  await query(
-    `UPDATE users SET avatar = $2, "avatarType" = $3, "avatarVersion" = "avatarVersion" + 1,
-       "profilePicture" = NULL
-     WHERE id = $1`,
-    [userId, avatar?.data ?? null, avatar?.type ?? null],
+// The version changes the avatar URL, so browsers can cache each one for good. Returns the key of
+// the previous avatar, whose file must be deleted
+export async function setAvatar(userId: string, avatar: TStoredImage | null) {
+  const { rows } = await query<{ previousKey: string | null }>(
+    `WITH previous AS (SELECT id, "avatarKey" FROM users WHERE id = $1 FOR UPDATE)
+     UPDATE users SET avatar = NULL, "avatarKey" = $2, "avatarType" = $3,
+       "avatarVersion" = "avatarVersion" + 1, "profilePicture" = NULL
+     FROM previous WHERE users.id = previous.id
+     RETURNING previous."avatarKey" AS "previousKey"`,
+    [userId, avatar?.key ?? null, avatar?.type ?? null],
   );
+
+  return rows[0];
 }
 
+// Without a key, the image is still in the database
+type TImageRow = { key: string | null; data: Buffer | null; type: string };
+
 export async function getAvatar(userId: string) {
-  const { rows } = await query<{ avatar: Buffer; avatarType: string }>(
-    'SELECT avatar, "avatarType" FROM users WHERE id = $1 AND avatar IS NOT NULL',
+  const { rows } = await query<TImageRow>(
+    `SELECT "avatarKey" AS key, CASE WHEN "avatarKey" IS NULL THEN avatar END AS data,
+       "avatarType" AS type
+     FROM users WHERE id = $1 AND ("avatarKey" IS NOT NULL OR avatar IS NOT NULL)`,
     [userId],
   );
 
@@ -482,20 +498,27 @@ export async function getLegacyProfilePictures() {
 export async function replaceLegacyProfilePicture(
   userId: string,
   profilePicture: string,
-  avatar: TImage | null,
+  avatar: TStoredImage | null,
 ) {
-  await query(
-    `UPDATE users SET avatar = $3, "avatarType" = $4, "avatarVersion" = "avatarVersion" + 1,
-       "profilePicture" = NULL
-     WHERE id = $1 AND "profilePicture" = $2`,
-    [userId, profilePicture, avatar?.data ?? null, avatar?.type ?? null],
+  const { rows } = await query<{ previousKey: string | null }>(
+    `WITH previous AS (
+       SELECT id, "avatarKey" FROM users WHERE id = $1 AND "profilePicture" = $2 FOR UPDATE
+     )
+     UPDATE users SET avatar = NULL, "avatarKey" = $3, "avatarType" = $4,
+       "avatarVersion" = "avatarVersion" + 1, "profilePicture" = NULL
+     FROM previous WHERE users.id = previous.id
+     RETURNING previous."avatarKey" AS "previousKey"`,
+    [userId, profilePicture, avatar?.key ?? null, avatar?.type ?? null],
   );
+
+  return rows[0];
 }
 
 // Moves what a user without Geovelo data has (its FMD configs, commutes, trips, imported traces
-// and Google sign-in) to another user, then deletes it
+// and Google sign-in) to another user, then deletes it. Returns the key of its avatar, whose file
+// must be deleted
 export async function mergeUserInto(fromId: string, intoId: string) {
-  await transaction(async (client) => {
+  return transaction(async (client) => {
     await lockCommutes(client, intoId);
     // Deleted with the user otherwise: moved first
     await client.query('UPDATE fmd_configs SET "userId" = $2 WHERE "userId" = $1', [
@@ -524,13 +547,20 @@ export async function mergeUserInto(fromId: string, intoId: string) {
       googleId: string | null;
       email: string | null;
       defaultBikeId: number | null;
-    }>('DELETE FROM users WHERE id = $1 RETURNING "googleId", email, "defaultBikeId"', [fromId]);
+      avatarKey: string | null;
+    }>(
+      `DELETE FROM users WHERE id = $1
+       RETURNING "googleId", email, "defaultBikeId", "avatarKey"`,
+      [fromId],
+    );
     await client.query(
       `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE(email, $3),
          "defaultBikeId" = COALESCE("defaultBikeId", $4)
        WHERE id = $1`,
       [intoId, rows[0]?.googleId ?? null, rows[0]?.email ?? null, rows[0]?.defaultBikeId ?? null],
     );
+
+    return rows[0]?.avatarKey ?? null;
   });
 }
 
@@ -1655,7 +1685,7 @@ export async function getBikes(userId: string) {
   const { rows } = await query<TBike>(
     `SELECT bikes.id, name, brand, model,
        bikes.id IS NOT DISTINCT FROM "defaultBikeId" AS "isDefault",
-       CASE WHEN photo IS NOT NULL THEN "photoVersion" END AS "photoVersion",
+       CASE WHEN "photoKey" IS NOT NULL OR photo IS NOT NULL THEN "photoVersion" END AS "photoVersion",
        COALESCE(odometer, 0) + COALESCE((
          SELECT SUM(traces.distance) FROM traces
          WHERE traces."bikeId" = bikes.id AND traces."deletedAt" IS NULL AND ${IS_AFTER_ODOMETER}
@@ -1708,26 +1738,39 @@ export async function updateBike(
   return !!rowCount;
 }
 
-// Its traces are kept without a bike
+// Its traces are kept without a bike. Returns the key of its photo, whose file must be deleted
 export async function deleteBike(userId: string, bikeId: number) {
-  await query('DELETE FROM bikes WHERE "userId" = $1 AND id = $2', [userId, bikeId]);
-}
-
-// The version changes the photo URL, as for the avatars. Returns whether the bike was found
-export async function setBikePhoto(userId: string, bikeId: number, photo: TImage | null) {
-  const { rowCount } = await query(
-    `UPDATE bikes SET photo = $3, "photoType" = $4, "photoVersion" = "photoVersion" + 1
-     WHERE "userId" = $1 AND id = $2`,
-    [userId, bikeId, photo?.data ?? null, photo?.type ?? null],
+  const { rows } = await query<{ photoKey: string | null }>(
+    'DELETE FROM bikes WHERE "userId" = $1 AND id = $2 RETURNING "photoKey"',
+    [userId, bikeId],
   );
 
-  return rowCount === 1;
+  return rows[0]?.photoKey;
+}
+
+// The version changes the photo URL, as for the avatars. Returns nothing when the bike was
+// not found, else the key of the previous photo, whose file must be deleted
+export async function setBikePhoto(userId: string, bikeId: number, photo: TStoredImage | null) {
+  const { rows } = await query<{ previousKey: string | null }>(
+    `WITH previous AS (
+       SELECT id, "photoKey" FROM bikes WHERE "userId" = $1 AND id = $2 FOR UPDATE
+     )
+     UPDATE bikes SET photo = NULL, "photoKey" = $3, "photoType" = $4,
+       "photoVersion" = "photoVersion" + 1
+     FROM previous WHERE bikes.id = previous.id
+     RETURNING previous."photoKey" AS "previousKey"`,
+    [userId, bikeId, photo?.key ?? null, photo?.type ?? null],
+  );
+
+  return rows[0];
 }
 
 export async function getBikePhoto(userId: string, bikeId: number) {
-  const { rows } = await query<TImage>(
-    `SELECT photo AS data, "photoType" AS type FROM bikes
-     WHERE "userId" = $1 AND id = $2 AND photo IS NOT NULL`,
+  const { rows } = await query<TImageRow>(
+    `SELECT "photoKey" AS key, CASE WHEN "photoKey" IS NULL THEN photo END AS data,
+       "photoType" AS type
+     FROM bikes
+     WHERE "userId" = $1 AND id = $2 AND ("photoKey" IS NOT NULL OR photo IS NOT NULL)`,
     [userId, bikeId],
   );
 

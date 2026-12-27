@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { after, NextRequest, NextResponse } from 'next/server';
 
 import { createAppCode, getChallenge } from '../../utils/app-sign-in';
-import { downloadAvatar } from '../../utils/avatar';
+import { copyAvatar } from '../../utils/avatar';
 import { LOGIN_PENDING_COOKIE, SESSION_COOKIE } from '../../utils/cookies';
 import {
   createSession,
@@ -21,6 +21,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from '../../utils/db';
 import { getHomePath, isNativeApp } from '../../utils/native-app';
+import { deleteImage } from '../../utils/storage';
 import { syncTraces } from '../../utils/traces-sync';
 
 const LOGIN_PENDING_MAX_AGE_SECONDS = 10 * 60;
@@ -127,8 +128,7 @@ export async function resolveSignIn(
     const user =
       owner ?? (identity.email ? await findUserByEmail(identity.provider, identity.email) : null);
     const userId =
-      user?.id ??
-      (await createUser(identity.username, await downloadAvatar(identity.profilePicture)));
+      user?.id ?? (await createUser(identity.username, await copyAvatar(identity.profilePicture)));
     await attach(userId, identity);
 
     return { userId };
@@ -154,7 +154,7 @@ export async function resolveSignIn(
 
   // The user holding the Geovelo data stays
   const [from, into] = current.geoveloId ? [owner, current] : [current, owner];
-  await mergeUserInto(from.id, into.id);
+  await deleteImage(await mergeUserInto(from.id, into.id));
   await attach(into.id, identity);
 
   return { userId: into.id };

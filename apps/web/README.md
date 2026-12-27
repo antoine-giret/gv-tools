@@ -88,10 +88,35 @@ started until then, and only the next ones are added. A past trace given to the 
 taken from it, changes nothing, but a deleted one is always subtracted.
 
 Each bike has a page with its photo and its maintenance log. The photo is resized by the browser
-(WebP or JPEG, 1600 px and 1 MB at most, without EXIF data) and stored in the database, like the
+(WebP or JPEG, 1600 px and 1 MB at most, without EXIF data) and stored in the object storage, like the
 avatars. The distance of a maintenance is prefilled with the one of the bike that day, the current
 distance without the rides started since, then stored as typed: changing the distance of the bike
 does not change it. Deleting a bike deletes both.
+
+## Images
+
+The avatars and the bike photos are stored in the private `uploads` bucket of Neon Object Storage,
+declared in `neon.ts`. The database only holds their key, and the API routes check the session before
+reading the files. A replaced or deleted image is removed from the bucket. Locally,
+`docker-compose.yml` runs an S3 server instead.
+
+`neon deploy` and `neon env pull` write the credentials of the **production** database and bucket to
+`.env.local`, which takes precedence over `.env`: delete it before running `yarn dev`.
+
+On Vercel, set `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`:
+
+- With the values of the production branch, for the **Production** environment only. A preview using
+  them could delete production images.
+- With the values of its own Neon branch, for each preview. The Neon integration for Vercel creates
+  the branch and sets `DATABASE_URL`, but not these. Without them, images cannot be loaded or saved
+  there.
+
+The images saved before the object storage are read from the database until they are copied, once the
+new version is deployed. The script can be run again, and only copies the missing ones:
+
+```bash
+node --env-file=.env.local --experimental-strip-types scripts/copy-images-to-storage.mjs
+```
 
 ## Commutes
 
@@ -150,4 +175,10 @@ whose name must end with `test`:
 
 ```bash
 TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/commutes-db.test.mjs
+```
+
+The tests of the images also need the local S3 server (`docker compose up storage`):
+
+```bash
+TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/images-db.test.mjs
 ```
