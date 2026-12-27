@@ -1,9 +1,7 @@
-const MAX_SIDE = 1600;
-
 // Never cropped nor enlarged. Drawing it again also drops the EXIF data, the GPS position included
-export async function resizePhoto(file: File, maxBytes: number) {
+export async function resizePhoto(file: Blob, maxBytes: number, maxSide = 1600) {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));

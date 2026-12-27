@@ -94,7 +94,7 @@ export function BikeDialog({
           <BikePhoto className="size-20" src={shownPhoto} />
           <ImagePicker
             label={shownPhoto ? 'Changer la photo' : 'Ajouter une photo'}
-            onPick={(file) => void pickPhoto(file)}
+            onPick={([file]) => void pickPhoto(file)}
           />
           {shownPhoto && (
             <Button label="Supprimer la photo" onClick={() => setPhoto(null)} variant="text" />

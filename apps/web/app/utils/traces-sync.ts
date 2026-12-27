@@ -26,6 +26,7 @@ import {
   withAdvisoryLock,
 } from './db';
 import { simplifyLineString } from './geometry';
+import { purgeDeletedPhotos } from './storage';
 
 const H3_RESOLUTION = 8;
 const PAGE_SIZE = 100;
@@ -370,6 +371,8 @@ async function pushPendingChanges(account: TGeoveloAccount) {
 async function syncUser(account: TGeoveloAccount, full: boolean) {
   await pushPendingChanges(account);
   const syncedAt = await syncUserTraces(account, full);
+  // Of the traces deleted on Geovelo
+  await purgeDeletedPhotos();
   await importUserCommutes(account);
   await detectCommutes(account.userId);
   await setConnectionSynced(account.userId, full);

@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 
 import { isId } from '../../../../../utils/commutes';
 import { deleteTrace, getTrace, type TTraceType, updateTrace } from '../../../../../utils/db';
+import { purgeDeletedPhotos } from '../../../../../utils/storage';
 import { syncInBackground, traceTypes } from '../../../../../utils/traces-sync';
 import { unauthorized } from '../../../../utils';
 
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest, { params }: TParams) {
     duration: trace.duration,
     geometry: trace.geometry,
     bike_id: trace.bikeId,
+    photo_ids: trace.photoIds,
   });
 }
 
@@ -71,6 +73,7 @@ export async function DELETE(request: NextRequest, { params }: TParams) {
   if (error) return error;
 
   await deleteTrace(id, trace.id);
+  after(purgeDeletedPhotos);
   syncInBackground(id);
 
   return new NextResponse(null, { status: 204 });

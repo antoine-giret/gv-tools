@@ -14,19 +14,25 @@ export async function unauthorized(request: NextRequest, userId: string) {
   return null;
 }
 
+// The image unless it cannot be stored, else an error response
+export function checkImage(image: TImage, maxBytes: number) {
+  if (!IMAGE_TYPES.includes(image.type))
+    return NextResponse.json({ detail: 'Unsupported image type.' }, { status: 415 });
+  if (image.data.length === 0 || image.data.length > maxBytes)
+    return NextResponse.json({ detail: 'Image too large.' }, { status: 413 });
+
+  return image;
+}
+
 // The image sent as the body, already resized by the browser, or an error response
 export async function readImage(request: NextRequest, maxBytes: number) {
-  const type = request.headers.get('content-type') ?? '';
-  if (!IMAGE_TYPES.includes(type))
-    return NextResponse.json({ detail: 'Unsupported image type.' }, { status: 415 });
+  // Refused before it is read
   if (Number(request.headers.get('content-length')) > maxBytes)
     return NextResponse.json({ detail: 'Image too large.' }, { status: 413 });
 
-  const data = Buffer.from(await request.arrayBuffer());
-  if (data.length === 0 || data.length > maxBytes)
-    return NextResponse.json({ detail: 'Image too large.' }, { status: 413 });
+  const type = request.headers.get('content-type') ?? '';
 
-  return { data, type };
+  return checkImage({ data: Buffer.from(await request.arrayBuffer()), type }, maxBytes);
 }
 
 // The URL of the image must hold its version
