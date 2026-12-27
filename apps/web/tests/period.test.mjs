@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   dayFromSearchParam,
+  formatShortWeek,
   formatWeek,
   getPeriodQuery,
   getTracesHref,
@@ -75,4 +76,21 @@ test('names a week', () => {
     week(new Date(2025, 11, 29), new Date(2026, 0, 4)),
     'du 29 déc. 2025 au 4 janv. 2026',
   );
+});
+
+test('names a week in short, its year apart', () => {
+  const week = (startDate, endDate) => formatShortWeek({ type: 'week', startDate, endDate });
+
+  assert.deepEqual(week(new Date(2026, 11, 7), new Date(2026, 11, 13)), {
+    days: '7 – 13 déc.',
+    year: '2026',
+  });
+  assert.deepEqual(week(new Date(2026, 10, 30), new Date(2026, 11, 6)), {
+    days: '30 nov. – 6 déc.',
+    year: '2026',
+  });
+  assert.deepEqual(week(new Date(2025, 11, 29), new Date(2026, 0, 4)), {
+    days: '29 déc. – 4 janv.',
+    year: '2025 – 2026',
+  });
 });
