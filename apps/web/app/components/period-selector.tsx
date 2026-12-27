@@ -107,7 +107,7 @@ export function PeriodSelector({
   }, [periodType, period]);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 max-sm:w-full">
       {periodTypes.length > 1 && (
         <div className="w-40">
           <Select
@@ -132,8 +132,8 @@ export function PeriodSelector({
         </div>
       )}
       {periodType !== 'allTime' && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:w-full">
+          <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
             <Tooltip label={navigationLabels[periodType].prev} position="bottom">
               <IconButton
                 disabled={!prevPeriod}
