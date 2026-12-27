@@ -257,6 +257,9 @@ const MIGRATIONS: string[] = [
   // The images move to the object storage. The BYTEA columns are dropped once all are copied
   `ALTER TABLE users ADD COLUMN "avatarKey" TEXT;
    ALTER TABLE bikes ADD COLUMN "photoKey" TEXT;`,
+  // All copied
+  `ALTER TABLE users DROP COLUMN avatar;
+   ALTER TABLE bikes DROP COLUMN photo;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
