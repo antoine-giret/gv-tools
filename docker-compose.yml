@@ -31,6 +31,18 @@ services:
       db:
         condition: service_healthy
 
+  # Stands for the Neon object storage
+  storage:
+    image: adobe/s3mock:5
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: uploads
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: 'true'
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+    ports:
+      - '9090:9090'
+    volumes:
+      - storage-data:/s3mockroot
+
   pgadmin:
     image: dpage/pgadmin4:9
     environment:
@@ -55,6 +67,10 @@ services:
       - apps/web/.env
     environment:
       DATABASE_URL: postgres://user:password@db:5432/geovelo_tools
+      AWS_ENDPOINT_URL_S3: http://storage:9090
+      AWS_REGION: us-east-2
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
       WATCHPACK_POLLING: 'true'
     ports:
       - '3000:3000'
@@ -69,9 +85,12 @@ services:
     depends_on:
       db-init:
         condition: service_completed_successfully
+      storage:
+        condition: service_started
 
 volumes:
   db-data:
+  storage-data:
   pgadmin-data:
   node_modules:
   web-node_modules:
