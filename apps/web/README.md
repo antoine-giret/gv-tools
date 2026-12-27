@@ -93,9 +93,17 @@ avatars. The distance of a maintenance is prefilled with the one of the bike tha
 distance without the rides started since, then stored as typed: changing the distance of the bike
 does not change it. Deleting a bike deletes both.
 
+## Trace photos
+
+Photos are added to a trace from its page, 20 at most, and shown on the stages of the trips. The
+browser resizes each one like the photo of a bike, without EXIF data, and makes a thumbnail of
+400 px: the pages only load the thumbnails, and the photo once opened. Deleting a trace, here or on
+Geovelo, deletes its photos. The row of a deleted photo stays without a trace until its files are
+removed from the bucket: right after the request, or at a next sync if it failed.
+
 ## Images
 
-The avatars and the bike photos are stored in the private `uploads` bucket of Neon Object Storage,
+The avatars, the bike photos and the trace photos are stored in the private `uploads` bucket of Neon Object Storage,
 declared in `neon.ts`. The database only holds their key, and the API routes check the session before
 reading the files. A replaced or deleted image is removed from the bucket. Locally,
 `docker-compose.yml` runs an S3 server instead.

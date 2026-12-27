@@ -49,7 +49,7 @@ let userId;
 
 beforeEach(async () => {
   if (!url) return;
-  await pool.query('TRUNCATE users CASCADE');
+  await pool.query('TRUNCATE users, trace_photos CASCADE');
   userId = await db.createUser('test', null);
 });
 
@@ -95,3 +95,73 @@ test('merging users returns the avatar to delete', options, async () => {
 
   assert.equal(await db.mergeUserInto(other, userId), key);
 });
+
+const addTrace = async (id, source) =>
+  (
+    await pool.query(
+      `INSERT INTO traces ("userId", source, "externalId", "startedAt")
+       VALUES ($1, $2, $2, now()) RETURNING id`,
+      [id, source],
+    )
+  ).rows[0].id;
+const addPhoto = async (traceId) => {
+  const photo = await storage.storeImage('traces', image('photo'));
+  const thumbnail = await storage.storeImage('traces', image('thumbnail'));
+  const added = await db.addTracePhoto(userId, traceId, photo, thumbnail);
+
+  return { added, keys: [photo.key, thumbnail.key] };
+};
+const exist = (keys) => Promise.all(keys.map((key) => storage.getFiles().exists(key)));
+
+test(
+  'the photos of a trace are listed in order, and only served to its owner',
+  options,
+  async () => {
+    const other = await db.createUser('other', null);
+    const traceId = await addTrace(userId, 'gpx');
+    await addPhoto(traceId);
+    await addPhoto(traceId);
+
+    const { photoIds } = await db.getTrace(userId, traceId);
+    assert.equal(photoIds.length, 2);
+    assert.ok(photoIds[0] < photoIds[1]);
+    const load = async (thumbnail) =>
+      storage.loadImage(await db.getTracePhoto(userId, traceId, photoIds[0], thumbnail));
+    assert.deepEqual(await load(false), image('photo'));
+    assert.deepEqual(await load(true), image('thumbnail'));
+
+    assert.equal(await db.getTracePhoto(other, traceId, photoIds[0], false), undefined);
+    await db.deleteTracePhoto(other, traceId, photoIds[0]);
+    assert.equal((await db.getTrace(userId, traceId)).photoIds.length, 2);
+    assert.equal((await addPhoto(await addTrace(other, 'gpx'))).added, false);
+  },
+);
+
+test('deleting a photo deletes its files only', options, async () => {
+  const traceId = await addTrace(userId, 'gpx');
+  const [first, second] = [await addPhoto(traceId), await addPhoto(traceId)];
+  const [firstId, secondId] = (await db.getTrace(userId, traceId)).photoIds;
+
+  await db.deleteTracePhoto(userId, traceId, firstId);
+  await storage.purgeDeletedPhotos();
+  assert.deepEqual((await db.getTrace(userId, traceId)).photoIds, [secondId]);
+  assert.deepEqual(await exist([...first.keys, ...second.keys]), [false, false, true, true]);
+  assert.deepEqual(await db.getDeletedPhotos(), []);
+});
+
+for (const [name, source, remove] of [
+  ['an imported trace', 'gpx', (id) => db.deleteTrace(userId, id)],
+  // Hidden until Geovelo is told
+  ['a Geovelo trace', 'geovelo', (id) => db.deleteTrace(userId, id)],
+  ['a trace deleted on Geovelo', 'geovelo', () => db.deleteTracesExcept(userId, [])],
+  ['the previous Geovelo account', 'geovelo', () => db.releaseGeoveloData(userId, false)],
+])
+  test(`deleting ${name} deletes the files of its photos`, options, async () => {
+    const traceId = await addTrace(userId, source);
+    const { keys } = await addPhoto(traceId);
+
+    await remove(traceId);
+    await storage.purgeDeletedPhotos();
+    assert.deepEqual(await exist(keys), [false, false]);
+    assert.deepEqual(await db.getDeletedPhotos(), []);
+  });

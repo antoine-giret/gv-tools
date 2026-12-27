@@ -21,7 +21,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from '../../utils/db';
 import { getHomePath, isNativeApp } from '../../utils/native-app';
-import { deleteImage } from '../../utils/storage';
+import { deleteImage, purgeDeletedPhotos } from '../../utils/storage';
 import { syncTraces } from '../../utils/traces-sync';
 
 const LOGIN_PENDING_MAX_AGE_SECONDS = 10 * 60;
@@ -142,6 +142,7 @@ export async function resolveSignIn(
       // The page asks first: without an answer, nothing is linked
       if (keepPrevious === null) return { error: 'failed' };
       await releaseGeoveloData(current.id, keepPrevious);
+      after(purgeDeletedPhotos);
     }
     await attach(current.id, identity);
 

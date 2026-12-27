@@ -2,6 +2,7 @@ import { ArrowDownIcon, ArrowUpIcon, PencilSimpleIcon, TrashIcon } from '@phosph
 
 import { Menu } from '../../../components';
 import { getSummary, type TStage } from '../../../utils/trips';
+import { PhotoGallery } from '../../traces/photo-gallery';
 import { TraceCard } from '../../traces/trace-card';
 import { formatSummary } from '../format';
 
@@ -28,6 +29,9 @@ export function StageCard({
 }) {
   const { departure, arrival, description, traces } = stage;
   const name = `${departure} → ${arrival}`;
+  const photos = traces.flatMap(({ id: traceId, photoIds }) =>
+    photoIds.map((id) => ({ id, traceId })),
+  );
   const summary = formatSummary(getSummary([stage]));
   const heading = (
     <>
@@ -73,6 +77,13 @@ export function StageCard({
       </div>
       {summary && <p className="text-sm text-muted">{summary}</p>}
       {description && <p className="whitespace-pre-line break-words">{description}</p>}
+      {photos.length > 0 && (
+        <PhotoGallery
+          className="overflow-x-auto"
+          label={`Photos : étape ${number}`}
+          photos={photos}
+        />
+      )}
       {traces.length > 0 && (
         <details>
           <summary className="cursor-pointer pointer-coarse:py-3 text-sm font-semibold text-accent">

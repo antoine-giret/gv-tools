@@ -1,18 +1,26 @@
 export function ImagePicker({
+  disabled,
   label,
+  multiple,
   onPick,
 }: {
+  disabled?: boolean;
   label: string;
-  onPick: (file: File | undefined) => void;
+  multiple?: boolean;
+  onPick: (files: File[]) => void;
 }) {
   return (
-    <label className="cursor-pointer rounded-md px-6 h-control flex items-center font-semibold text-accent border-1 border-accent hover:bg-subtle focus-within:outline-2 outline-offset-2 outline-accent">
+    <label
+      className={`rounded-md px-6 h-control flex items-center font-semibold border-1 focus-within:outline-2 outline-offset-2 outline-accent ${disabled ? 'pointer-events-none text-muted border-line' : 'cursor-pointer text-accent border-accent hover:bg-subtle'}`}
+    >
       {label}
       <input
         accept="image/*"
         className="sr-only"
+        disabled={disabled}
+        multiple={multiple}
         onChange={({ currentTarget }) => {
-          onPick(currentTarget.files?.[0]);
+          onPick([...(currentTarget.files ?? [])]);
           // Picking the same file again still triggers a change
           currentTarget.value = '';
         }}

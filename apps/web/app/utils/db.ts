@@ -260,6 +260,16 @@ const MIGRATIONS: string[] = [
   // All copied
   `ALTER TABLE users DROP COLUMN avatar;
    ALTER TABLE bikes DROP COLUMN photo;`,
+  // Without a trace, deleted by any means, a photo waits for its files to be deleted
+  `CREATE TABLE trace_photos (
+     id SERIAL PRIMARY KEY,
+     "traceId" INTEGER REFERENCES traces(id) ON DELETE SET NULL,
+     key TEXT NOT NULL,
+     type TEXT NOT NULL,
+     "thumbnailKey" TEXT NOT NULL,
+     "thumbnailType" TEXT NOT NULL
+   );
+   CREATE INDEX trace_photos_trace ON trace_photos ("traceId");`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -1185,10 +1195,15 @@ export type TTraceRow = {
   duration: number | null;
   geometry: GeoJSON.LineString | null;
   bikeId: number | null;
+  photoIds: number[];
 };
 
 const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, traces."startedAt",
-  traces."endedAt", traces.distance, traces.duration, traces.geometry, traces."bikeId"`;
+  traces."endedAt", traces.distance, traces.duration, traces.geometry, traces."bikeId",
+  ARRAY(
+    SELECT photos.id FROM trace_photos AS photos
+    WHERE photos."traceId" = traces.id ORDER BY photos.id
+  ) AS "photoIds"`;
 
 // The traces of the period, latest first. 'other' also matches the traces without a type.
 // bike: an id, or 'none' for the traces without one
@@ -1242,7 +1257,7 @@ export async function updateTrace(
   );
 }
 
-// A Geovelo trace is hidden at once, without its heatmap cells and its trip stage, then removed
+// A Geovelo trace is hidden at once, without its heatmap cells, photos and trip stage, then removed
 // once deleted on Geovelo. The others are removed right away
 export async function deleteTrace(userId: string, traceId: number) {
   await query(
@@ -1256,6 +1271,8 @@ export async function deleteTrace(userId: string, traceId: number) {
        ${subtractFromBikes('SELECT * FROM removed UNION ALL SELECT * FROM deleted')}
      ), unlinked AS (
        DELETE FROM trip_stage_traces WHERE "traceId" IN (SELECT id FROM deleted)
+     ), photos AS (
+       UPDATE trace_photos SET "traceId" = NULL WHERE "traceId" IN (SELECT id FROM deleted)
      )
      DELETE FROM user_h3_cells WHERE "traceId" IN (SELECT id FROM deleted)`,
     [userId, traceId],
@@ -1314,6 +1331,61 @@ export async function getTracePoints(userId: string, traceId: number) {
   );
 
   return rows[0]?.points ?? null;
+}
+
+const OWN_PHOTO = `trace_photos.id = $3 AND "traceId" = $2 AND "traceId" IN (
+  SELECT id FROM traces WHERE "userId" = $1 AND "deletedAt" IS NULL)`;
+
+// Returns whether the trace was found: else, the files must be deleted
+export async function addTracePhoto(
+  userId: string,
+  traceId: number,
+  photo: TStoredImage,
+  thumbnail: TStoredImage,
+) {
+  const { rowCount } = await query(
+    `INSERT INTO trace_photos ("traceId", key, type, "thumbnailKey", "thumbnailType")
+     SELECT id, $3, $4, $5, $6 FROM traces
+     WHERE "userId" = $1 AND id = $2 AND "deletedAt" IS NULL`,
+    [userId, traceId, photo.key, photo.type, thumbnail.key, thumbnail.type],
+  );
+
+  return !!rowCount;
+}
+
+export async function getTracePhoto(
+  userId: string,
+  traceId: number,
+  photoId: number,
+  thumbnail: boolean,
+) {
+  const { rows } = await query<TStoredImage>(
+    `SELECT ${thumbnail ? '"thumbnailKey" AS key, "thumbnailType" AS type' : 'key, type'}
+     FROM trace_photos WHERE ${OWN_PHOTO}`,
+    [userId, traceId, photoId],
+  );
+
+  return rows[0];
+}
+
+export async function deleteTracePhoto(userId: string, traceId: number, photoId: number) {
+  await query(`UPDATE trace_photos SET "traceId" = NULL WHERE ${OWN_PHOTO}`, [
+    userId,
+    traceId,
+    photoId,
+  ]);
+}
+
+export async function getDeletedPhotos() {
+  const { rows } = await query<{ id: number; key: string; thumbnailKey: string }>(
+    'SELECT id, key, "thumbnailKey" FROM trace_photos WHERE "traceId" IS NULL',
+  );
+
+  return rows;
+}
+
+export async function forgetDeletedPhotos(ids: number[]) {
+  await query('DELETE FROM trace_photos WHERE "traceId" IS NULL AND id = ANY($1::int[])', [ids]);
 }
 
 // The enabled commutes, archived ones included, in the shape of TCommuteToWork

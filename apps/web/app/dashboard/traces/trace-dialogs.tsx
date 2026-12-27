@@ -47,15 +47,13 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
 }
 
 export function DeleteTraceDialog({
-  traceId,
-  fromGeovelo,
+  trace: { id, photoIds, source },
   onClose,
   onDeleted,
 }: {
-  fromGeovelo: boolean;
   onClose: () => void;
   onDeleted: () => void;
-  traceId: number;
+  trace: TTraceItem;
 }) {
   const { signedInUser } = useContext(UserContext);
   const remove = useDeleteTrace(signedInUser);
@@ -64,14 +62,15 @@ export function DeleteTraceDialog({
     <FormDialog
       error={remove.isError ? 'La suppression a échoué.' : null}
       onClose={onClose}
-      onSubmit={() => remove.mutate(traceId, { onSuccess: onDeleted })}
+      onSubmit={() => remove.mutate(id, { onSuccess: onDeleted })}
       pending={remove.isPending}
       submit="delete"
       title="Supprimer la trace"
     >
       <p>
         Supprimer définitivement cette trace ?
-        {fromGeovelo && ' Elle sera aussi supprimée de Geovelo.'}
+        {photoIds.length > 0 && ' Ses photos seront aussi supprimées.'}
+        {source === 'geovelo' && ' Elle sera aussi supprimée de Geovelo.'}
       </p>
     </FormDialog>
   );

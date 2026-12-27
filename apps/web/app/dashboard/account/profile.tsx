@@ -163,7 +163,7 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
     >
       <div className="flex flex-wrap items-center gap-4">
         <Avatar src={shownAvatar} />
-        <ImagePicker label="Choisir une image" onPick={(file) => void pickAvatar(file)} />
+        <ImagePicker label="Choisir une image" onPick={([file]) => void pickAvatar(file)} />
         {shownAvatar && (
           <Button label="Supprimer l'avatar" onClick={() => setAvatar(null)} variant="text" />
         )}

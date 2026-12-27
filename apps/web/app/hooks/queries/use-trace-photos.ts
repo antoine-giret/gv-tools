@@ -1,0 +1,70 @@
+import { TUser } from '@repo/models';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import { fetchApi } from '../../utils/fetch-api';
+import { resizePhoto } from '../../utils/resize-photo';
+import {
+  getTracePhotoUrl,
+  PHOTO_MAX_BYTES,
+  THUMBNAIL_MAX_BYTES,
+  THUMBNAIL_MAX_SIDE,
+  type TTracePhoto,
+} from '../../utils/trace-photos';
+
+function useInvalidatePhotos(userId: number | undefined) {
+  const queryClient = useQueryClient();
+
+  return () =>
+    Promise.all(
+      ['trace', 'tracesList', 'trips'].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key, userId] }),
+      ),
+    );
+}
+
+export function useAddPhotos(user: TUser | null | undefined, traceId: number) {
+  const userId = user?.id;
+  const invalidate = useInvalidatePhotos(userId);
+  // How many are sent, or failed
+  const [done, setDone] = useState(0);
+  const add = useMutation({
+    // Returns how many failed: the others are kept
+    mutationFn: async (files: File[]) => {
+      let failed = 0;
+      setDone(0);
+
+      // One after the other: they are shown in the order they were added, and a phone cannot
+      // decode many photos at once
+      for (const file of files.toSorted((a, b) => a.lastModified - b.lastModified)) {
+        try {
+          const photo = await resizePhoto(file, PHOTO_MAX_BYTES);
+          const body = new FormData();
+          body.set('photo', photo);
+          body.set('thumbnail', await resizePhoto(photo, THUMBNAIL_MAX_BYTES, THUMBNAIL_MAX_SIDE));
+          await fetchApi(`/api/users/${userId}/traces/${traceId}/photos`, { method: 'POST', body });
+        } catch {
+          failed++;
+        }
+        setDone((count) => count + 1);
+      }
+
+      return failed;
+    },
+    onSettled: invalidate,
+  });
+
+  return { ...add, done };
+}
+
+export function useDeletePhoto(user: TUser | null | undefined) {
+  const userId = user?.id;
+  const invalidate = useInvalidatePhotos(userId);
+
+  return useMutation({
+    mutationFn: async (photo: TTracePhoto) => {
+      await fetchApi(getTracePhotoUrl(userId!, photo), { method: 'DELETE' });
+    },
+    onSuccess: invalidate,
+  });
+}

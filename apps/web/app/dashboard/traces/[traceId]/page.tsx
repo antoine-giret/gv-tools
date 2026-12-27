@@ -27,6 +27,8 @@ import { openedFromList } from '../trace-card';
 import { DeleteTraceDialog, EditTraceDialog } from '../trace-dialogs';
 import { TraceTags } from '../trace-tags';
 
+import { TracePhotos } from './trace-photos';
+
 export default function TracePage() {
   const { signedInUser } = useContext(UserContext);
   const router = useRouter();
@@ -50,6 +52,7 @@ export default function TracePage() {
         duration: data.duration,
         geometry: data.geometry,
         bikeId: data.bike_id,
+        photoIds: data.photo_ids,
       }
     : null;
   usePageTitle(trace && (trace.title || 'Trace'));
@@ -124,6 +127,7 @@ export default function TracePage() {
             {trace.geometry && (
               <TraceMap fullscreen className="h-80 md:h-[28rem]" geometry={trace.geometry} />
             )}
+            <TracePhotos trace={trace} />
           </>
         ) : notFound ? (
           <p className="py-12 text-center text-muted">Trace introuvable.</p>
@@ -139,12 +143,7 @@ export default function TracePage() {
         <EditTraceDialog onClose={() => setDialog(null)} trace={trace} />
       )}
       {trace && dialog === 'delete' && (
-        <DeleteTraceDialog
-          fromGeovelo={data?.source === 'geovelo'}
-          onClose={() => setDialog(null)}
-          onDeleted={goBack}
-          traceId={trace.id}
-        />
+        <DeleteTraceDialog onClose={() => setDialog(null)} onDeleted={goBack} trace={trace} />
       )}
     </PrivatePage>
   );

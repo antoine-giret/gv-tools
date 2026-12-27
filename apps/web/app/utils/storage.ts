@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Files } from 'files-sdk';
 import { neon } from 'files-sdk/neon';
 
-import type { TImage, TStoredImage } from './db';
+import { forgetDeletedPhotos, getDeletedPhotos, type TImage, type TStoredImage } from './db';
 
 let files: Files | undefined;
 
@@ -11,7 +11,7 @@ let files: Files | undefined;
 export const getFiles = () => (files ??= new Files({ adapter: neon({ bucket: 'uploads' }) }));
 
 // Always under a new key, so that a failed save never alters the current image
-export async function storeImage(folder: 'avatars' | 'bikes', { data, type }: TImage) {
+export async function storeImage(folder: 'avatars' | 'bikes' | 'traces', { data, type }: TImage) {
   const key = `${folder}/${randomUUID()}`;
   await getFiles().upload(key, data, { contentType: type });
 
@@ -25,6 +25,28 @@ export async function deleteImage(key: string | null | undefined) {
   await getFiles()
     .delete(key)
     .catch((err) => console.error(`Deleting the image ${key} failed`, err));
+}
+
+// The files of the photos deleted, alone or with their trace. Those that fail are left to the next
+// call: never worth failing the caller
+export async function purgeDeletedPhotos() {
+  try {
+    const photos = await getDeletedPhotos();
+    if (photos.length === 0) return;
+
+    const { errors = [] } = await getFiles().delete(
+      photos.flatMap(({ key, thumbnailKey }) => [key, thumbnailKey]),
+    );
+    if (errors.length > 0) console.error('Deleting photos failed', errors);
+    const failed = new Set(errors.map(({ key }) => key));
+    await forgetDeletedPhotos(
+      photos
+        .filter(({ key, thumbnailKey }) => !failed.has(key) && !failed.has(thumbnailKey))
+        .map(({ id }) => id),
+    );
+  } catch (err) {
+    console.error('Deleting photos failed', err);
+  }
 }
 
 // Uploads the image, saves it, then deletes the file no longer used: the previous one, or the new

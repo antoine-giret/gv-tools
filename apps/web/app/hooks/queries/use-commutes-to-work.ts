@@ -220,6 +220,7 @@ export function useTrace({
         duration: number;
         end_datetime: string | null;
         geometry: GeoJSON.LineString;
+        photo_ids: number[];
         source: string;
         start_datetime: string | null;
         title: string | null;
