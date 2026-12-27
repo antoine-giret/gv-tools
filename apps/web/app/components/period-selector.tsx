@@ -6,7 +6,7 @@ import { useContext, useMemo } from 'react';
 import { match } from 'ts-pattern';
 
 import { UserContext } from '../context';
-import { formatWeek, getInitialPeriod, isCurrentPeriod } from '../utils/period';
+import { formatShortWeek, getInitialPeriod, isCurrentPeriod } from '../utils/period';
 
 import { Button } from './button';
 import { IconButton } from './icon-button';
@@ -14,10 +14,10 @@ import { Select } from './select';
 import { Tooltip } from './tooltip';
 
 const periodTypesLabels: { [key in TPeriodType]: string } = {
-  month: 'Par mois',
-  week: 'Par semaine',
-  year: 'Par an',
-  allTime: 'Depuis le début',
+  month: 'Mois',
+  week: 'Semaine',
+  year: 'Année',
+  allTime: 'Tout',
 };
 
 const navigationLabels = {
@@ -26,11 +26,16 @@ const navigationLabels = {
   year: { prev: 'Année précédente', next: 'Année suivante' },
 };
 
-// Wide enough for the arrows not to move from one period to the next
-const labelWidths = { week: 'min-w-46', month: 'min-w-24', year: 'min-w-12' };
-
 function formatPeriod(period: TPeriod) {
-  if (period.type === 'week') return formatWeek(period);
+  if (period.type === 'week') {
+    const { days, year } = formatShortWeek(period);
+
+    return (
+      <>
+        {days} <span className="block text-xs font-normal text-muted">{year}</span>
+      </>
+    );
+  }
 
   return new Intl.DateTimeFormat('fr', {
     month: period.type === 'month' ? 'short' : undefined,
@@ -107,9 +112,9 @@ export function PeriodSelector({
   }, [periodType, period]);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 max-sm:w-full">
+    <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
       {periodTypes.length > 1 && (
-        <div className="w-40">
+        <div className={`w-24 ${periodType === 'allTime' ? 'max-sm:w-full' : ''}`}>
           <Select
             labelHidden
             id="periodType"
@@ -132,8 +137,9 @@ export function PeriodSelector({
         </div>
       )}
       {periodType !== 'allTime' && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:w-full">
-          <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
+        <>
+          {/* The buttons have the color of the block: theirs has to change on hover */}
+          <div className="flex h-control items-center justify-between rounded-md bg-subtle max-sm:grow [&_button:focus]:bg-line [&_button:hover]:bg-line">
             <Tooltip label={navigationLabels[periodType].prev} position="bottom">
               <IconButton
                 disabled={!prevPeriod}
@@ -142,9 +148,10 @@ export function PeriodSelector({
                 onClick={() => prevPeriod && setPeriod(prevPeriod)}
               />
             </Tooltip>
+            {/* Wide enough for the arrows not to move from one period to the next */}
             <span
               aria-live="polite"
-              className={`text-center font-semibold first-letter:uppercase ${labelWidths[periodType]} inline-block`}
+              className="min-w-30 text-center leading-4 font-semibold first-letter:uppercase"
             >
               {formatPeriod(period)}
             </span>
@@ -158,14 +165,16 @@ export function PeriodSelector({
             </Tooltip>
           </div>
           {!isCurrentPeriod(period) && (
-            <Button
-              label="Aujourd'hui"
-              onClick={() => setPeriod(getInitialPeriod(periodType))}
-              size="sm"
-              variant="text"
-            />
+            <div className="max-sm:w-full">
+              <Button
+                label="Aujourd'hui"
+                onClick={() => setPeriod(getInitialPeriod(periodType))}
+                size="sm"
+                variant="text"
+              />
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

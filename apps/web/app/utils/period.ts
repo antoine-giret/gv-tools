@@ -63,6 +63,16 @@ export function formatWeek({ startDate, endDate }: TPeriod) {
   return `du ${start} au ${end}`;
 }
 
+// "7 – 13 déc." and "2026" apart, short enough for a phone
+export function formatShortWeek({ startDate, endDate }: TPeriod) {
+  const dayFormat = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short' });
+  const start =
+    startDate.getMonth() === endDate.getMonth() ? startDate.getDate() : dayFormat.format(startDate);
+  const years = [...new Set([startDate.getFullYear(), endDate.getFullYear()])];
+
+  return { days: `${start} – ${dayFormat.format(endDate)}`, year: years.join(' – ') };
+}
+
 function dayToSearchParam(date: Date) {
   const pad = (value: number) => `${value}`.padStart(2, '0');
 
