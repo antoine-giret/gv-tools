@@ -119,9 +119,11 @@ export function Landing() {
           light={tripLight}
           title="Vos voyages, étape par étape"
         >
-          Rangez les traces d&apos;un voyage dans ses étapes et ajoutez-y vos notes. La carte montre
-          tout l&apos;itinéraire. Si vous n&apos;avez pas enregistré une étape, saisissez ses dates
-          et sa distance à la main : elle compte quand même dans le total.
+          Rangez les traces d&apos;un voyage dans ses étapes et ajoutez-y vos notes. Ajoutez des
+          photos à vos traces : elles s&apos;affichent sur l&apos;étape, et s&apos;ouvrent en plein
+          écran. La carte montre tout l&apos;itinéraire. Si vous n&apos;avez pas enregistré une
+          étape, saisissez ses dates et sa distance à la main : elle compte quand même dans le
+          total.
         </Feature>
         <Feature
           alt="Calendrier de novembre 2026 : 23 trajets domicile-travail validés et 41,31 € d'indemnité"
