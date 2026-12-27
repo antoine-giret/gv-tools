@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { DOMParser } from '@xmldom/xmldom';
 
-import { hasTimes, isOtherSport, parseGpx } from '../app/utils/gpx.ts';
+import { buildGpx, getGpxFilename, hasTimes, isOtherSport, parseGpx } from '../app/utils/gpx.ts';
 
 // Only exists in the browsers
 globalThis.DOMParser = DOMParser;
@@ -64,4 +64,41 @@ test('only the clearly other sports are refused', () => {
 
 test('another XML file is not a GPX', () => {
   assert.equal(parseGpx('<kml><trk/></kml>'), null);
+});
+
+test('a built GPX is read back as it was, without the points that have no position', () => {
+  const time = Date.parse('2026-07-12T08:00:00.500Z');
+  const xml = buildGpx('Loire & <Cher>\u0001 ]]>', [
+    [
+      [0.9, 47.5, 71.4, time],
+      [null, 47.5, 71.4, time],
+      [-0.0000005, 47.6, null, null],
+    ],
+    [[1, 48, 0, time]],
+  ]);
+
+  assert.deepEqual(parseGpx(xml), [
+    {
+      title: 'Loire & <Cher> ]]>',
+      sport: 'cycling',
+      segments: [
+        [
+          [0.9, 47.5, 71.4, time],
+          [-0.0000005, 47.6, null, null],
+        ],
+        [[1, 48, 0, time]],
+      ],
+    },
+  ]);
+  assert.doesNotMatch(xml, /e-7/);
+  assert.equal(parseGpx(buildGpx(null, []))[0].title, null);
+});
+
+test('the file is named after the day and the title', () => {
+  const start = '2026-05-14T12:00:00Z';
+
+  assert.equal(getGpxFilename(' Été à/vélo : n°1 ! ', start), '2026-05-14-ete-a-velo-n-1.gpx');
+  assert.equal(getGpxFilename(null, start), '2026-05-14-trace.gpx');
+  assert.equal(getGpxFilename('🚲', null), 'trace.gpx');
+  assert.ok(getGpxFilename('a'.repeat(255), start).length < 80);
 });

@@ -1,6 +1,11 @@
 'use client';
 
-import { ArrowLeftIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr';
+import {
+  ArrowLeftIcon,
+  DownloadSimpleIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react/ssr';
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useState } from 'react';
 
@@ -9,6 +14,7 @@ import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useBikes } from '../../../hooks/queries/use-bikes';
 import { useTrace } from '../../../hooks/queries/use-commutes-to-work';
+import { useDownloadGpx } from '../../../hooks/queries/use-download-gpx';
 import { TTraceItem } from '../../../hooks/queries/use-traces-list';
 import { usePageTitle } from '../../../hooks/use-page-title';
 import { getKeptPeriodQuery } from '../../../hooks/use-period';
@@ -29,6 +35,7 @@ export default function TracePage() {
   const { data, isError, error } = useTrace({ user: signedInUser, traceId });
   // Loaded along with the trace, whose tags show it
   useBikes(signedInUser);
+  const download = useDownloadGpx(signedInUser);
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
   // Kept once deleted, while going back to the list
   const trace: TTraceItem | null = data
@@ -83,6 +90,16 @@ export default function TracePage() {
           <Menu
             items={[
               { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
+              // Geovelo only gives a line, without the times
+              ...(trace.source === 'geovelo'
+                ? []
+                : [
+                    {
+                      Icon: DownloadSimpleIcon,
+                      label: 'Télécharger en GPX',
+                      onClick: () => download.mutate(trace),
+                    },
+                  ]),
               {
                 danger: true,
                 Icon: TrashIcon,
@@ -97,6 +114,11 @@ export default function TracePage() {
       <div className="flex flex-col gap-6 p-6">
         {trace ? (
           <>
+            {download.isError && (
+              <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+                Le téléchargement a échoué.
+              </p>
+            )}
             <TraceTags trace={trace} />
             <TraceStats trace={trace} />
             {trace.geometry && (

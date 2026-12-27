@@ -4,7 +4,7 @@ import html2canvas from 'html2canvas-pro';
 import { useEffect, useMemo, useState } from 'react';
 import { match } from 'ts-pattern';
 
-import { isNativeApp } from '../../../utils/native-app';
+import { isNativeApp, shareFromApp } from '../../../utils/native-app';
 import { formatWeek } from '../../../utils/period';
 
 function isMobileDevice(): boolean {
@@ -13,27 +13,6 @@ function isMobileDevice(): boolean {
     .userAgentData?.mobile;
   if (typeof uaDataMobile === 'boolean') return uaDataMobile;
   return window.matchMedia?.('(pointer: coarse)').matches ?? false;
-}
-
-// The web view of the Android app has no navigator.share and ignores downloads
-async function shareFromApp(blob: Blob, filename: string) {
-  const [{ Directory, Filesystem }, { Share }] = await Promise.all([
-    import('@capacitor/filesystem'),
-    import('@capacitor/share'),
-  ]);
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-  const { uri } = await Filesystem.writeFile({
-    path: filename,
-    data: dataUrl,
-    directory: Directory.Cache,
-  });
-  // Also rejects when the user closes the share sheet
-  await Share.share({ files: [uri] }).catch((err) => console.warn(err));
 }
 
 type TShareResult = 'done' | 'unsupported' | 'needsUserActivation';

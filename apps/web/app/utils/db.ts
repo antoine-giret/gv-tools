@@ -1277,6 +1277,16 @@ export async function getTrace(userId: string, traceId: number) {
   return rows[0];
 }
 
+// Null for a Geovelo trace: only its simplified geometry is stored
+export async function getTracePoints(userId: string, traceId: number) {
+  const { rows } = await query<{ points: TTracePoint[][] | null }>(
+    `SELECT points FROM traces WHERE "userId" = $1 AND id = $2 AND "deletedAt" IS NULL`,
+    [userId, traceId],
+  );
+
+  return rows[0]?.points ?? null;
+}
+
 // The enabled commutes, archived ones included, in the shape of TCommuteToWork
 export async function getCommutes(userId: string) {
   const { rows } = await query<TCommuteToWork>(
