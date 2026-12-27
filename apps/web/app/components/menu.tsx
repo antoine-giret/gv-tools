@@ -75,7 +75,7 @@ export function Menu({ items, label }: { items: TMenuItem[]; label: string }) {
           {items.map(({ danger, Icon, label, onClick }) => (
             <li key={label} role="none">
               <button
-                className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 pointer-coarse:min-h-11 text-left outline-none hover:bg-subtle focus:bg-subtle ${danger ? 'text-red-700 dark:text-red-300' : ''}`}
+                className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 pointer-coarse:min-h-11 text-left whitespace-nowrap outline-none hover:bg-subtle focus:bg-subtle ${danger ? 'text-red-700 dark:text-red-300' : ''}`}
                 onClick={() => {
                   close();
                   onClick();

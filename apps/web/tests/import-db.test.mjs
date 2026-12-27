@@ -422,3 +422,12 @@ test('the maintenances belong to a bike, and go with it', options, async () => {
   await db.deleteBike(userId, bikeId);
   assert.equal(await count('bike_maintenances'), 0);
 });
+
+test('the points are only given to the owner of the trace', options, async () => {
+  const { id } = await importTrace('08:00', '08:30');
+  const other = await db.createUser('other', null);
+
+  assert.deepEqual(await db.getTracePoints(userId, id), [[[2.35, 48.85, null, 1]]]);
+  assert.equal(await db.getTracePoints(other, id), null);
+  assert.equal(await db.getTracePoints(userId, await addGeoveloTrace('10:00', 600)), null);
+});
