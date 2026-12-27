@@ -380,7 +380,7 @@ export type TUserRow = {
 };
 
 const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
-  users.username, (users."avatarKey" IS NOT NULL OR users.avatar IS NOT NULL) AS "hasAvatar",
+  users.username, users."avatarKey" IS NOT NULL AS "hasAvatar",
   users."avatarVersion", users."createdAt",
   (SELECT MIN("startedAt") FROM traces
    WHERE traces."userId" = users.id AND traces."deletedAt" IS NULL) AS "firstTraceAt",
@@ -462,7 +462,7 @@ export async function setUsername(userId: string, username: string) {
 export async function setAvatar(userId: string, avatar: TStoredImage | null) {
   const { rows } = await query<{ previousKey: string | null }>(
     `WITH previous AS (SELECT id, "avatarKey" FROM users WHERE id = $1 FOR UPDATE)
-     UPDATE users SET avatar = NULL, "avatarKey" = $2, "avatarType" = $3,
+     UPDATE users SET "avatarKey" = $2, "avatarType" = $3,
        "avatarVersion" = "avatarVersion" + 1, "profilePicture" = NULL
      FROM previous WHERE users.id = previous.id
      RETURNING previous."avatarKey" AS "previousKey"`,
@@ -472,14 +472,10 @@ export async function setAvatar(userId: string, avatar: TStoredImage | null) {
   return rows[0];
 }
 
-// Without a key, the image is still in the database
-type TImageRow = { key: string | null; data: Buffer | null; type: string };
-
 export async function getAvatar(userId: string) {
-  const { rows } = await query<TImageRow>(
-    `SELECT "avatarKey" AS key, CASE WHEN "avatarKey" IS NULL THEN avatar END AS data,
-       "avatarType" AS type
-     FROM users WHERE id = $1 AND ("avatarKey" IS NOT NULL OR avatar IS NOT NULL)`,
+  const { rows } = await query<TStoredImage>(
+    `SELECT "avatarKey" AS key, "avatarType" AS type
+     FROM users WHERE id = $1 AND "avatarKey" IS NOT NULL`,
     [userId],
   );
 
@@ -504,7 +500,7 @@ export async function replaceLegacyProfilePicture(
     `WITH previous AS (
        SELECT id, "avatarKey" FROM users WHERE id = $1 AND "profilePicture" = $2 FOR UPDATE
      )
-     UPDATE users SET avatar = NULL, "avatarKey" = $3, "avatarType" = $4,
+     UPDATE users SET "avatarKey" = $3, "avatarType" = $4,
        "avatarVersion" = "avatarVersion" + 1, "profilePicture" = NULL
      FROM previous WHERE users.id = previous.id
      RETURNING previous."avatarKey" AS "previousKey"`,
@@ -1685,7 +1681,7 @@ export async function getBikes(userId: string) {
   const { rows } = await query<TBike>(
     `SELECT bikes.id, name, brand, model,
        bikes.id IS NOT DISTINCT FROM "defaultBikeId" AS "isDefault",
-       CASE WHEN "photoKey" IS NOT NULL OR photo IS NOT NULL THEN "photoVersion" END AS "photoVersion",
+       CASE WHEN "photoKey" IS NOT NULL THEN "photoVersion" END AS "photoVersion",
        COALESCE(odometer, 0) + COALESCE((
          SELECT SUM(traces.distance) FROM traces
          WHERE traces."bikeId" = bikes.id AND traces."deletedAt" IS NULL AND ${IS_AFTER_ODOMETER}
@@ -1755,7 +1751,7 @@ export async function setBikePhoto(userId: string, bikeId: number, photo: TStore
     `WITH previous AS (
        SELECT id, "photoKey" FROM bikes WHERE "userId" = $1 AND id = $2 FOR UPDATE
      )
-     UPDATE bikes SET photo = NULL, "photoKey" = $3, "photoType" = $4,
+     UPDATE bikes SET "photoKey" = $3, "photoType" = $4,
        "photoVersion" = "photoVersion" + 1
      FROM previous WHERE bikes.id = previous.id
      RETURNING previous."photoKey" AS "previousKey"`,
@@ -1766,11 +1762,9 @@ export async function setBikePhoto(userId: string, bikeId: number, photo: TStore
 }
 
 export async function getBikePhoto(userId: string, bikeId: number) {
-  const { rows } = await query<TImageRow>(
-    `SELECT "photoKey" AS key, CASE WHEN "photoKey" IS NULL THEN photo END AS data,
-       "photoType" AS type
-     FROM bikes
-     WHERE "userId" = $1 AND id = $2 AND ("photoKey" IS NOT NULL OR photo IS NOT NULL)`,
+  const { rows } = await query<TStoredImage>(
+    `SELECT "photoKey" AS key, "photoType" AS type FROM bikes
+     WHERE "userId" = $1 AND id = $2 AND "photoKey" IS NOT NULL`,
     [userId, bikeId],
   );
 

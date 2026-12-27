@@ -1,10 +1,8 @@
 // Run against a database that is wiped first and the local S3 server of docker-compose.yml:
 // TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { registerHooks } from 'node:module';
 import { after, beforeEach, test } from 'node:test';
-import { promisify } from 'node:util';
 
 const url = process.env.TEST_DATABASE_URL;
 const options = { skip: !url && 'TEST_DATABASE_URL is not set' };
@@ -96,32 +94,4 @@ test('merging users returns the avatar to delete', options, async () => {
   const key = await avatarKey(other);
 
   assert.equal(await db.mergeUserInto(other, userId), key);
-});
-
-test('the images of the database are readable, then copied once', options, async () => {
-  await pool.query(`UPDATE users SET avatar = 'old', "avatarType" = 'image/webp' WHERE id = $1`, [
-    userId,
-  ]);
-  await db.addBike(userId, { name: 'Ville', brand: null, model: null, isDefault: false });
-  await pool.query(`UPDATE bikes SET photo = 'bike', "photoType" = 'image/webp'`);
-  const [bike] = await db.getBikes(userId);
-  assert.equal(bike.photoVersion, 0);
-  assert.equal((await db.getUser(userId)).hasAvatar, true);
-  assert.deepEqual(await storage.loadImage(await db.getAvatar(userId)), image('old'));
-
-  const copy = async () =>
-    (
-      await promisify(execFile)(process.execPath, [
-        '--experimental-strip-types',
-        'scripts/copy-images-to-storage.mjs',
-      ])
-    ).stdout;
-  assert.equal(await copy(), 'users: 1 copied out of 1\nbikes: 1 copied out of 1\n');
-  assert.equal(await copy(), 'users: 0 copied out of 0\nbikes: 0 copied out of 0\n');
-
-  const avatar = await db.getAvatar(userId);
-  assert.ok(avatar.key);
-  assert.equal(avatar.data, null);
-  assert.deepEqual(await storage.loadImage(avatar), image('old'));
-  assert.deepEqual(await storage.loadImage(await db.getBikePhoto(userId, bike.id)), image('bike'));
 });

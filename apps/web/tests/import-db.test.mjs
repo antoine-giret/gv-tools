@@ -370,7 +370,7 @@ test('the photo of a bike is only read and changed by its user', options, async 
   assert.equal(await db.setBikePhoto(other, bikeId, photo), undefined);
   assert.deepEqual(await db.setBikePhoto(userId, bikeId, photo), { previousKey: null });
   assert.equal((await db.getBikes(userId))[0].photoVersion, 1);
-  assert.deepEqual(await db.getBikePhoto(userId, bikeId), { ...photo, data: null });
+  assert.deepEqual(await db.getBikePhoto(userId, bikeId), photo);
   assert.equal(await db.getBikePhoto(other, bikeId), undefined);
 
   await db.setBikePhoto(userId, bikeId, null);

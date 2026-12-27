@@ -41,18 +41,7 @@ export async function replaceImage(
   return !!saved;
 }
 
-// Images not copied to the bucket yet are still in the database
-export async function loadImage({
-  key,
-  data,
-  type,
-}: {
-  key: string | null;
-  data: Buffer | null;
-  type: string;
-}): Promise<TImage | null> {
-  if (!key) return data && { data, type };
-
+export async function loadImage({ key, type }: TStoredImage): Promise<TImage> {
   const file = await getFiles().download(key);
 
   return { data: Buffer.from(await file.arrayBuffer()), type };
