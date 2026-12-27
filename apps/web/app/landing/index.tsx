@@ -113,7 +113,7 @@ export function Landing() {
         </Feature>
         <Feature
           reversed
-          alt="Voyage le long du canal du Midi : 237 km en 5 étapes, sur la carte et en liste"
+          alt="Voyage le long du canal du Midi : 237 km en 5 étapes, sur la carte et en liste, avec trois photos de la première"
           dark={tripDark}
           id="voyages"
           light={tripLight}
