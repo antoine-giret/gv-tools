@@ -17,7 +17,10 @@ public class MainActivity extends BridgeActivity {
         // Closed by Android while the browser was in front: the link starts the app again. Reopened
         // from the recent apps, it gets the same link, already used
         boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
-        if (savedInstanceState == null && !fromRecents) SignInPlugin.finishSignIn(bridge, getIntent());
+        if (savedInstanceState == null && !fromRecents) {
+            SignInPlugin.finishSignIn(bridge, getIntent());
+            RecordWidget.startRecording(bridge, getIntent());
+        }
 
         // Never closes the app: that would stop a recording
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -28,6 +31,14 @@ public class MainActivity extends BridgeActivity {
                 else moveTaskToBack(true);
             }
         });
+    }
+
+    /** The widget, while the app is open. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // Capacitor also calls this from onCreate, with the first intent: already handled there
+        if (intent != getIntent()) RecordWidget.startRecording(bridge, intent);
     }
 
     /** The web view saves its cookies with a delay: Android closing the app would sign the user out. */

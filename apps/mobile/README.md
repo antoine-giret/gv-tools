@@ -42,6 +42,8 @@ L'écran est dans le site (`apps/web/app/dashboard/record`) et n'apparaît que d
 - La trace n'est effacée du téléphone qu'une fois reçue par le serveur.
 - Certains téléphones coupent les apps en arrière-plan pour économiser la batterie. Tant que la batterie de l'app n'est pas réglée sur « Sans restriction », un avertissement sur le bouton « Go » permet de le demander (`BatteryPlugin.java`).
 
+Le widget « Démarrer un trajet » (`RecordWidget.java`) ouvre l'app et démarre l'enregistrement. Si un trajet est déjà en cours ou en pause, il ouvre seulement l'écran.
+
 La WebView ne donne la position qu'en HTTPS ou sur `localhost`. Pour essayer depuis l'émulateur :
 
 ```bash
