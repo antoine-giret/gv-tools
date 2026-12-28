@@ -4,6 +4,7 @@ import { Map as MaplibreMap } from 'maplibre-gl';
 import { useTheme } from 'next-themes';
 import { useEffect, useRef } from 'react';
 
+import { getTraceEnds } from '../../../utils/geometry';
 import { getBounds } from '../../../utils/map';
 import { addMapControls, pageMapOptions } from '../../../utils/map-gestures';
 
@@ -46,6 +47,36 @@ export function TraceMap({
         source: 'trace',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#10b981', 'line-width': 4 },
+      });
+
+      const ends = getTraceEnds(geometry);
+      if (!ends) return;
+      // The start comes last, to be drawn above the end
+      const dots = [
+        ...(ends.end ? [{ color: '#b91c1c', coordinates: ends.end }] : []),
+        { color: '#10b981', coordinates: ends.start },
+      ];
+      map.addSource('ends', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: dots.map(({ color, coordinates }) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates },
+            properties: { color },
+          })),
+        },
+      });
+      map.addLayer({
+        id: 'ends',
+        type: 'circle',
+        source: 'ends',
+        paint: {
+          'circle-color': ['get', 'color'],
+          'circle-radius': 5,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
+        },
       });
     });
 

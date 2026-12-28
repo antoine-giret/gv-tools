@@ -6,8 +6,8 @@ import { UserContext } from '../../../context';
 import { TTraceItem, useTracesList } from '../../../hooks/queries/use-traces-list';
 import { getToday } from '../../../utils/commutes';
 import { fromDayKey } from '../../../utils/fmd';
-import { getSilhouettePath, SILHOUETTE_SIZE } from '../../../utils/geometry';
 import { formatTraceDetails } from '../../traces/format';
+import { TraceSilhouette } from '../../traces/trace-silhouette';
 
 // Days searched at first after the last one known
 const FIRST_SEARCH_DAYS = 7;
@@ -159,8 +159,6 @@ function TraceOption({
   trace: TTraceItem;
   usedBy: string | undefined;
 }) {
-  const path = getSilhouettePath(trace.geometry);
-
   return (
     <label
       className={`flex items-center gap-3 rounded-md p-2 pointer-coarse:min-h-11 ${usedBy === undefined ? 'cursor-pointer hover:bg-subtle' : 'opacity-60'}`}
@@ -172,22 +170,7 @@ function TraceOption({
         onChange={onToggle}
         type="checkbox"
       />
-      <svg
-        aria-hidden="true"
-        className="size-10 shrink-0 rounded-sm bg-subtle"
-        viewBox={`0 0 ${SILHOUETTE_SIZE} ${SILHOUETTE_SIZE}`}
-      >
-        {path && (
-          <path
-            className="stroke-accent"
-            d={path}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={3}
-          />
-        )}
-      </svg>
+      <TraceSilhouette className="size-10" geometry={trace.geometry} strokeWidth={3} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-semibold">{trace.title || 'Sans titre'}</span>
         <span className="text-xs text-muted">{formatTraceDetails(trace)}</span>
