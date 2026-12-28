@@ -190,9 +190,9 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
             : "Le profil n'a pas pu être enregistré."}
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
-        <Button disabled={!trimmedUsername || isPending} label="Enregistrer" type="submit" />
+      <div className="flex flex-wrap justify-end gap-3">
         <Button label="Annuler" onClick={onClose} variant="text" />
+        <Button disabled={!trimmedUsername || isPending} label="Enregistrer" type="submit" />
       </div>
     </form>
   );
