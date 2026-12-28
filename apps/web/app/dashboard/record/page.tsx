@@ -146,6 +146,7 @@ function Recorder() {
         <FinishDialog
           defaults={getDefaultDetails(segments, commutes)}
           discard={discard}
+          distance={distance}
           finish={finish}
           onClose={() => setFinishing(false)}
           onContinue={() => {

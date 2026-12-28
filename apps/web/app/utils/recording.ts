@@ -18,6 +18,9 @@ const MIN_MOVE_M = 10;
 // Radius of the error given by the phone: a worse point (first fix, tunnel) bends the track
 const MAX_ACCURACY_M = 25;
 
+// A shorter ride is not worth a trace
+export const MIN_DISTANCE_M = 500;
+
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 // starts: for each segment, the id of the last point logged before it. The values are rounded

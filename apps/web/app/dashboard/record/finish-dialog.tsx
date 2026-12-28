@@ -7,6 +7,7 @@ import { FormDialog, IconButton, Input, Select } from '../../components';
 import { UserContext } from '../../context';
 import { sendTrace } from '../../hooks/queries/use-import-traces';
 import { type TTraceType, useInvalidateTraces } from '../../hooks/queries/use-traces-list';
+import { MIN_DISTANCE_M } from '../../utils/recording';
 import type { TTracePoint } from '../../utils/trace-points';
 import { BikeSelect, useEditedBikeId } from '../traces/bike-select';
 import { typeOptions } from '../traces/trace-dialogs';
@@ -15,12 +16,15 @@ import { typeOptions } from '../traces/trace-dialogs';
 export function FinishDialog({
   defaults,
   discard,
+  distance,
   finish,
   onClose,
   onContinue,
 }: {
   defaults: { title: string; type: TTraceType };
   discard: () => Promise<void>;
+  // Meters, as shown while recording
+  distance: number;
   finish: () => Promise<TTracePoint[][]>;
   onClose: () => void;
   onContinue: () => void;
@@ -69,6 +73,27 @@ export function FinishDialog({
         title="Supprimer le trajet"
       >
         <p>Supprimer définitivement ce trajet ? Il n&apos;a pas été enregistré dans vos traces.</p>
+      </FormDialog>
+    );
+
+  // Not once saving: the points are deleted before the dialog closes
+  if (distance < MIN_DISTANCE_M && save.isIdle)
+    return (
+      <FormDialog
+        cancelLabel="Continuer"
+        error={remove.isError ? 'La suppression a échoué.' : null}
+        key="short"
+        onCancel={onContinue}
+        onClose={onClose}
+        onSubmit={() => remove.mutate(undefined, { onSuccess: onClose })}
+        pending={remove.isPending}
+        submit="delete"
+        title="Trajet trop court"
+      >
+        <p>
+          Un trajet de moins de {MIN_DISTANCE_M} m ne peut pas être enregistré. Celui-ci fait{' '}
+          {Math.floor(distance)} m : continuez-le ou supprimez-le.
+        </p>
       </FormDialog>
     );
 

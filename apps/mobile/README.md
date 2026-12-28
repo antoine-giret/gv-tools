@@ -39,6 +39,7 @@ CAP_SERVER_URL=http://10.0.2.2:3000 yarn workspace mobile apk
 L'écran est dans le site (`apps/web/app/dashboard/record`) et n'apparaît que dans l'app. Le GPS est géré par [`@capgo/background-geolocation`](https://github.com/Cap-go/capacitor-background-geolocation) : un service Android avec une notification permanente, qui continue quand le téléphone est verrouillé et écrit chaque point dans un fichier du téléphone.
 
 - Fermer l'app depuis les apps récentes arrête l'enregistrement. Les points sont gardés : l'app propose de reprendre ou de terminer.
+- Un trajet de moins de 500 m ne peut pas être enregistré : on peut seulement le continuer ou le supprimer.
 - La trace n'est effacée du téléphone qu'une fois reçue par le serveur.
 - Certains téléphones coupent les apps en arrière-plan pour économiser la batterie. Tant que la batterie de l'app n'est pas réglée sur « Sans restriction », un avertissement sur le bouton « Go » permet de le demander (`BatteryPlugin.java`).
 
