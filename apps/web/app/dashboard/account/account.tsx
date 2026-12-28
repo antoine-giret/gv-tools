@@ -52,18 +52,19 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
                   <GeoveloConnection user={signedInUser} />
                   {(googleEnabled || signedInUser.googleLinked) && (
                     <Connection
+                      action={
+                        !signedInUser.googleLinked && (
+                          <Button
+                            href="/api/login/google?mode=link"
+                            label="Lier"
+                            variant="outlined"
+                          />
+                        )
+                      }
                       description="Pour vous connecter avec votre compte Google."
                       linked={signedInUser.googleLinked}
                       name="Google"
-                    >
-                      {!signedInUser.googleLinked && (
-                        <Button
-                          href="/api/login/google?mode=link"
-                          label="Lier"
-                          variant="outlined"
-                        />
-                      )}
-                    </Connection>
+                    />
                   )}
                 </div>
               </Card>
@@ -71,13 +72,8 @@ export function Account({ error, googleEnabled }: { error?: string; googleEnable
           </div>
           <Appearance />
           {/* In the sidebar on a larger screen */}
-          <div className="flex md:hidden">
-            <Button
-              Icon={SignOutIcon}
-              label="Se déconnecter"
-              onClick={signOut}
-              variant="outlined"
-            />
+          <div className="flex justify-center md:hidden">
+            <Button Icon={SignOutIcon} label="Se déconnecter" onClick={signOut} variant="text" />
           </div>
           <p className="text-center text-sm text-muted md:hidden">
             © Giret {new Date().getFullYear()}
@@ -113,29 +109,36 @@ function Appearance() {
 }
 
 function Connection({
+  action,
   name,
   description,
   linked,
   children,
 }: {
+  // On the right of the description
+  action?: React.ReactNode;
+  // Below them
   children?: React.ReactNode;
   description: string;
   linked: boolean;
   name: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-6">
-      <div className="flex flex-col">
-        <span className="flex items-center gap-2 font-semibold">
-          {name}
-          {linked && (
-            <span className="flex items-center gap-1 text-sm font-normal text-accent">
-              <CheckCircleIcon aria-hidden="true" className="size-4" />
-              Lié
-            </span>
-          )}
-        </span>
-        <span className="text-sm text-muted">{description}</span>
+    <div className="flex flex-col gap-3 p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col">
+          <span className="flex items-center gap-2 font-semibold">
+            {name}
+            {linked && (
+              <span className="flex items-center gap-1 text-sm font-normal text-accent">
+                <CheckCircleIcon aria-hidden="true" className="size-4" />
+                Lié
+              </span>
+            )}
+          </span>
+          <span className="text-sm text-muted">{description}</span>
+        </div>
+        {action}
       </div>
       {children}
     </div>
@@ -156,14 +159,10 @@ function GeoveloConnection({ user }: { user: TUser }) {
 
   return (
     <Connection
-      description="Vos traces sont synchronisées avec Geovelo. Vos trajets domicile-travail sont importés une seule fois, puis gérés ici."
-      linked={user.geoveloLinked}
-      name="Geovelo"
-    >
-      {user.geoveloLinked ? (
-        // Google is then the only way left to sign in
-        user.googleLinked ? (
-          <div className="flex flex-col items-end gap-1">
+      action={
+        user.geoveloLinked ? (
+          // Google is then the only way left to sign in
+          user.googleLinked && (
             <Button
               disabled={isPending}
               label="Délier"
@@ -175,21 +174,32 @@ function GeoveloConnection({ user }: { user: TUser }) {
                 )
                   unlink();
               }}
+              size="sm"
               variant="text"
             />
-            {isError && (
-              <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-                La suppression du lien a échoué.
-              </p>
-            )}
-          </div>
+          )
+        ) : user.geoveloId === null ? (
+          <Button href="/api/login?mode=link" label="Lier" variant="outlined" />
         ) : (
-          <span className="text-sm text-muted">Liez Google pour pouvoir délier Geovelo.</span>
+          !confirming && (
+            <Button label="Lier" onClick={() => setConfirming(true)} variant="outlined" />
+          )
         )
-      ) : user.geoveloId === null ? (
-        <Button href="/api/login?mode=link" label="Lier" variant="outlined" />
-      ) : confirming ? (
-        <div aria-label="Relier Geovelo" className="flex w-full flex-col gap-3" role="group">
+      }
+      description="Vos traces sont synchronisées avec Geovelo. Vos trajets domicile-travail sont importés une seule fois, puis gérés ici."
+      linked={user.geoveloLinked}
+      name="Geovelo"
+    >
+      {user.geoveloLinked && !user.googleLinked && (
+        <p className="text-sm text-muted">Liez Google pour pouvoir délier Geovelo.</p>
+      )}
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          La suppression du lien a échoué.
+        </p>
+      )}
+      {!user.geoveloLinked && confirming && (
+        <div aria-label="Relier Geovelo" className="flex flex-col gap-3" role="group">
           <p className="text-sm">
             Si vous liez un autre compte Geovelo que le précédent, que faire des données de l'ancien
             compte&nbsp;?
@@ -204,8 +214,6 @@ function GeoveloConnection({ user }: { user: TUser }) {
             <Button label="Annuler" onClick={() => setConfirming(false)} variant="text" />
           </div>
         </div>
-      ) : (
-        <Button label="Lier" onClick={() => setConfirming(true)} variant="outlined" />
       )}
     </Connection>
   );

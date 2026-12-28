@@ -103,22 +103,31 @@ export default function TracesPage() {
       <div className="flex flex-col items-stretch gap-6 grow">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
-          <Button
-            Icon={UploadSimpleIcon}
-            label="Importer"
-            onClick={() => setImportOpen(true)}
-            variant="outlined"
-          />
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <IconButton
+                Icon={FunnelIcon}
+                label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
+                onClick={() => setFiltersOpen(true)}
+              />
+              {filtered && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 right-0 flex size-4 items-center justify-center rounded-full bg-accent text-xs font-semibold text-on-accent"
+                >
+                  {filtersCount}
+                </span>
+              )}
+            </div>
+            <Button
+              Icon={UploadSimpleIcon}
+              label="Importer"
+              onClick={() => setImportOpen(true)}
+              variant="outlined"
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <PeriodSelector period={period} setPeriod={setPeriod} />
-          <Button
-            Icon={FunnelIcon}
-            label={filtered ? `Filtrer (${filtersCount})` : 'Filtrer'}
-            onClick={() => setFiltersOpen(true)}
-            variant="outlined"
-          />
-        </div>
+        <PeriodSelector period={period} setPeriod={setPeriod} />
         {day && (
           <button
             aria-label={`${dayFormat.format(day)}, retirer ce jour`}

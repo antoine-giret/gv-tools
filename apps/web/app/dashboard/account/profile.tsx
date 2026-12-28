@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Card, ImagePicker, Input } from '../../components';
+import { Button, Card, IconButton, ImagePicker, Input } from '../../components';
 import { ApiError, fetchApi } from '../../utils/fetch-api';
 
 const AVATAR_SIZE = 256;
@@ -72,18 +72,19 @@ export function Profile({ user }: { user: TUser }) {
       {editing ? (
         <ProfileForm onClose={() => setEditing(false)} user={user} />
       ) : (
-        <div className="flex flex-wrap items-center gap-4 p-6 xl:flex-col xl:text-center">
+        <div className="relative flex items-center gap-4 p-6 xl:flex-col xl:text-center">
           <Avatar src={user.profilePicture} />
           <div className="flex min-w-0 flex-1 flex-col xl:w-full xl:flex-none">
             <span className="truncate font-semibold">{user.username}</span>
             {user.email && <span className="truncate text-muted">{user.email}</span>}
           </div>
-          <Button
-            Icon={PencilSimpleIcon}
-            label="Modifier"
-            onClick={() => setEditing(true)}
-            variant="outlined"
-          />
+          <div className="shrink-0 xl:absolute xl:top-3 xl:right-3">
+            <IconButton
+              Icon={PencilSimpleIcon}
+              label="Modifier le profil"
+              onClick={() => setEditing(true)}
+            />
+          </div>
         </div>
       )}
     </Card>

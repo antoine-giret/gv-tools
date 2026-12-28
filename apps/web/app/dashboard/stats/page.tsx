@@ -227,7 +227,7 @@ export default function StatsPage() {
               <Button
                 disabled={!values || fullPrevValues === undefined}
                 Icon={ShareNetworkIcon}
-                label="Exporter"
+                label="Partager"
                 onClick={() => setExporting(true)}
                 variant="outlined"
               />
