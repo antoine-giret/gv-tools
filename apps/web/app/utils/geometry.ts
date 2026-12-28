@@ -28,6 +28,17 @@ export const getDistance = (a: number[], b: number[]) =>
 export const isNear = (point: number[], address: number[]) =>
   getDistance(point, address) <= COMMUTE_RADIUS_M;
 
+const LOOP_RADIUS_M = 100;
+
+// The end is null for a loop, which only shows its start
+export function getTraceEnds({ coordinates }: GeoJSON.LineString) {
+  const start = coordinates[0];
+  const end = coordinates.at(-1);
+  if (!start || !end) return null;
+
+  return { start, end: getDistance(start, end) < LOOP_RADIUS_M ? null : end };
+}
+
 export type TCommuteMatch = Pick<TCommuteToWorkOccurence, 'direction' | 'status'>;
 
 // A trip with only its work end near the address is a potential commute. Null when neither end
@@ -88,9 +99,9 @@ export const SILHOUETTE_SIZE = 80;
 const SILHOUETTE_PADDING = 6;
 
 // The trace projected into a square, without a base map: cheap enough for a whole page of cards
-export function getSilhouettePath(geometry: GeoJSON.LineString | null) {
-  const coordinates = geometry?.coordinates ?? [];
-  if (coordinates.length < 2) return null;
+export function getSilhouette(geometry: GeoJSON.LineString | null) {
+  if (!geometry || geometry.coordinates.length < 2) return null;
+  const { coordinates } = geometry;
 
   const lats = coordinates.map(([, lat]) => lat as number);
   const midLat = ((Math.min(...lats) + Math.max(...lats)) / 2) * (Math.PI / 180);
@@ -108,10 +119,14 @@ export function getSilhouettePath(geometry: GeoJSON.LineString | null) {
   const offsetX = (SILHOUETTE_SIZE - (Math.max(...xs) - minX) * scale) / 2;
   const offsetY = (SILHOUETTE_SIZE - (Math.max(...ys) - minY) * scale) / 2;
 
-  return points
-    .map(
-      ([x, y], index) =>
-        `${index ? 'L' : 'M'}${(((x as number) - minX) * scale + offsetX).toFixed(1)} ${(((y as number) - minY) * scale + offsetY).toFixed(1)}`,
-    )
-    .join('');
+  const projected = points.map(([x, y]) => [
+    (((x as number) - minX) * scale + offsetX).toFixed(1),
+    (((y as number) - minY) * scale + offsetY).toFixed(1),
+  ]);
+
+  return {
+    path: `M${projected.map((point) => point.join(' ')).join('L')}`,
+    start: projected[0] as string[],
+    end: getTraceEnds(geometry)?.end ? (projected.at(-1) as string[]) : null,
+  };
 }
