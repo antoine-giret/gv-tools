@@ -11,7 +11,7 @@ export function ConfigCard({ commutesToWork }: { commutesToWork: TCommuteToWork[
   const [adding, setAdding] = useState(false);
 
   return (
-    <section aria-labelledby="config-card-title" className="flex flex-col gap-4" id="config-card">
+    <section aria-labelledby="config-card-title" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-semibold" id="config-card-title">
           Domicile-travail

@@ -1,10 +1,9 @@
 'use client';
 
-import { GearSixIcon } from '@phosphor-icons/react/ssr';
 import { TPeriodType } from '@repo/models';
 import { useContext, useMemo } from 'react';
 
-import { IconButton, PeriodSelector } from '../../components';
+import { PeriodSelector } from '../../components';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import {
@@ -55,21 +54,9 @@ export default function FMDPage() {
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-12 grow @container">
         <div className="flex flex-col gap-6">
-          <div className="flex gap-3 items-center justify-between">
-            <h1 className="font-display text-xl font-semibold text-muted">
-              Forfait mobilités durables
-            </h1>
-            <div className="lg:hidden">
-              <IconButton
-                Icon={GearSixIcon}
-                label="Aller à mes trajets et à ma règle"
-                onClick={() => {
-                  const element = document.getElementById('config-card');
-                  if (element) element.scrollIntoView();
-                }}
-              />
-            </div>
-          </div>
+          <h1 className="font-display text-xl font-semibold text-muted">
+            Forfait mobilités durables
+          </h1>
           <PeriodSelector period={period} periodTypes={periodTypes} setPeriod={setPeriod} />
         </div>
         <FMDHero

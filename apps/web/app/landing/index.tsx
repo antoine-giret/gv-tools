@@ -61,7 +61,7 @@ export function Landing() {
             <p className={textClassName}>
               Distance, durée, jours actifs, plus longue série : par semaine, par mois, par an ou
               depuis le début. Un mois se compare au même mois de l&apos;année précédente, et votre
-              record ressort en jaune. Le bilan s&apos;exporte en image pour le partager.
+              record ressort en jaune. Le bilan se partage en image.
             </p>
           </div>
           <div className="-mb-20 md:-mb-32">

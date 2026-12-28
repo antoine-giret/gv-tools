@@ -101,10 +101,10 @@ export function ExportDialog({
       >
         <div className="flex flex-col gap-6">
           <h2 className="font-display text-xl font-semibold" id="export-dialog-title">
-            Exporter une image
+            Partager une image
           </h2>
           <fieldset className="flex flex-wrap justify-center gap-4" disabled={downloading}>
-            <legend className="sr-only">Image à exporter</legend>
+            <legend className="sr-only">Image à partager</legend>
             {images
               .filter(({ key }) => isAvailable(key, period))
               .map(({ key, label }) => (
@@ -147,7 +147,7 @@ export function ExportDialog({
                 <Button
                   disabled={downloading}
                   Icon={ShareNetworkIcon}
-                  label={downloading ? 'Export en cours…' : 'Exporter'}
+                  label={downloading ? 'Préparation…' : 'Partager'}
                   onClick={() => setDownloading(true)}
                 />
               </>

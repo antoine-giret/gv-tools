@@ -128,7 +128,7 @@ export default function HeatmapPage() {
                     downloading
                   }
                   Icon={ShareNetworkIcon}
-                  label="Exporter"
+                  label="Partager"
                   onClick={() => {
                     seMapToDownloadBounds(mapRef.current?.getBounds());
                     setDownloading(true);
