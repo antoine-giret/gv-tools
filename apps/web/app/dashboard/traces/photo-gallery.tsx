@@ -123,7 +123,7 @@ function PhotoViewer({
             )}
             <IconButton Icon={XIcon} label="Fermer" onClick={() => dialogRef.current?.close()} />
           </div>
-          <div className="flex min-h-0 grow flex-col md:flex-row">
+          <div className="relative flex min-h-0 grow flex-col">
             <div className="relative min-h-0 grow">
               {/* Another element for each photo: the previous one is not shown while it loads */}
               <Image
@@ -136,7 +136,11 @@ function PhotoViewer({
                 src={getTracePhotoUrl(signedInUser.id, photo.traceId, photo.id)}
               />
             </div>
-            {photo.position && <PhotoMap position={photo.position} />}
+            {photo.position && (
+              <div className="h-36 shrink-0 md:absolute md:right-4 md:bottom-4 md:h-44 md:w-72">
+                <PhotoMap position={photo.position} />
+              </div>
+            )}
           </div>
           {photos.length > 1 && (
             <div className="flex items-center justify-center gap-6 py-2">

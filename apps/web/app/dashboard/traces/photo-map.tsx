@@ -41,7 +41,7 @@ export function PhotoMap({ position: [lng, lat] }: { position: [number, number] 
   return (
     <div
       aria-label="Lieu de la photo"
-      className="h-36 w-full shrink-0 md:h-full md:w-80"
+      className="size-full md:rounded-md"
       ref={containerRef}
       role="region"
     />
