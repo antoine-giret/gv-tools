@@ -1,126 +1,163 @@
-# Turborepo starter
+# Mon activité vélo
 
-This is a [Turborepo](https://turborepo.dev/) project bootstrapped with [`create-turbo`](https://turborepo.dev/docs/getting-started/installation).
+Vos trajets à vélo, en chiffres et sur la carte : [monactivitevelo.fr](https://monactivitevelo.fr).
 
-## What's inside?
+Le site reprend les trajets Geovelo et les fichiers GPX (Garmin, Strava…) d'un cycliste. Une application Android, en test privé, permet aussi d'enregistrer ses trajets. C'est un projet indépendant, sans lien officiel avec Geovelo.
 
-This Turborepo includes the following packages/apps:
+> [!IMPORTANT]
+> Le code est public pour être consulté, mais ce n'est pas un projet open source : tous les droits sont réservés. Voir [Licence](#licence).
 
-### Apps and Packages
+![Page de statistiques : distance parcourue dans l'année et par mois](apps/web/app/landing/images/stats-light.webp)
 
-- `web`: a [Next.js](https://nextjs.org/) app
-- `@repo/models`: a models library shared by frontend applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## Fonctionnalités
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+- **Statistiques** : distance, durée et jours actifs par semaine, mois ou année, avec un bilan à partager en image.
+- **Heatmap** : toutes les traces sur une carte, avec les zones explorées.
+- **Traces** : synchronisation avec Geovelo, import et export GPX, photos.
+- **Voyages** : traces rangées par étapes, avec notes, photos et itinéraire complet.
+- **Forfait mobilités durables (FMD)** : détection des trajets domicile-travail et calcul de l'indemnité.
+- **Vélos** : kilométrage et carnet d'entretien.
+- **Enregistrement GPS** : dans l'application Android uniquement.
 
-### Utilities
+La connexion se fait avec un compte Geovelo ou Google.
 
-This Turborepo has some additional tools already setup for you:
+## Organisation du dépôt
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+Monorepo [Turborepo](https://turborepo.dev/) avec les workspaces Yarn, écrit en TypeScript.
 
-### Build
+| Dossier                                                    | Contenu                                                          |
+| ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| [`apps/web`](apps/web/README.md)                           | Site et API : Next.js, React, Tailwind CSS, MapLibre, PostgreSQL |
+| [`apps/mobile`](apps/mobile/README.md)                     | Application Android : une coquille Capacitor qui affiche le site |
+| [`packages/models`](packages/models)                       | Modèles partagés                                                 |
+| [`packages/eslint-config`](packages/eslint-config)         | Configuration ESLint et Prettier                                 |
+| [`packages/typescript-config`](packages/typescript-config) | Configuration TypeScript                                         |
 
-To build all apps and packages, run the following command:
+Les règles métier (synchronisation, comptes, trajets domicile-travail, images) sont décrites dans le [README du site](apps/web/README.md).
 
-```
-cd geovelo-tools
+## Installation
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
+Il faut Node.js 22 (22.15 ou plus), Yarn 1 et Docker.
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
+1. Installer les dépendances :
 
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+   ```bash
+   yarn install
+   ```
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=web
+2. Créer le fichier de configuration, puis le remplir (voir [Configuration](#configuration)) :
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=web
-yarn exec turbo build --filter=web
-pnpm exec turbo build --filter=web
-```
+   ```bash
+   cp apps/web/.env.sample apps/web/.env
+   ```
 
-### Develop
+3. Démarrer le site et ses services :
 
-To develop all apps and packages, run the following command:
+   ```bash
+   docker compose up
+   ```
 
-```
-cd geovelo-tools
+Les tables de la base sont créées au démarrage du site.
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
+| Service             | Adresse                                 |
+| ------------------- | --------------------------------------- |
+| Site                | [localhost:3000](http://localhost:3000) |
+| pgAdmin             | [localhost:5050](http://localhost:5050) |
+| PostgreSQL          | `localhost:5432`, base `geovelo_tools`  |
+| Stockage des images | `localhost:9090`, compatible S3         |
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
+Le mot de passe de PostgreSQL, demandé par pgAdmin, est dans [`docker-compose.yml`](docker-compose.yml).
 
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+Pour lancer le site hors de Docker, ne démarrer que la base et le stockage :
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
+```bash
+docker compose up -d db-init storage
 ```
 
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-```
-cd geovelo-tools
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
+```bash
+yarn dev
 ```
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+## Configuration
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+Les variables se règlent dans `apps/web/.env`, qui n'est jamais commité.
 
+| Variable                                                                          | Rôle                                                                            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_FRONTEND_URL`                                                        | Adresse du site : `http://localhost:3000` en local                              |
+| `TOKEN_ENCRYPTION_KEY`                                                            | Chiffre les jetons Geovelo stockés en base. Longue chaîne aléatoire             |
+| `GV_API_KEY`, `GV_SOURCE`                                                         | Accès à l'API Geovelo, nécessaire pour s'y connecter et synchroniser les traces |
+| `NEXT_PUBLIC_GV_FRONTEND_URL`, `NEXT_PUBLIC_GV_BACKEND_URL`                       | Adresses de Geovelo, déjà remplies                                              |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                        | Connexion avec Google, facultative. Les laisser vides pour masquer le bouton    |
+| `DATABASE_URL`                                                                    | Base PostgreSQL, déjà remplie pour le développement local                       |
+| `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Stockage des images, déjà rempli pour le développement local                    |
+
+Pour générer `TOKEN_ENCRYPTION_KEY` :
+
+```bash
+openssl rand -hex 32
 ```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
+Pour Google, créer un client OAuth de type « Application Web » avec l'URI de redirection `<NEXT_PUBLIC_FRONTEND_URL>/api/login/google/callback`.
+
+> [!WARNING]
+> `neon deploy` et `neon env pull` écrivent les identifiants de **production** dans `.env.local`, qui est prioritaire sur `.env`. Supprimer ce fichier avant de lancer `yarn dev`.
+
+## Commandes
+
+À lancer depuis la racine :
+
+| Commande                    | Effet                                                |
+| --------------------------- | ---------------------------------------------------- |
+| `yarn dev`                  | Démarre le site en développement                     |
+| `yarn build`                | Construit le site                                    |
+| `yarn lint`                 | Vérifie le code avec ESLint                          |
+| `yarn lint:fix`             | Corrige ce qui peut l'être automatiquement           |
+| `yarn typecheck`            | Vérifie les types                                    |
+| `yarn workspace mobile apk` | Construit l'APK ([prérequis](apps/mobile/README.md)) |
+
+Sur un dépôt fraîchement cloné, `yarn typecheck` a besoin des types générés par Next.js. `yarn dev` et `yarn build` les créent, ou bien :
+
+```bash
+yarn workspace web next typegen
 ```
 
-## Useful Links
+## Tests
 
-Learn more about the power of Turborepo:
+Les tests utilisent le lanceur intégré à Node.js :
 
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
+```bash
+node --experimental-strip-types --test --test-concurrency=1 apps/web/tests/*.test.mjs
+```
+
+Sans `TEST_DATABASE_URL`, les tests qui ont besoin de PostgreSQL sont ignorés. Pour les lancer, démarrer la base et le stockage, puis créer une base réservée aux tests :
+
+```bash
+docker compose exec db createdb -U user geovelo_tools_test
+```
+
+```bash
+TEST_DATABASE_URL=postgres://user:password@localhost:5432/geovelo_tools_test node --experimental-strip-types --test --test-concurrency=1 apps/web/tests/*.test.mjs
+```
+
+Cette base est **vidée** par les tests ; son nom doit finir par `test`.
+
+## Déploiement
+
+Le site est déployé sur Vercel : la production à partir de `main`, et un aperçu pour chaque pull request. La base et les images sont hébergées par Neon. Docker ne sert qu'au développement local. Les variables à définir sur Vercel pour les images sont détaillées dans le [README du site](apps/web/README.md#images).
+
+L'application Android affiche le site en ligne : elle n'est à reconstruire que si `apps/mobile` change.
+
+## Conventions
+
+- Les messages de commit suivent [Conventional Commits](https://www.conventionalcommits.org/fr/), vérifiés par commitlint.
+- Prettier et ESLint passent sur les fichiers modifiés à chaque commit.
+- Les pull requests sont rédigées en français, selon le [modèle](.github/pull_request_template.md).
+
+## Licence
+
+© 2026 Antoine Giret. Tous droits réservés.
+
+Le code peut être lu sur GitHub. Le copier, le modifier, le redistribuer, l'héberger ou le réutiliser dans un autre projet demande une autorisation écrite. Les instructions d'installation ci-dessus s'adressent à l'auteur et aux personnes autorisées. Les composants tiers gardent leur propre licence. Le texte complet est dans [`LICENSE`](LICENSE).
+
+Fonds de carte © [OpenStreetMap](https://www.openstreetmap.org/copyright) et [CARTO](https://carto.com/attributions).
