@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { isId } from '../../../../../../utils/commutes';
-import { addTracePhoto, getTrace } from '../../../../../../utils/db';
+import { isId, parsePoint } from '../../../../../../utils/commutes';
+import { addTracePhoto, getTrace, getTracePoints } from '../../../../../../utils/db';
 import { deleteImage, storeImage } from '../../../../../../utils/storage';
 import {
   PHOTO_MAX_BYTES,
   PHOTOS_MAX,
   THUMBNAIL_MAX_BYTES,
 } from '../../../../../../utils/trace-photos';
+import { getPositionAt } from '../../../../../../utils/trace-points';
 import { checkImage, unauthorized } from '../../../../../utils';
 
 type TParams = { params: Promise<{ id: string; traceId: string }> };
@@ -21,6 +22,26 @@ async function readFile(file: FormDataEntryValue | null | undefined, maxBytes: n
   return checkImage({ data: Buffer.from(await file.arrayBuffer()), type: file.type }, maxBytes);
 }
 
+// The one of the photo, else of the ride at that time. A Geovelo trace has no times
+async function getPosition(
+  form: FormData | null,
+  userId: string,
+  traceId: number,
+  takenAt: Date | null,
+) {
+  let position = null;
+  try {
+    position = parsePoint(JSON.parse(String(form?.get('position'))));
+  } catch {
+    // Not a valid position: ignored
+  }
+  if (position || !takenAt) return position;
+
+  const points = await getTracePoints(userId, traceId);
+
+  return points && getPositionAt(points, takenAt.getTime());
+}
+
 // The photo and its thumbnail, both made by the browser
 export async function POST(request: NextRequest, { params }: TParams) {
   const { id, traceId: traceIdParam } = await params;
@@ -31,7 +52,7 @@ export async function POST(request: NextRequest, { params }: TParams) {
   const trace = isId(traceId) && (await getTrace(id, traceId));
   if (!trace) return notFound();
   // shortcut: simultaneous requests can exceed the maximum, lock the trace if it ever matters
-  if (trace.photoIds.length >= PHOTOS_MAX)
+  if (trace.photos.length >= PHOTOS_MAX)
     return NextResponse.json({ detail: 'Too many photos.' }, { status: 409 });
 
   const form = await request.formData().catch(() => null);
@@ -40,8 +61,10 @@ export async function POST(request: NextRequest, { params }: TParams) {
   const thumbnail = await readFile(form?.get('thumbnail'), THUMBNAIL_MAX_BYTES);
   if (thumbnail instanceof NextResponse) return thumbnail;
 
-  // Missing when sent by a page opened before the date was added
-  const takenAt = new Date(String(form?.get('takenAt')));
+  // Missing when the photo does not tell it
+  const date = new Date(String(form?.get('takenAt')));
+  const takenAt = isNaN(date.getTime()) ? null : date;
+  const position = await getPosition(form, id, traceId, takenAt);
 
   const storedPhoto = await storeImage('traces', photo);
   let added = false;
@@ -49,13 +72,7 @@ export async function POST(request: NextRequest, { params }: TParams) {
   try {
     const storedThumbnail = await storeImage('traces', thumbnail);
     thumbnailKey = storedThumbnail.key;
-    added = await addTracePhoto(
-      id,
-      traceId,
-      storedPhoto,
-      storedThumbnail,
-      isNaN(takenAt.getTime()) ? null : takenAt,
-    );
+    added = await addTracePhoto(id, traceId, storedPhoto, storedThumbnail, takenAt, position);
   } finally {
     if (!added) await Promise.all([deleteImage(storedPhoto.key), deleteImage(thumbnailKey)]);
   }

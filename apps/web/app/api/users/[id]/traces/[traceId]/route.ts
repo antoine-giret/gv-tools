@@ -33,7 +33,7 @@ export async function GET(request: NextRequest, { params }: TParams) {
     duration: trace.duration,
     geometry: trace.geometry,
     bike_id: trace.bikeId,
-    photo_ids: trace.photoIds,
+    photos: trace.photos,
   });
 }
 

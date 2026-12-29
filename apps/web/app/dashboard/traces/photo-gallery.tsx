@@ -7,6 +7,11 @@ import { UserContext } from '../../context';
 import { useDeletePhoto } from '../../hooks/queries/use-trace-photos';
 import { getTracePhotoUrl, type TTracePhoto } from '../../utils/trace-photos';
 
+import { formatDateTime } from './format';
+import { PhotoMap } from './photo-map';
+
+type TGalleryPhoto = TTracePhoto & { traceId: number };
+
 // Thumbnails, opened one at a time over the page
 export function PhotoGallery({
   className,
@@ -17,7 +22,7 @@ export function PhotoGallery({
   className: string;
   deletable?: boolean;
   label: string;
-  photos: TTracePhoto[];
+  photos: TGalleryPhoto[];
 }) {
   const { signedInUser } = useContext(UserContext);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -41,7 +46,7 @@ export function PhotoGallery({
                 alt=""
                 className="size-24 rounded-md bg-subtle object-cover sm:size-28"
                 height={112}
-                src={getTracePhotoUrl(signedInUser.id, photo, 'thumbnail')}
+                src={getTracePhotoUrl(signedInUser.id, photo.traceId, photo.id, 'thumbnail')}
                 width={112}
               />
             </button>
@@ -73,7 +78,7 @@ function PhotoViewer({
   index: number;
   onChange: (index: number) => void;
   onClose: () => void;
-  photos: TTracePhoto[];
+  photos: TGalleryPhoto[];
 }) {
   const { signedInUser } = useContext(UserContext);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -103,6 +108,11 @@ function PhotoViewer({
           <div className="flex items-center gap-3 px-3 py-2">
             <p className="grow pl-3 text-sm text-muted" role="status">
               Photo {index + 1} sur {photos.length}
+              {photo.takenAt && (
+                <time className="block font-semibold text-foreground" dateTime={photo.takenAt}>
+                  {formatDateTime(new Date(photo.takenAt))}
+                </time>
+              )}
             </p>
             {deletable && (
               <IconButton
@@ -113,17 +123,24 @@ function PhotoViewer({
             )}
             <IconButton Icon={XIcon} label="Fermer" onClick={() => dialogRef.current?.close()} />
           </div>
-          <div className="relative min-h-0 grow">
-            {/* Another element for each photo: the previous one is not shown while it loads */}
-            <Image
-              fill
-              unoptimized
-              alt={`Photo ${index + 1}`}
-              className="object-contain"
-              key={photo.id}
-              loading="eager"
-              src={getTracePhotoUrl(signedInUser.id, photo)}
-            />
+          <div className="relative flex min-h-0 grow flex-col">
+            <div className="relative min-h-0 grow">
+              {/* Another element for each photo: the previous one is not shown while it loads */}
+              <Image
+                fill
+                unoptimized
+                alt={`Photo ${index + 1}`}
+                className="object-contain"
+                key={photo.id}
+                loading="eager"
+                src={getTracePhotoUrl(signedInUser.id, photo.traceId, photo.id)}
+              />
+            </div>
+            {photo.position && (
+              <div className="h-36 shrink-0 md:absolute md:right-4 md:bottom-4 md:h-44 md:w-72">
+                <PhotoMap position={photo.position} />
+              </div>
+            )}
           </div>
           {photos.length > 1 && (
             <div className="flex items-center justify-center gap-6 py-2">

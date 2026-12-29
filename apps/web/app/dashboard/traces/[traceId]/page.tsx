@@ -52,7 +52,7 @@ export default function TracePage() {
         duration: data.duration,
         geometry: data.geometry,
         bikeId: data.bike_id,
-        photoIds: data.photo_ids,
+        photos: data.photos,
       }
     : null;
   usePageTitle(trace && (trace.title || 'Trace'));

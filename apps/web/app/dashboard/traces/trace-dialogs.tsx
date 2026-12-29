@@ -47,7 +47,7 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
 }
 
 export function DeleteTraceDialog({
-  trace: { id, photoIds, source },
+  trace: { id, photos, source },
   onClose,
   onDeleted,
 }: {
@@ -69,7 +69,7 @@ export function DeleteTraceDialog({
     >
       <p>
         Supprimer définitivement cette trace ?
-        {photoIds.length > 0 && ' Ses photos seront aussi supprimées.'}
+        {photos.length > 0 && ' Ses photos seront aussi supprimées.'}
         {source === 'geovelo' && ' Elle sera aussi supprimée de Geovelo.'}
       </p>
     </FormDialog>

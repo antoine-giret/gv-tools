@@ -9,6 +9,7 @@ import type { TFmdConfig, TFmdConfigInput } from './fmd';
 import { isNear, matchCommute, type TCommuteMatch } from './geometry';
 import type { TMaintenance, TMaintenanceInput } from './maintenances';
 import { decryptToken, encryptToken } from './token-crypto';
+import type { TTracePhoto } from './trace-photos';
 import type { TTracePoint } from './trace-points';
 import type { TStageInput, TTrip, TTripInput } from './trips';
 
@@ -272,6 +273,8 @@ const MIGRATIONS: string[] = [
    CREATE INDEX trace_photos_trace ON trace_photos ("traceId");`,
   // Unknown for the photos added before: their EXIF data was not kept
   `ALTER TABLE trace_photos ADD COLUMN "takenAt" TIMESTAMPTZ;`,
+  // Longitude and latitude, null when unknown
+  `ALTER TABLE trace_photos ADD COLUMN position JSONB;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -1197,15 +1200,19 @@ export type TTraceRow = {
   duration: number | null;
   geometry: GeoJSON.LineString | null;
   bikeId: number | null;
-  photoIds: number[];
+  photos: TTracePhoto[];
 };
 
 const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, traces."startedAt",
   traces."endedAt", traces.distance, traces.duration, traces.geometry, traces."bikeId",
-  ARRAY(
-    SELECT photos.id FROM trace_photos AS photos
-    WHERE photos."traceId" = traces.id ORDER BY photos."takenAt" NULLS FIRST, photos.id
-  ) AS "photoIds"`;
+  COALESCE((
+    SELECT json_agg(
+      json_build_object(
+        'id', photos.id, 'takenAt', photos."takenAt", 'position', photos.position
+      ) ORDER BY photos."takenAt" NULLS FIRST, photos.id
+    )
+    FROM trace_photos AS photos WHERE photos."traceId" = traces.id
+  ), '[]'::json) AS photos`;
 
 // The traces of the period, latest first. 'other' also matches the traces without a type.
 // bike: an id, or 'none' for the traces without one
@@ -1345,12 +1352,23 @@ export async function addTracePhoto(
   photo: TStoredImage,
   thumbnail: TStoredImage,
   takenAt: Date | null,
+  position: [number, number] | null,
 ) {
   const { rowCount } = await query(
-    `INSERT INTO trace_photos ("traceId", key, type, "thumbnailKey", "thumbnailType", "takenAt")
-     SELECT id, $3, $4, $5, $6, $7 FROM traces
+    `INSERT INTO trace_photos ("traceId", key, type, "thumbnailKey", "thumbnailType",
+       "takenAt", position)
+     SELECT id, $3, $4, $5, $6, $7, $8 FROM traces
      WHERE "userId" = $1 AND id = $2 AND "deletedAt" IS NULL`,
-    [userId, traceId, photo.key, photo.type, thumbnail.key, thumbnail.type, takenAt],
+    [
+      userId,
+      traceId,
+      photo.key,
+      photo.type,
+      thumbnail.key,
+      thumbnail.type,
+      takenAt,
+      position && JSON.stringify(position),
+    ],
   );
 
   return !!rowCount;

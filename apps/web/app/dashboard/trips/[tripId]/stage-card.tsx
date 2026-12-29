@@ -1,6 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 
 import { Menu } from '../../../components';
+import { sortPhotos } from '../../../utils/trace-photos';
 import { getSummary, type TStage } from '../../../utils/trips';
 import { PhotoGallery } from '../../traces/photo-gallery';
 import { TraceCard } from '../../traces/trace-card';
@@ -29,8 +30,8 @@ export function StageCard({
 }) {
   const { departure, arrival, description, traces } = stage;
   const name = `${departure} → ${arrival}`;
-  const photos = traces.flatMap(({ id: traceId, photoIds }) =>
-    photoIds.map((id) => ({ id, traceId })),
+  const photos = sortPhotos(
+    traces.flatMap(({ id: traceId, photos }) => photos.map((photo) => ({ ...photo, traceId }))),
   );
   const summary = formatSummary(getSummary([stage]));
   const heading = (
