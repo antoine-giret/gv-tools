@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { fetchApi } from '../../utils/fetch-api';
 import { getPeriodBounds } from '../../utils/period';
+import type { TTracePhoto } from '../../utils/trace-photos';
 
 import { useTracesSync } from './use-traces-sync';
 
@@ -17,7 +18,7 @@ export type TTraceItem = {
   endedAt: string | null;
   geometry: GeoJSON.LineString | null;
   id: number;
-  photoIds: number[];
+  photos: TTracePhoto[];
   source: string;
   startedAt: string | null;
   title: string | null;

@@ -7,12 +7,12 @@ import type { TTraceItem } from '../../../hooks/queries/use-traces-list';
 import { PHOTOS_MAX } from '../../../utils/trace-photos';
 import { PhotoGallery } from '../photo-gallery';
 
-export function TracePhotos({ trace: { id: traceId, photoIds } }: { trace: TTraceItem }) {
+export function TracePhotos({ trace: { id: traceId, photos } }: { trace: TTraceItem }) {
   const { signedInUser } = useContext(UserContext);
   const add = useAddPhotos(signedInUser, traceId);
   // Beyond the maximum: not sent
   const [ignored, setIgnored] = useState(0);
-  const left = PHOTOS_MAX - photoIds.length;
+  const left = PHOTOS_MAX - photos.length;
   const failed = add.data ?? 0;
 
   function pick(files: File[]) {
@@ -56,12 +56,12 @@ export function TracePhotos({ trace: { id: traceId, photoIds } }: { trace: TTrac
           )}
         </div>
       )}
-      {photoIds.length > 0 && (
+      {photos.length > 0 && (
         <PhotoGallery
           deletable
           className="flex-wrap"
           label="Photos de la trace"
-          photos={photoIds.map((id) => ({ id, traceId }))}
+          photos={photos.map((photo) => ({ ...photo, traceId }))}
         />
       )}
     </section>

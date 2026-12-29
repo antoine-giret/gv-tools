@@ -56,6 +56,18 @@ function cleanPoints(segments: TTracePoint[][]) {
   return longest(chains);
 }
 
+// Where the ride was at a time, null out of it
+export function getPositionAt(segments: TTracePoint[][], time: number): [number, number] | null {
+  const points = cleanPoints(segments);
+  if (!points.length || time < points[0]!.time || time > points.at(-1)!.time) return null;
+
+  const { lng, lat } = points.reduce((a, b) =>
+    Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a,
+  );
+
+  return [lng, lat];
+}
+
 // Without the pauses nor the gaps between two segments. A pause is measured over a few seconds:
 // the GPS noise alone can exceed its speed between two points
 function getFigures(points: TCleanPoint[]) {

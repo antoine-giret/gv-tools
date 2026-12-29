@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { processTrace } from '../app/utils/trace-points.ts';
+import { getPositionAt, processTrace } from '../app/utils/trace-points.ts';
 
 const START = Date.parse('2026-07-12T08:00:00Z');
 // ~5 m of latitude: 18 km/h at one point per second
@@ -75,4 +75,11 @@ test('points without time, without movement or too few do not make a ride', () =
   assert.equal(processTrace([ride(1)]), null);
   assert.equal(processTrace([ride(100).map(([lng, lat]) => [lng, lat, null, null])]), null);
   assert.equal(processTrace([ride(100).map(([lng, , , time]) => [lng, 48.85, null, time])]), null);
+});
+
+test('a time gives the closest position of the ride, and none out of it', () => {
+  const points = ride(60);
+  assert.deepEqual(getPositionAt([points], START + 10_400), points[10].slice(0, 2));
+  assert.equal(getPositionAt([points], START - 1000), null);
+  assert.equal(getPositionAt([points], START + 60_000), null);
 });

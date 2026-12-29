@@ -5,12 +5,11 @@ import { useState } from 'react';
 import { fetchApi } from '../../utils/fetch-api';
 import { resizePhoto } from '../../utils/resize-photo';
 import {
-  getTakenAt,
   getTracePhotoUrl,
   PHOTO_MAX_BYTES,
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MAX_SIDE,
-  type TTracePhoto,
+  readExif,
 } from '../../utils/trace-photos';
 
 function useInvalidatePhotos(userId: number | undefined) {
@@ -36,13 +35,15 @@ export function useAddPhotos(user: TUser | null | undefined, traceId: number) {
       setDone(0);
 
       // One after the other: a phone cannot decode many photos at once. The order added only
-      // matters for those taken in the same second
+      // matters for those without a date
       for (const file of files.toSorted((a, b) => a.lastModified - b.lastModified)) {
         try {
           const photo = await resizePhoto(file, PHOTO_MAX_BYTES);
           const body = new FormData();
           body.set('photo', photo);
-          body.set('takenAt', (await getTakenAt(file)).toISOString());
+          const { position, takenAt } = await readExif(file);
+          if (takenAt) body.set('takenAt', takenAt);
+          if (position) body.set('position', JSON.stringify(position));
           body.set('thumbnail', await resizePhoto(photo, THUMBNAIL_MAX_BYTES, THUMBNAIL_MAX_SIDE));
           await fetchApi(`/api/users/${userId}/traces/${traceId}/photos`, { method: 'POST', body });
         } catch {
@@ -64,8 +65,8 @@ export function useDeletePhoto(user: TUser | null | undefined) {
   const invalidate = useInvalidatePhotos(userId);
 
   return useMutation({
-    mutationFn: async (photo: TTracePhoto) => {
-      await fetchApi(getTracePhotoUrl(userId!, photo), { method: 'DELETE' });
+    mutationFn: async ({ id, traceId }: { id: number; traceId: number }) => {
+      await fetchApi(getTracePhotoUrl(userId!, traceId, id), { method: 'DELETE' });
     },
     onSuccess: invalidate,
   });

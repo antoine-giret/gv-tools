@@ -44,15 +44,21 @@ export function getToday() {
 
 const isDistance = (value: unknown): value is number => isWithin(value, 1_000_000) && value > 0;
 
+export const parsePoint = (point: unknown): [number, number] | null =>
+  Array.isArray(point) && isWithin(point[0], 180) && isWithin(point[1], 90)
+    ? [point[0], point[1]]
+    : null;
+
 function parseAddress(value: unknown): TAddressInput | null {
   if (!isObject(value)) return null;
-  const { id, title, point } = value;
+  const { id, title } = value;
+  const point = parsePoint(value.point);
 
   if (id !== null && !isId(id)) return null;
   if (typeof title !== 'string' || !title.trim() || title.length > TITLE_MAX_LENGTH) return null;
-  if (!Array.isArray(point) || !isWithin(point[0], 180) || !isWithin(point[1], 90)) return null;
+  if (!point) return null;
 
-  return { id, title: title.trim(), point: [point[0], point[1]] };
+  return { id, title: title.trim(), point };
 }
 
 export function parseCommute(body: unknown): TCommuteSave | null {

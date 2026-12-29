@@ -10,6 +10,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { TCommuteSave } from '../../utils/commutes';
 import { ApiError, fetchApi } from '../../utils/fetch-api';
 import { getPeriodBounds } from '../../utils/period';
+import type { TTracePhoto } from '../../utils/trace-photos';
 
 import type { TTraceType } from './use-traces-list';
 import { useTracesSync } from './use-traces-sync';
@@ -220,7 +221,7 @@ export function useTrace({
         duration: number;
         end_datetime: string | null;
         geometry: GeoJSON.LineString;
-        photo_ids: number[];
+        photos: TTracePhoto[];
         source: string;
         start_datetime: string | null;
         title: string | null;

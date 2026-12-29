@@ -104,10 +104,12 @@ const addTrace = async (id, source) =>
       [id, source],
     )
   ).rows[0].id;
-const addPhoto = async (traceId, takenAt = null) => {
+const getPhotoIds = async (traceId) =>
+  (await db.getTrace(userId, traceId)).photos.map(({ id }) => id);
+const addPhoto = async (traceId, takenAt = null, position = null) => {
   const photo = await storage.storeImage('traces', image('photo'));
   const thumbnail = await storage.storeImage('traces', image('thumbnail'));
-  const added = await db.addTracePhoto(userId, traceId, photo, thumbnail, takenAt);
+  const added = await db.addTracePhoto(userId, traceId, photo, thumbnail, takenAt, position);
 
   return { added, keys: [photo.key, thumbnail.key] };
 };
@@ -122,7 +124,7 @@ test(
     await addPhoto(traceId);
     await addPhoto(traceId);
 
-    const { photoIds } = await db.getTrace(userId, traceId);
+    const photoIds = await getPhotoIds(traceId);
     assert.equal(photoIds.length, 2);
     assert.ok(photoIds[0] < photoIds[1]);
     const load = async (thumbnail) =>
@@ -132,7 +134,7 @@ test(
 
     assert.equal(await db.getTracePhoto(other, traceId, photoIds[0], false), undefined);
     await db.deleteTracePhoto(other, traceId, photoIds[0]);
-    assert.equal((await db.getTrace(userId, traceId)).photoIds.length, 2);
+    assert.equal((await getPhotoIds(traceId)).length, 2);
     assert.equal((await addPhoto(await addTrace(other, 'gpx'))).added, false);
   },
 );
@@ -143,19 +145,28 @@ test('the photos are sorted by date taken, those without one first', options, as
   await addPhoto(traceId, new Date('2026-07-12T08:00:00Z'));
   await addPhoto(traceId);
 
-  const { photoIds } = await db.getTrace(userId, traceId);
+  const photoIds = await getPhotoIds(traceId);
   const [late, early, undated] = photoIds.toSorted((a, b) => a - b);
   assert.deepEqual(photoIds, [undated, early, late]);
+});
+
+test('a photo keeps when and where it was taken', options, async () => {
+  const traceId = await addTrace(userId, 'gpx');
+  await addPhoto(traceId, new Date('2026-07-12T10:00:00Z'), [6.12, 45.9]);
+
+  const [photo] = (await db.getTrace(userId, traceId)).photos;
+  assert.equal(Date.parse(photo.takenAt), Date.parse('2026-07-12T10:00:00Z'));
+  assert.deepEqual(photo.position, [6.12, 45.9]);
 });
 
 test('deleting a photo deletes its files only', options, async () => {
   const traceId = await addTrace(userId, 'gpx');
   const [first, second] = [await addPhoto(traceId), await addPhoto(traceId)];
-  const [firstId, secondId] = (await db.getTrace(userId, traceId)).photoIds;
+  const [firstId, secondId] = await getPhotoIds(traceId);
 
   await db.deleteTracePhoto(userId, traceId, firstId);
   await storage.purgeDeletedPhotos();
-  assert.deepEqual((await db.getTrace(userId, traceId)).photoIds, [secondId]);
+  assert.deepEqual(await getPhotoIds(traceId), [secondId]);
   assert.deepEqual(await exist([...first.keys, ...second.keys]), [false, false, true, true]);
   assert.deepEqual(await db.getDeletedPhotos(), []);
 });
