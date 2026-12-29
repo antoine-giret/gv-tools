@@ -104,10 +104,10 @@ const addTrace = async (id, source) =>
       [id, source],
     )
   ).rows[0].id;
-const addPhoto = async (traceId) => {
+const addPhoto = async (traceId, takenAt = null) => {
   const photo = await storage.storeImage('traces', image('photo'));
   const thumbnail = await storage.storeImage('traces', image('thumbnail'));
-  const added = await db.addTracePhoto(userId, traceId, photo, thumbnail);
+  const added = await db.addTracePhoto(userId, traceId, photo, thumbnail, takenAt);
 
   return { added, keys: [photo.key, thumbnail.key] };
 };
@@ -136,6 +136,17 @@ test(
     assert.equal((await addPhoto(await addTrace(other, 'gpx'))).added, false);
   },
 );
+
+test('the photos are sorted by date taken, those without one first', options, async () => {
+  const traceId = await addTrace(userId, 'gpx');
+  await addPhoto(traceId, new Date('2026-07-12T10:00:00Z'));
+  await addPhoto(traceId, new Date('2026-07-12T08:00:00Z'));
+  await addPhoto(traceId);
+
+  const { photoIds } = await db.getTrace(userId, traceId);
+  const [late, early, undated] = photoIds.toSorted((a, b) => a - b);
+  assert.deepEqual(photoIds, [undated, early, late]);
+});
 
 test('deleting a photo deletes its files only', options, async () => {
   const traceId = await addTrace(userId, 'gpx');

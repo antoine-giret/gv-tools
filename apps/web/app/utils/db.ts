@@ -270,6 +270,8 @@ const MIGRATIONS: string[] = [
      "thumbnailType" TEXT NOT NULL
    );
    CREATE INDEX trace_photos_trace ON trace_photos ("traceId");`,
+  // Unknown for the photos added before: their EXIF data was not kept
+  `ALTER TABLE trace_photos ADD COLUMN "takenAt" TIMESTAMPTZ;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -1202,7 +1204,7 @@ const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, trac
   traces."endedAt", traces.distance, traces.duration, traces.geometry, traces."bikeId",
   ARRAY(
     SELECT photos.id FROM trace_photos AS photos
-    WHERE photos."traceId" = traces.id ORDER BY photos.id
+    WHERE photos."traceId" = traces.id ORDER BY photos."takenAt" NULLS FIRST, photos.id
   ) AS "photoIds"`;
 
 // The traces of the period, latest first. 'other' also matches the traces without a type.
@@ -1342,12 +1344,13 @@ export async function addTracePhoto(
   traceId: number,
   photo: TStoredImage,
   thumbnail: TStoredImage,
+  takenAt: Date | null,
 ) {
   const { rowCount } = await query(
-    `INSERT INTO trace_photos ("traceId", key, type, "thumbnailKey", "thumbnailType")
-     SELECT id, $3, $4, $5, $6 FROM traces
+    `INSERT INTO trace_photos ("traceId", key, type, "thumbnailKey", "thumbnailType", "takenAt")
+     SELECT id, $3, $4, $5, $6, $7 FROM traces
      WHERE "userId" = $1 AND id = $2 AND "deletedAt" IS NULL`,
-    [userId, traceId, photo.key, photo.type, thumbnail.key, thumbnail.type],
+    [userId, traceId, photo.key, photo.type, thumbnail.key, thumbnail.type, takenAt],
   );
 
   return !!rowCount;

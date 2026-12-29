@@ -97,7 +97,8 @@ does not change it. Deleting a bike deletes both.
 
 Photos are added to a trace from its page, 20 at most, and shown on the stages of the trips. The
 browser resizes each one like the photo of a bike, without EXIF data, and makes a thumbnail of
-400 px: the pages only load the thumbnails, and the photo once opened. Deleting a trace, here or on
+400 px: the pages only load the thumbnails, and the photo once opened. The date a photo was taken is
+read from its EXIF data beforehand and stored, to sort the photos of a trace. Deleting a trace, here or on
 Geovelo, deletes its photos. The row of a deleted photo stays without a trace until its files are
 removed from the bucket: right after the request, or at a next sync if it failed.
 
