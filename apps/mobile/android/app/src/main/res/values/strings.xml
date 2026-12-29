@@ -4,6 +4,9 @@
     <string name="title_activity_main">Activité vélo</string>
     <string name="package_name">fr.monactivitevelo</string>
     <string name="custom_url_scheme">fr.monactivitevelo</string>
+    <string name="record_widget_name">Démarrer un trajet</string>
+    <string name="record_widget_description">Ouvre l\'app et démarre l\'enregistrement.</string>
+    <string name="record_widget_go" translatable="false">Go</string>
     <!-- The notification shown while recording: @capgo/background-geolocation -->
     <string name="capacitor_background_geolocation_notification_channel_name">Enregistrement des trajets</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_launcher_foreground</string>

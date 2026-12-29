@@ -2,7 +2,7 @@
 
 import type { Icon as TIcon } from '@phosphor-icons/react';
 import { PauseIcon, PlayIcon, StopIcon, WarningIcon } from '@phosphor-icons/react/ssr';
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useState } from 'react';
 
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
@@ -37,6 +37,33 @@ function Recorder() {
   const [finishing, setFinishing] = useState(false);
   const [pending, setPending] = useState(false);
 
+  // A second tap waits for the phone to answer the first one
+  async function run(action: () => Promise<void>) {
+    setPending(true);
+    await action().finally(() => setPending(false));
+  }
+
+  // Asked by the widget of the Android app: apps/mobile/.../RecordWidget.java. A ride already on the
+  // phone is left as it is
+  const startFromWidget = useEffectEvent(() => {
+    if (status === null && !pending) void run(start);
+  });
+
+  useEffect(() => {
+    window.addEventListener('startrecording', startFromWidget);
+
+    return () => window.removeEventListener('startrecording', startFromWidget);
+  }, []);
+
+  useEffect(() => {
+    // The phone is not read yet
+    if (status === undefined || !new URLSearchParams(window.location.search).has('start')) return;
+
+    // Only once: not when the page is loaded again
+    window.history.replaceState(null, '', window.location.pathname);
+    startFromWidget();
+  }, [status]);
+
   // Opened in a browser, or in an APK older than the recorder
   if (!isRecorderAvailable())
     return (
@@ -46,12 +73,6 @@ function Recorder() {
     );
 
   const { distance, duration } = getLiveFigures(segments);
-
-  // A second tap waits for the phone to answer the first one
-  async function run(action: () => Promise<void>) {
-    setPending(true);
-    await action().finally(() => setPending(false));
-  }
 
   return (
     <div className="relative grow">
