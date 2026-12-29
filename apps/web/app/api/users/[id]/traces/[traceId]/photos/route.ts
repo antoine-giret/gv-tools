@@ -40,13 +40,22 @@ export async function POST(request: NextRequest, { params }: TParams) {
   const thumbnail = await readFile(form?.get('thumbnail'), THUMBNAIL_MAX_BYTES);
   if (thumbnail instanceof NextResponse) return thumbnail;
 
+  // Missing when sent by a page opened before the date was added
+  const takenAt = new Date(String(form?.get('takenAt')));
+
   const storedPhoto = await storeImage('traces', photo);
   let added = false;
   let thumbnailKey: string | undefined;
   try {
     const storedThumbnail = await storeImage('traces', thumbnail);
     thumbnailKey = storedThumbnail.key;
-    added = await addTracePhoto(id, traceId, storedPhoto, storedThumbnail);
+    added = await addTracePhoto(
+      id,
+      traceId,
+      storedPhoto,
+      storedThumbnail,
+      isNaN(takenAt.getTime()) ? null : takenAt,
+    );
   } finally {
     if (!added) await Promise.all([deleteImage(storedPhoto.key), deleteImage(thumbnailKey)]);
   }
