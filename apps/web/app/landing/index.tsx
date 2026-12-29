@@ -113,7 +113,7 @@ export function Landing() {
         </Feature>
         <Feature
           reversed
-          alt="Voyage le long du canal du Midi : 237 km en 5 étapes, sur la carte et en liste, avec trois photos de la première"
+          alt="Voyage le long de la Loire : 288 km en 5 étapes, sur la carte et en liste, avec les photos des deux premières"
           dark={tripDark}
           id="voyages"
           light={tripLight}
@@ -201,7 +201,7 @@ export function Landing() {
 
       <p className={`${containerClassName} pt-8 text-center text-sm text-muted`}>
         Projet indépendant, sans lien officiel avec Geovelo. Captures réalisées avec des données
-        fictives. Fonds de carte © OpenStreetMap et CARTO.
+        fictives, sauf le voyage. Fonds de carte © OpenStreetMap et CARTO.
       </p>
     </main>
   );
