@@ -1,0 +1,56 @@
+LICENCE PROPRIÉTAIRE - TOUS DROITS RÉSERVÉS
+
+Copyright (c) 2026 Antoine Giret
+
+1. Objet
+Cette licence s'applique au contenu de ce dépôt (le « Projet ») : code source,
+textes, images, logos, éléments graphiques et documentation. Le Projet est
+publié pour être consulté. Il n'est pas distribué sous une licence libre ou
+open source.
+
+2. Ce qui est autorisé
+Vous pouvez lire le Projet sur la plateforme où son auteur le publie. Si cette
+plateforme est GitHub, ses conditions d'utilisation permettent aussi à ses
+utilisateurs d'afficher et de dupliquer (« fork ») le dépôt au sein de GitHub.
+Cette licence ne retire pas ces droits et n'en accorde aucun autre.
+
+3. Ce qui est interdit sans autorisation
+Sauf autorisation écrite et préalable d'Antoine Giret, il est interdit, en tout
+ou partie, à titre gratuit ou commercial :
+  a) de copier ou de reproduire le Projet ;
+  b) de le modifier, de le traduire ou d'en créer une œuvre dérivée ;
+  c) de le publier, de le distribuer, de le vendre, de le louer ou de le
+     concéder en sous-licence ;
+  d) de l'exécuter, de le déployer ou de l'héberger ;
+  e) de le réutiliser dans un autre produit, service ou projet ;
+  f) de supprimer ou de modifier les mentions de droit d'auteur.
+
+4. Exceptions légales
+Cette licence ne limite pas les droits que la loi accorde et auxquels il n'est
+pas possible de renoncer, comme le droit de courte citation.
+
+5. Composants tiers
+Les composants tiers présents dans le dépôt ou utilisés par le Projet, dont les
+dépendances, le wrapper Gradle et les skills du dossier .claude/skills, restent
+soumis à leurs propres licences. Les marques et logos de tiers, dont ceux de
+Geovelo, appartiennent à leurs propriétaires.
+
+6. Absence de garantie
+Le Projet est fourni « en l'état », sans garantie d'aucune sorte. Dans les
+limites permises par la loi, son auteur ne peut être tenu responsable des
+dommages liés à son utilisation.
+
+7. Droit applicable
+Cette licence est soumise au droit français. La version française fait foi.
+
+--------------------------------------------------------------------------------
+
+ENGLISH SUMMARY (for information only, the French version prevails)
+
+Copyright (c) 2026 Antoine Giret. All rights reserved.
+
+This repository is published for reading only. It is not open source. Except for
+the rights granted by GitHub's Terms of Service or by law, no part of it may be
+copied, modified, distributed, run, hosted or reused, for free or commercially,
+without prior written permission from Antoine Giret. Third-party components
+remain under their own licenses. Provided "as is", without warranty of any kind.
