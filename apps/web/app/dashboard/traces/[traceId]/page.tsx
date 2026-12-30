@@ -3,6 +3,7 @@
 import {
   ArrowLeftIcon,
   DownloadSimpleIcon,
+  GlobeIcon,
   PencilSimpleIcon,
   TrashIcon,
 } from '@phosphor-icons/react/ssr';
@@ -20,7 +21,6 @@ import { usePageTitle } from '../../../hooks/use-page-title';
 import { getKeptPeriodQuery } from '../../../hooks/use-period';
 import { ApiError } from '../../../utils/fetch-api';
 import { TraceMap } from '../../fmd/calendar/trace-map';
-import { PublicTag } from '../../visibility';
 import { formatDateTime } from '../format';
 import { openedFromList } from '../trace-card';
 import { DeleteTraceDialog, EditTraceDialog } from '../trace-dialogs';
@@ -105,6 +105,17 @@ export default function TracePage() {
                       onClick: () => download.mutate(trace),
                     },
                   ]),
+              // Not served while the profile is private
+              ...(trace.isPublic && signedInUser?.isPublic
+                ? [
+                    {
+                      Icon: GlobeIcon,
+                      label: 'Page publique',
+                      onClick: () =>
+                        router.push(`/u/${signedInUser.publicId}/traces/${trace.publicId}`),
+                    },
+                  ]
+                : []),
               {
                 danger: true,
                 Icon: TrashIcon,
@@ -124,10 +135,7 @@ export default function TracePage() {
                 Le téléchargement a échoué.
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <TraceTags trace={trace} />
-              {trace.isPublic && <PublicTag label="Publique" path={`traces/${trace.publicId}`} />}
-            </div>
+            <TraceTags trace={trace} />
             <TraceStats trace={trace} />
             {trace.geometry && (
               <TraceMap fullscreen className="h-80 md:h-[28rem]" geometry={trace.geometry} />

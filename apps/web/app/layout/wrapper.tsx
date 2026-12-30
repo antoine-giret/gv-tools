@@ -6,8 +6,10 @@ import { Header } from './header';
 
 export async function Wrapper({
   children,
+  nativeApp,
 }: Readonly<{
   children: React.ReactNode;
+  nativeApp: boolean;
 }>) {
   const userId = await getSignedInUserId();
 
@@ -22,7 +24,7 @@ export async function Wrapper({
         </a>
         <Header />
         {children}
-        <Footer />
+        <Footer nativeApp={nativeApp} />
       </div>
     </Providers>
   );

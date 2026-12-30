@@ -1,6 +1,12 @@
 'use client';
 
-import { ArrowLeftIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
+import {
+  ArrowLeftIcon,
+  GlobeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react/ssr';
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useMemo, useRef, useState } from 'react';
 
@@ -11,7 +17,6 @@ import { useSortStages, useTrips } from '../../../hooks/queries/use-trips';
 import { usePageTitle } from '../../../hooks/use-page-title';
 import { getSummary, moveItem, type TStage, type TTrip } from '../../../utils/trips';
 import { statsMap } from '../../stats/types';
-import { PublicTag } from '../../visibility';
 import { formatDays } from '../format';
 import { DeleteTripDialog, TripDialog } from '../trip-dialogs';
 import { TripsMap, TTripLines } from '../trips-map';
@@ -48,6 +53,17 @@ export default function TripPage() {
           <Menu
             items={[
               { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
+              // Not served while the profile is private
+              ...(trip.isPublic && signedInUser?.isPublic
+                ? [
+                    {
+                      Icon: GlobeIcon,
+                      label: 'Page publique',
+                      onClick: () =>
+                        router.push(`/u/${signedInUser.publicId}/trips/${trip.publicId}`),
+                    },
+                  ]
+                : []),
               {
                 danger: true,
                 Icon: TrashIcon,
@@ -89,7 +105,7 @@ function getDays({ stages }: TTrip) {
 }
 
 function TripContent({ trip, trips }: { trip: TTrip; trips: TTrip[] }) {
-  const { color, description, id, isPublic, publicId, stages } = trip;
+  const { color, description, id, stages } = trip;
   const { signedInUser } = useContext(UserContext);
   const mapRef = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<number | null>(null);
@@ -118,7 +134,6 @@ function TripContent({ trip, trips }: { trip: TTrip; trips: TTrip[] }) {
 
   return (
     <>
-      {isPublic && <PublicTag label="Public" path={`trips/${publicId}`} />}
       {stages.length > 0 && (
         <div className="grid grid-cols-2 gap-x-6">
           <StatCard label="km" value={statsMap.distance.format(distance)} />
