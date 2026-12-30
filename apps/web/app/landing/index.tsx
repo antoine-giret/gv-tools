@@ -107,9 +107,9 @@ export function Landing() {
           light={tracesLight}
           title="Toutes vos traces dans la même liste"
         >
-          Les trajets enregistrés avec Geovelo arrivent tout seuls, toutes les heures. Pour les
-          autres, importez les fichiers GPX exportés de Garmin ou de Strava. Vous pouvez renommer
-          chaque trace, changer son type et la retrouver avec les filtres.
+          Les trajets enregistrés dans l&apos;application ou avec Geovelo arrivent tout seuls. Pour
+          les autres, importez vos fichiers GPX. Vous pouvez renommer chaque trace, changer son type
+          ou son vélo, et la retrouver avec les filtres.
         </Feature>
         <Feature
           reversed
