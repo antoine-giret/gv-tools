@@ -18,7 +18,9 @@ export type TTraceItem = {
   endedAt: string | null;
   geometry: GeoJSON.LineString | null;
   id: number;
+  isPublic: boolean;
   photos: TTracePhoto[];
+  publicId: string;
   source: string;
   startedAt: string | null;
   title: string | null;
@@ -114,6 +116,7 @@ export function useUpdateTrace(user: TUser | null | undefined) {
     }: {
       bikeId: number | null;
       id: number;
+      isPublic: boolean;
       title: string;
       type: TTraceType;
     }) => {

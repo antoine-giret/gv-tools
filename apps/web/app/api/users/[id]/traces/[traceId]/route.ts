@@ -33,6 +33,8 @@ export async function GET(request: NextRequest, { params }: TParams) {
     duration: trace.duration,
     geometry: trace.geometry,
     bike_id: trace.bikeId,
+    is_public: trace.isPublic,
+    public_id: trace.publicId,
     photos: trace.photos,
   });
 }
@@ -44,17 +46,19 @@ export async function PATCH(request: NextRequest, { params }: TParams) {
 
   const body = (await request.json().catch(() => null)) as {
     bikeId?: unknown;
+    isPublic?: unknown;
     title?: unknown;
     type?: unknown;
   } | null;
-  // Kept when missing: sent by a page opened before bikes existed
-  const bikeId = body?.bikeId === undefined ? trace.bikeId : body.bikeId;
+  // Kept when missing: sent by a page opened before they existed
+  const { bikeId = trace.bikeId, isPublic = trace.isPublic } = body ?? {};
   if (
     typeof body?.title !== 'string' ||
     body.title.length > 255 ||
     typeof body.type !== 'string' ||
     !traceTypes.includes(body.type) ||
-    (bikeId !== null && !isId(bikeId))
+    (bikeId !== null && !isId(bikeId)) ||
+    typeof isPublic !== 'boolean'
   )
     return NextResponse.json({ detail: 'Invalid trace.' }, { status: 400 });
 
@@ -62,6 +66,7 @@ export async function PATCH(request: NextRequest, { params }: TParams) {
     title: body.title.trim() || null,
     type: body.type as TTraceType,
     bikeId,
+    isPublic,
   });
   syncInBackground(id);
 

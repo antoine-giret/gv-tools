@@ -221,7 +221,9 @@ export function useTrace({
         duration: number;
         end_datetime: string | null;
         geometry: GeoJSON.LineString;
+        is_public: boolean;
         photos: TTracePhoto[];
+        public_id: string;
         source: string;
         start_datetime: string | null;
         title: string | null;

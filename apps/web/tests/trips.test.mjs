@@ -30,11 +30,13 @@ const stage = (overrides) => ({ ...input(), id: 1, traces: [], ...overrides });
 
 test('parseTrip needs a title and a color of the palette', () => {
   const color = TRIP_COLORS[0].value;
-  assert.deepEqual(parseTrip({ title: ' Loire ', color, description: '' }), {
+  assert.deepEqual(parseTrip({ title: ' Loire ', color, description: '', isPublic: true }), {
     title: 'Loire',
     color,
     description: '',
+    isPublic: true,
   });
+  assert.equal(parseTrip({ title: 'Loire', color, description: '', isPublic: 1 }), null);
   assert.equal(parseTrip({ title: ' ', color, description: '' }), null);
   assert.equal(parseTrip({ title: 'Loire', color: 'red', description: '' }), null);
   assert.equal(parseTrip(null), null);

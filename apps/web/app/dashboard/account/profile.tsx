@@ -1,12 +1,12 @@
 'use client';
 
-import { PencilSimpleIcon, UserIcon } from '@phosphor-icons/react/ssr';
-import { TUser, USERNAME_MAX_LENGTH } from '@repo/models';
+import { PencilSimpleIcon } from '@phosphor-icons/react/ssr';
+import { CITY_MAX_LENGTH, TUser, USERNAME_MAX_LENGTH } from '@repo/models';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Card, IconButton, ImagePicker, Input } from '../../components';
+import { Avatar, Button, Card, Checkbox, IconButton, ImagePicker, Input } from '../../components';
 import { ApiError, fetchApi } from '../../utils/fetch-api';
 
 const AVATAR_SIZE = 256;
@@ -43,27 +43,6 @@ async function resizeAvatar(file: File) {
   );
 }
 
-function Avatar({ src }: { src: string | null }) {
-  if (!src)
-    return (
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent xl:size-20">
-        <UserIcon aria-hidden="true" className="size-6 xl:size-10" />
-      </div>
-    );
-
-  // Served by the API to the signed-in user only, or a local preview: not optimized
-  return (
-    <Image
-      unoptimized
-      alt=""
-      className="size-12 shrink-0 rounded-full object-cover xl:size-20"
-      height={80}
-      src={src}
-      width={80}
-    />
-  );
-}
-
 export function Profile({ user }: { user: TUser }) {
   const [editing, setEditing] = useState(false);
 
@@ -76,7 +55,16 @@ export function Profile({ user }: { user: TUser }) {
           <Avatar src={user.profilePicture} />
           <div className="flex min-w-0 flex-1 flex-col xl:w-full xl:flex-none">
             <span className="truncate font-semibold">{user.username}</span>
+            {user.city && <span className="truncate text-muted">{user.city}</span>}
             {user.email && <span className="truncate text-muted">{user.email}</span>}
+            {user.isPublic && (
+              <Link
+                className="rounded-sm text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2 pointer-coarse:py-3"
+                href={`/u/${user.publicId}`}
+              >
+                Voir mon profil public
+              </Link>
+            )}
           </div>
           <div className="shrink-0 xl:absolute xl:top-3 xl:right-3">
             <IconButton
@@ -94,6 +82,8 @@ export function Profile({ user }: { user: TUser }) {
 function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
   const queryClient = useQueryClient();
   const [username, setUsername] = useState(user.username ?? '');
+  const [city, setCity] = useState(user.city ?? '');
+  const [isPublic, setIsPublic] = useState(user.isPublic);
   // undefined: unchanged, null: removed
   const [avatar, setAvatar] = useState<Blob | null>();
   const [readError, setReadError] = useState(false);
@@ -117,12 +107,16 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
     mutationFn: async () => {
       const requests: Promise<Response>[] = [];
 
-      if (trimmedUsername !== user.username)
+      if (
+        trimmedUsername !== user.username ||
+        city.trim() !== (user.city ?? '') ||
+        isPublic !== user.isPublic
+      )
         requests.push(
           fetchApi(`/api/users/${user.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: trimmedUsername }),
+            body: JSON.stringify({ username: trimmedUsername, city, isPublic }),
           }),
         );
       if (avatar === null)
@@ -182,6 +176,21 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
         onChange={setUsername}
         placeholder=""
         value={username}
+      />
+      <Input
+        id="profile-city"
+        label="Ville (facultative)"
+        maxLength={CITY_MAX_LENGTH}
+        onChange={setCity}
+        placeholder=""
+        value={city}
+      />
+      <Checkbox
+        checked={isPublic}
+        help="Toute personne ayant le lien voit votre avatar, votre pseudo, votre ville, votre date d'inscription, la distance et le nombre de toutes vos traces, ainsi que les traces et voyages que vous avez rendus publics."
+        id="profile-public"
+        label="Profil public"
+        onChange={setIsPublic}
       />
       {error && (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">

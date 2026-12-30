@@ -62,6 +62,9 @@ function UserProvider({
         geoveloLinked: userData.geovelo_linked,
         googleLinked: userData.google_linked,
         hasTraces: first_trace_at !== null,
+        city: userData.city,
+        isPublic: userData.is_public,
+        publicId: userData.public_id,
       });
     } else if (userId === null) setSignedInUser(null);
   }, [userData, userId, setSignedInUser]);

@@ -1,4 +1,5 @@
 export type TUser = {
+  city: string | null;
   email: string | null;
   // The sign-up or the first trace, whichever comes first: an imported trace can be older
   firstDate: Date;
@@ -8,8 +9,12 @@ export type TUser = {
   googleLinked: boolean;
   hasTraces: boolean;
   id: number;
+  // Whether the page of the profile can be seen by anyone, at /u/<publicId>
+  isPublic: boolean;
   profilePicture: string | null;
+  publicId: string;
   username: string;
 };
 
 export const USERNAME_MAX_LENGTH = 50;
+export const CITY_MAX_LENGTH = 100;

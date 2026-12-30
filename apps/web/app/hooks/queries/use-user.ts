@@ -18,6 +18,9 @@ export function useUser(userId: number | null) {
         geovelo_id: string | null;
         geovelo_linked: boolean;
         google_linked: boolean;
+        city: string | null;
+        is_public: boolean;
+        public_id: string;
       }>;
     },
     enabled: !!userId,

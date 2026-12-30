@@ -105,6 +105,23 @@ Geovelo traces, which have no times. Deleting a trace, here or on
 Geovelo, deletes its photos. The row of a deleted photo stays without a trace until its files are
 removed from the bucket: right after the request, or at a next sync if it failed.
 
+## Public profile
+
+The profile of a user is private until they make it public from "Mon compte". It is then shown to
+anyone at `/u/<publicId>`, with the traces and trips made public one by one: from the page of each, or
+when a ride recorded in the app is saved. Imported and synced traces are always private at first.
+
+- The addresses only hold random public ids, never the numeric ones, and search engines are asked not
+  to index them.
+- The distance and the number of traces cover every trace, private ones included.
+- A public trip shows the line of all its traces, even the private ones, which stay out of the profile.
+- The server removes what is within 300 m of both ends of each line. The time, the photos, the bike
+  and the source of a trace are never sent.
+- Anything not public shows "Page introuvable". The status of that page is 200, as the layout is already
+  being streamed.
+- `users."createdAt"` becomes the date of the Geovelo account once linked, so the sign-up date is in
+  `"signedUpAt"`. It was lost for the users linked before, who have the day the project started instead.
+
 ## Images
 
 The avatars, the bike photos and the trace photos are stored in the private `uploads` bucket of Neon Object Storage,
@@ -186,4 +203,10 @@ The tests of the images also need the local S3 server (`docker compose up storag
 
 ```bash
 TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/images-db.test.mjs
+```
+
+So are the rules of the public profile:
+
+```bash
+TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/public-db.test.mjs
 ```

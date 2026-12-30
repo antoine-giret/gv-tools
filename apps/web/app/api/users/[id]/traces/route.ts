@@ -48,7 +48,7 @@ const isPoint = (point: unknown): point is TTracePoint =>
   point.length === 4 &&
   point.every((value) => value === null || typeof value === 'number');
 
-// Body: { title, type, source, segments, bikeId }, source being 'app' for a ride recorded here or
+// Body: { title, type, source, segments, bikeId, isPublic }, source being 'app' for a ride recorded here or
 // 'gpx', the default, for an imported file. Each segment a list of [longitude, latitude,
 // elevation, epoch in ms]. 409 with the id of the stored trace when it is already there: a client that got
 // no answer can send it again
@@ -62,6 +62,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const body = (await request.json().catch(() => null)) as {
     bikeId?: unknown;
+    isPublic?: unknown;
     segments?: unknown;
     source?: unknown;
     title?: unknown;
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ![undefined, 'app', 'gpx'].includes(body.source as string | undefined) ||
     // Missing from the pages opened before bikes existed
     ((body.bikeId ?? null) !== null && !isId(body.bikeId)) ||
+    ![undefined, true, false].includes(body.isPublic as boolean | undefined) ||
     !Array.isArray(body.segments) ||
     !body.segments.every((segment) => Array.isArray(segment) && segment.every(isPoint))
   )
@@ -96,6 +98,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       geometry: simplifyLineString(trace.geometry, SIMPLIFY_TOLERANCE_M),
       points: segments,
       bikeId: (body.bikeId ?? null) as number | null,
+      isPublic: body.isPublic === true,
     },
     getTraceCells(trace.geometry),
   );

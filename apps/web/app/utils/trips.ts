@@ -18,7 +18,13 @@ export const NAME_MAX_LENGTH = 100;
 export const DESCRIPTION_MAX_LENGTH = 2000;
 const TRACES_MAX = 100;
 
-export type TTripInput = { title: string; color: string; description: string };
+export type TTripInput = {
+  title: string;
+  color: string;
+  description: string;
+  // Unchanged when missing: not sent by the pages opened before it existed
+  isPublic?: boolean;
+};
 
 // What is typed for a stage without traces. Days are YYYY-MM-DD, the distance in meters
 type TStageFigures = {
@@ -33,20 +39,25 @@ export type TStageInput = TStageTexts & TStageFigures & { traceIds: number[] };
 
 export type TStage = TStageTexts & TStageFigures & { id: number; traces: TTraceItem[] };
 
-export type TTrip = TTripInput & { id: number; stages: TStage[] };
+export type TTrip = Required<TTripInput> & { id: number; publicId: string; stages: TStage[] };
+
+type TSummaryStage = TStageFigures & {
+  traces: Pick<TTraceItem, 'distance' | 'endedAt' | 'startedAt'>[];
+};
 
 const parseText = (value: unknown, max: number) =>
   typeof value === 'string' && value.trim().length <= max ? value.trim() : null;
 
 export function parseTrip(body: unknown): TTripInput | null {
-  const { title, color, description } = (body ?? {}) as Record<string, unknown>;
+  const { title, color, description, isPublic } = (body ?? {}) as Record<string, unknown>;
   const parsedTitle = parseText(title, NAME_MAX_LENGTH);
   const parsedDescription = parseText(description, DESCRIPTION_MAX_LENGTH);
 
   if (!parsedTitle || parsedDescription === null) return null;
   if (!TRIP_COLORS.some(({ value }) => value === color)) return null;
+  if (isPublic !== undefined && typeof isPublic !== 'boolean') return null;
 
-  return { title: parsedTitle, color: color as string, description: parsedDescription };
+  return { title: parsedTitle, color: color as string, description: parsedDescription, isPublic };
 }
 
 export const parseIds = (value: unknown, max: number): number[] | null =>
@@ -81,22 +92,27 @@ export function parseStage(body: unknown): TStageInput | null {
 }
 
 // The local day, as YYYY-MM-DD
-const toLocalDay = (date: string) => new Date(date).toLocaleDateString('sv');
+const toLocalDay = (date: string, timeZone?: string) =>
+  new Date(date).toLocaleDateString('sv', { timeZone });
 
-function getStageFigures({ traces, startDate, endDate, distance }: TStage) {
+function getStageFigures(
+  { traces, startDate, endDate, distance }: TSummaryStage,
+  timeZone?: string,
+) {
   if (traces.length === 0) return { days: [startDate, endDate], distance: distance ?? 0 };
 
   return {
     days: traces.flatMap(({ startedAt, endedAt }) =>
-      [startedAt, endedAt].map((date) => date && toLocalDay(date)),
+      [startedAt, endedAt].map((date) => date && toLocalDay(date, timeZone)),
     ),
     distance: traces.reduce((total, trace) => total + (trace.distance ?? 0), 0),
   };
 }
 
-// The first and last days and the distance of one or several stages
-export function getSummary(stages: TStage[]) {
-  const figures = stages.map(getStageFigures);
+// The first and last days and the distance of one or several stages. The time zone is needed on the
+// server, which is not in the one of the user
+export function getSummary(stages: TSummaryStage[], timeZone?: string) {
+  const figures = stages.map((stage) => getStageFigures(stage, timeZone));
   const days = figures
     .flatMap(({ days }) => days)
     .filter((day) => !!day)
@@ -110,7 +126,7 @@ export function getSummary(stages: TStage[]) {
 }
 
 // Latest first, after the ones without a date: they are being filled in
-export function sortTrips(trips: TTrip[]) {
+export function sortTrips<T extends { id: number; stages: TSummaryStage[] }>(trips: T[]) {
   return trips
     .map((trip) => ({ trip, startDate: getSummary(trip.stages).startDate ?? '9999' }))
     .sort((a, b) => b.startDate.localeCompare(a.startDate) || b.trip.id - a.trip.id)

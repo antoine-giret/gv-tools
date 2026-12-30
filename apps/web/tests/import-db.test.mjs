@@ -55,6 +55,7 @@ const importTrace = (start, end, user = userId, source = 'gpx') =>
       duration: 1200,
       geometry: { type: 'LineString', coordinates: [home.coordinates, work.coordinates] },
       points: [[[2.35, 48.85, null, 1]]],
+      isPublic: false,
     },
     ['881fb46625fffff'],
   );
@@ -108,7 +109,7 @@ test(
 test('an imported trace is removed at once and can be imported again', options, async () => {
   const { id } = await importTrace('08:00', '08:30');
   assert.deepEqual(await db.getH3Cells(userId), ['881fb46625fffff']);
-  await db.updateTrace(userId, id, { title: 'Travail', type: 'commute' });
+  await db.updateTrace(userId, id, { title: 'Travail', type: 'commute', isPublic: false });
   assert.deepEqual(await db.getPendingTraces(userId), []);
 
   await db.deleteTrace(await db.createUser('other', null), id);
@@ -247,7 +248,7 @@ test('a trace is given a bike of its user, and found by it', options, async () =
   const [{ id: otherBikeId }] = await db.getBikes(other);
   const id = await addGeoveloTrace('08:00', 1800);
   const update = (values) =>
-    db.updateTrace(userId, id, { title: null, type: 'other', bikeId, ...values });
+    db.updateTrace(userId, id, { title: null, type: 'other', bikeId, isPublic: false, ...values });
   const list = async (bike) =>
     (
       await db.getTracesPage(userId, new Date('2026-07-13'), new Date('2026-07-14'), {
@@ -297,7 +298,7 @@ test('the distance of a bike is typed, then follows its rides and deletions', op
   const getDistance = async () => (await db.getBikes(userId))[0].distance;
   const addTrace = async (start, end) => {
     const { id } = await importTrace(start, end);
-    await db.updateTrace(userId, id, { title: null, type: 'other', bikeId });
+    await db.updateTrace(userId, id, { title: null, type: 'other', bikeId, isPublic: false });
     return id;
   };
   // Typed on 2026-07-13 at 12:00
@@ -382,7 +383,7 @@ test('the distance of a bike on a past day leaves out the rides since', options,
   await db.addBike(userId, bike);
   const [{ id: bikeId }] = await db.getBikes(userId);
   const { id } = await importTrace('08:00', '08:30');
-  await db.updateTrace(userId, id, { title: null, type: 'other', bikeId });
+  await db.updateTrace(userId, id, { title: null, type: 'other', bikeId, isPublic: false });
 
   // Typed after the ride, so it covers it
   await db.updateBike(userId, bikeId, { ...bike, distance: 100_000 });

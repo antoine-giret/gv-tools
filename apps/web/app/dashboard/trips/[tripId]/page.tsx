@@ -11,6 +11,7 @@ import { useSortStages, useTrips } from '../../../hooks/queries/use-trips';
 import { usePageTitle } from '../../../hooks/use-page-title';
 import { getSummary, moveItem, type TStage, type TTrip } from '../../../utils/trips';
 import { statsMap } from '../../stats/types';
+import { PublicTag } from '../../visibility';
 import { formatDays } from '../format';
 import { DeleteTripDialog, TripDialog } from '../trip-dialogs';
 import { TripsMap, TTripLines } from '../trips-map';
@@ -88,7 +89,7 @@ function getDays({ stages }: TTrip) {
 }
 
 function TripContent({ trip, trips }: { trip: TTrip; trips: TTrip[] }) {
-  const { color, description, id, stages } = trip;
+  const { color, description, id, isPublic, publicId, stages } = trip;
   const { signedInUser } = useContext(UserContext);
   const mapRef = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<number | null>(null);
@@ -117,6 +118,7 @@ function TripContent({ trip, trips }: { trip: TTrip; trips: TTrip[] }) {
 
   return (
     <>
+      {isPublic && <PublicTag label="Public" path={`trips/${publicId}`} />}
       {stages.length > 0 && (
         <div className="grid grid-cols-2 gap-x-6">
           <StatCard label="km" value={statsMap.distance.format(distance)} />
