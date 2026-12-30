@@ -27,8 +27,15 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() {
                 WebView webView = bridge.getWebView();
-                if (webView.canGoBack()) webView.goBack();
-                else moveTaskToBack(true);
+                // Not while a dialog is saving: see form-dialog.tsx
+                webView.evaluateJavascript(
+                    "!!document.querySelector('dialog[open] form[aria-busy=true]')",
+                    (saving) -> {
+                        if ("true".equals(saving)) return;
+                        if (webView.canGoBack()) webView.goBack();
+                        else moveTaskToBack(true);
+                    }
+                );
             }
         });
     }

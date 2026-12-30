@@ -85,7 +85,8 @@ export function BikeDialog({
           { onSuccess: close },
         )
       }
-      pending={save.isPending || reading}
+      pending={save.isPending}
+      saveDisabled={reading}
       submit="save"
       title={bike ? 'Modifier le vélo' : 'Ajouter un vélo'}
     >

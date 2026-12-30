@@ -1,4 +1,5 @@
 import type { Icon as TIcon } from '@phosphor-icons/react';
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/ssr';
 
 const sizeClassNames = { sm: 'h-control px-3', md: 'h-control px-6' };
 
@@ -6,6 +7,7 @@ export function Button({
   disabled,
   Icon,
   label,
+  loading,
   size = 'md',
   variant: _variant,
   ...props
@@ -13,6 +15,7 @@ export function Button({
   disabled?: boolean;
   Icon?: TIcon;
   label: string;
+  loading?: boolean;
   // sm: several on a line on a phone
   size?: 'sm' | 'md';
   variant?: 'text' | 'outlined' | 'contained';
@@ -52,6 +55,9 @@ export function Button({
     <div className={rippleClassName}>
       {/* Not a submit button inside a form unless asked */}
       <button className={className} disabled={disabled} type="button" {...props}>
+        {loading && (
+          <ArrowsClockwiseIcon aria-hidden="true" className={`${iconClassName} animate-spin`} />
+        )}
         {Icon && <Icon className={iconClassName} />}
         {label}
       </button>
