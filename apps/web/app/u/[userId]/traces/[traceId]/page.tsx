@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { ShareButton } from '../../../../components/share-button';
 import { TraceMap } from '../../../../dashboard/fmd/calendar/trace-map';
 import { traceTypesLabels } from '../../../../dashboard/traces/format';
 import { TraceStats } from '../../../../dashboard/traces/trace-stats';
@@ -9,6 +10,9 @@ import { findPublicTrace, findPublicUser, getPublicName } from '../../../../util
 import { BackLink } from '../../../back-link';
 
 type TProps = { params: Promise<{ traceId: string; userId: string }> };
+
+const getTitle = (trace: { title: string | null }, user: { username: string | null }) =>
+  `${trace.title || 'Trace'}, par ${getPublicName(user.username)}`;
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
   const { traceId, userId } = await params;
@@ -19,7 +23,7 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
   if (!trace || !user) return {};
 
   return {
-    title: `${trace.title || 'Trace'}, par ${getPublicName(user.username)}`,
+    title: getTitle(trace, user),
     description: formatSummary({
       startDate: trace.day,
       endDate: trace.day,
@@ -41,11 +45,21 @@ export default async function PublicTracePage({ params }: TProps) {
   return (
     <>
       <BackLink userId={userId} username={getPublicName(user.username)} />
-      <div className="flex flex-col">
-        <h1 className="font-display text-2xl font-semibold break-words">{title || 'Sans titre'}</h1>
-        <p className="text-muted">
-          {[formatDays(day, day), traceTypesLabels[type ?? 'other']].filter(Boolean).join(' · ')}
-        </p>
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="font-display text-2xl font-semibold break-words">
+            {title || 'Sans titre'}
+          </h1>
+          <p className="text-muted">
+            {[formatDays(day, day), traceTypesLabels[type ?? 'other']].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <ShareButton
+          kind="trace"
+          name={getTitle(trace, user)}
+          path={`/u/${userId}/traces/${traceId}`}
+          userId={userId}
+        />
       </div>
       <TraceStats trace={trace} />
       {geometry && (

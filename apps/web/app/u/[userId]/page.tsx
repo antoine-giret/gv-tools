@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { Avatar } from '../../components/avatar';
+import { ShareButton } from '../../components/share-button';
 import { StatCard } from '../../components/stat-card';
 import { statsMap } from '../../dashboard/stats/types';
 import { formatDuration, traceTypesLabels } from '../../dashboard/traces/format';
@@ -60,13 +61,19 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
     <>
       <div className="flex items-center gap-4">
         <Avatar src={hasAvatar ? `/api/public/users/${userId}/avatar?v=${avatarVersion}` : null} />
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="font-display text-2xl font-semibold break-words">
             {getPublicName(username)}
           </h1>
           {city && <p className="break-words text-muted">{city}</p>}
           <p className="text-sm text-muted">Inscrit depuis {signedUpFormat.format(signedUpAt)}</p>
         </div>
+        <ShareButton
+          kind="profile"
+          name={getPublicName(username)}
+          path={`/u/${userId}`}
+          userId={userId}
+        />
       </div>
       <div className="grid grid-cols-2 gap-x-6">
         <StatCard label="km" value={statsMap.distance.format(distance)} />

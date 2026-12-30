@@ -27,3 +27,9 @@ export async function shareFromApp(blob: Blob, filename: string) {
   // Also rejects when the user closes the share sheet
   await Share.share({ files: [uri] }).catch((err) => console.warn(err));
 }
+
+export async function shareLinkFromApp(data: { text: string; title: string; url: string }) {
+  const { Share } = await import('@capacitor/share');
+  // Also rejects when the user closes the share sheet
+  await Share.share(data).catch((err) => console.warn(err));
+}

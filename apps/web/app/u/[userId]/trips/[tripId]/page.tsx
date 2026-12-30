@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { ShareButton } from '../../../../components/share-button';
 import { StatCard } from '../../../../components/stat-card';
 import { statsMap } from '../../../../dashboard/stats/types';
 import { formatDays, formatSummary } from '../../../../dashboard/trips/format';
@@ -39,9 +40,17 @@ export default async function PublicTripPage({ params }: TProps) {
   return (
     <>
       <BackLink userId={userId} username={getPublicName(user.username)} />
-      <div className="flex flex-col">
-        <h1 className="font-display text-2xl font-semibold break-words">{title}</h1>
-        <p className="text-muted">{formatDays(startDate, endDate)}</p>
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="font-display text-2xl font-semibold break-words">{title}</h1>
+          <p className="text-muted">{formatDays(startDate, endDate)}</p>
+        </div>
+        <ShareButton
+          kind="trip"
+          name={`${title}, par ${getPublicName(user.username)}`}
+          path={`/u/${userId}/trips/${tripId}`}
+          userId={userId}
+        />
       </div>
       {stages.length > 0 && (
         <div className="grid grid-cols-2 gap-x-6">
