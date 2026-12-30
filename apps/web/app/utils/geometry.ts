@@ -115,35 +115,55 @@ export function simplifyLineString(line: GeoJSON.LineString, toleranceM = 5): Ge
 export const SILHOUETTE_SIZE = 80;
 const SILHOUETTE_PADDING = 6;
 
-// The trace projected into a square, without a base map: cheap enough for a whole page of cards
-export function getSilhouette(geometry: GeoJSON.LineString | null) {
-  if (!geometry || geometry.coordinates.length < 2) return null;
-  const { coordinates } = geometry;
+// The lines projected into the same square, without a base map: cheap enough for a whole page of cards
+function projectLines(lines: GeoJSON.Position[][]) {
+  // Not spread into Math.min: a long trip has more points than a call accepts arguments
+  const getRange = (values: number[]) =>
+    values.reduce(([min, max], value) => [Math.min(min, value), Math.max(max, value)] as const, [
+      Infinity,
+      -Infinity,
+    ] as const);
 
-  const lats = coordinates.map(([, lat]) => lat as number);
-  const midLat = ((Math.min(...lats) + Math.max(...lats)) / 2) * (Math.PI / 180);
+  const [minLat, maxLat] = getRange(lines.flatMap((line) => line.map(([, lat]) => lat as number)));
+  const midLat = ((minLat + maxLat) / 2) * (Math.PI / 180);
   // Equirectangular: longitudes shrink with the latitude, y grows downwards
-  const points = coordinates.map(([lng, lat]) => [
-    (lng as number) * Math.cos(midLat),
-    -(lat as number),
-  ]);
-  const xs = points.map(([x]) => x as number);
-  const ys = points.map(([, y]) => y as number);
-  const [minX, minY] = [Math.min(...xs), Math.min(...ys)];
-  const span = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY) || 1;
+  const projected = lines.map((line) =>
+    line.map(([lng, lat]) => [(lng as number) * Math.cos(midLat), -(lat as number)] as const),
+  );
+  const [minX, maxX] = getRange(projected.flatMap((line) => line.map(([x]) => x)));
+  const [minY, maxY] = getRange(projected.flatMap((line) => line.map(([, y]) => y)));
+  const span = Math.max(maxX - minX, maxY - minY) || 1;
   const scale = (SILHOUETTE_SIZE - 2 * SILHOUETTE_PADDING) / span;
   // Centered on the shorter axis
-  const offsetX = (SILHOUETTE_SIZE - (Math.max(...xs) - minX) * scale) / 2;
-  const offsetY = (SILHOUETTE_SIZE - (Math.max(...ys) - minY) * scale) / 2;
+  const offsetX = (SILHOUETTE_SIZE - (maxX - minX) * scale) / 2;
+  const offsetY = (SILHOUETTE_SIZE - (maxY - minY) * scale) / 2;
 
-  const projected = points.map(([x, y]) => [
-    (((x as number) - minX) * scale + offsetX).toFixed(1),
-    (((y as number) - minY) * scale + offsetY).toFixed(1),
-  ]);
+  return projected.map((line) =>
+    line.map(([x, y]) => [
+      ((x - minX) * scale + offsetX).toFixed(1),
+      ((y - minY) * scale + offsetY).toFixed(1),
+    ]),
+  );
+}
+
+const toPath = (points: string[][]) => `M${points.map((point) => point.join(' ')).join('L')}`;
+
+export function getSilhouette(geometry: GeoJSON.LineString | null) {
+  if (!geometry || geometry.coordinates.length < 2) return null;
+  const points = projectLines([geometry.coordinates])[0] as string[][];
 
   return {
-    path: `M${projected.map((point) => point.join(' ')).join('L')}`,
-    start: projected[0] as string[],
-    end: getTraceEnds(geometry)?.end ? (projected.at(-1) as string[]) : null,
+    path: toPath(points),
+    start: points[0] as string[],
+    end: getTraceEnds(geometry)?.end ? (points.at(-1) as string[]) : null,
   };
+}
+
+// The traces of a trip, together
+export function getSilhouettePath(geometries: (GeoJSON.LineString | null)[]) {
+  const lines = geometries.flatMap((geometry) =>
+    geometry && geometry.coordinates.length > 1 ? [geometry.coordinates] : [],
+  );
+
+  return lines.length > 0 ? projectLines(lines).map(toPath).join('') : null;
 }

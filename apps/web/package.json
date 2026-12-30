@@ -35,6 +35,7 @@
     "pg": "8.23.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "sharp": "0.34.5",
     "ts-pattern": "5.9.0"
   },
   "devDependencies": {
