@@ -30,14 +30,11 @@ export function ExportLayout({
         {period}
       </p>
       <div className="relative flex min-h-0 grow flex-col pt-[48px] pb-[72px]">{children}</div>
-      <div className="relative flex items-center justify-between border-t-2 border-line pt-[40px]">
-        <div className="flex items-center gap-[20px]">
-          {/* a plain img: html2canvas does not wait for next/image */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" height={72} src="/logo.png" width={72} />
-          <span className="font-display text-[44px] font-semibold">Mon activité vélo</span>
-        </div>
-        <span className="text-[28px] text-muted">Données issues de Geovelo</span>
+      <div className="relative flex items-center gap-[20px] border-t-2 border-line pt-[40px]">
+        {/* a plain img: html2canvas does not wait for next/image */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img alt="" height={72} src="/logo.png" width={72} />
+        <span className="font-display text-[44px] font-semibold">Mon activité vélo</span>
       </div>
     </div>
   );
