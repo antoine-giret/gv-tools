@@ -1,18 +1,12 @@
 'use client';
 
-import {
-  ArrowLeftIcon,
-  BicycleIcon,
-  PencilSimpleIcon,
-  StarIcon,
-  TrashIcon,
-} from '@phosphor-icons/react/ssr';
+import { BicycleIcon, PencilSimpleIcon, StarIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { TUser } from '@repo/models';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useState } from 'react';
 
-import { IconButton, Menu, Skeleton, StatCard } from '../../../../components';
+import { Menu, PageHeader, Skeleton, StatCard } from '../../../../components';
 import { UserContext } from '../../../../context';
 import PrivatePage from '../../../../guards/private';
 import { useBikes } from '../../../../hooks/queries/use-bikes';
@@ -37,31 +31,27 @@ export default function BikePage() {
 
   return (
     <PrivatePage>
-      <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
-        <IconButton Icon={ArrowLeftIcon} label="Retour à mon compte" onClick={goBack} />
-        <div className="flex min-w-0 grow flex-col">
-          {bikes || isError ? (
-            <h1 className="truncate font-display text-lg font-semibold">{label ?? 'Vélo'}</h1>
-          ) : (
-            <Skeleton size="lg" variant="text" width="w-48" />
-          )}
-          {details && <p className="truncate text-sm text-muted">{details}</p>}
-        </div>
-        {bike && (
-          <Menu
-            items={[
-              { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
-              {
-                danger: true,
-                Icon: TrashIcon,
-                label: 'Supprimer',
-                onClick: () => setDialog('delete'),
-              },
-            ]}
-            label="Actions du vélo"
-          />
-        )}
-      </header>
+      <PageHeader
+        actions={
+          bike && (
+            <Menu
+              items={[
+                { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
+                {
+                  danger: true,
+                  Icon: TrashIcon,
+                  label: 'Supprimer',
+                  onClick: () => setDialog('delete'),
+                },
+              ]}
+              label="Actions du vélo"
+            />
+          )
+        }
+        back={{ label: 'Retour à mon compte', onClick: goBack }}
+        subtitle={details}
+        title={bikes || isError ? (label ?? 'Vélo') : undefined}
+      />
       <div className="p-6">
         {signedInUser && bike ? (
           <BikeContent bike={bike} user={signedInUser} />

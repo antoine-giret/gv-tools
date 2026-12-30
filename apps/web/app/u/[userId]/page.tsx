@@ -12,6 +12,7 @@ import { formatDays, formatSummary } from '../../dashboard/trips/format';
 import { getPublicTraces, getPublicTrips, type TPublicTrace } from '../../utils/db';
 import { findPublicUser, getPublicName, TIME_ZONE } from '../../utils/public-profile';
 import { getSummary, sortTrips } from '../../utils/trips';
+import { PublicContent } from '../public-content';
 
 const PAGE_SIZE = 20;
 
@@ -58,7 +59,7 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
   const { avatarVersion, city, distance, hasAvatar, signedUpAt, tracesCount, username } = user;
 
   return (
-    <>
+    <PublicContent>
       <div className="flex items-center gap-4">
         <Avatar src={hasAvatar ? `/api/public/users/${userId}/avatar?v=${avatarVersion}` : null} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -87,7 +88,7 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
           <h2 className="font-display text-xl font-semibold text-muted" id="trips-title">
             Voyages
           </h2>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {sortTrips(trips).map(({ color, publicId, stages, title }) => (
               <li key={publicId}>
                 <Link className={cardClassName} href={`/u/${userId}/trips/${publicId}`}>
@@ -116,7 +117,7 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
           Traces publiques
         </h2>
         {traces.length > 0 ? (
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {traces.map((trace) => (
               <li key={trace.publicId}>
                 <TraceLink href={`/u/${userId}/traces/${trace.publicId}`} trace={trace} />
@@ -139,7 +140,7 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
           </nav>
         )}
       </section>
-    </>
+    </PublicContent>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { Icon as TIcon } from '@phosphor-icons/react';
+import Link from 'next/link';
 
 export function IconButton({
   disabled,
@@ -16,9 +17,9 @@ export function IconButton({
 
   if ('href' in props) {
     return (
-      <a className={className} {...props} {...ariaProps}>
+      <Link className={className} {...props} {...ariaProps}>
         <Icon className={iconClassName} />
-      </a>
+      </Link>
     );
   }
 

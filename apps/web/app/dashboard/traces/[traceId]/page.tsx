@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  ArrowLeftIcon,
   DownloadSimpleIcon,
   GlobeIcon,
   PencilSimpleIcon,
@@ -10,7 +9,7 @@ import {
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useState } from 'react';
 
-import { IconButton, Menu, Skeleton } from '../../../components';
+import { Menu, PageHeader, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useBikes } from '../../../hooks/queries/use-bikes';
@@ -69,64 +68,48 @@ export default function TracePage() {
 
   return (
     <PrivatePage>
-      <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
-        <IconButton Icon={ArrowLeftIcon} label="Retour" onClick={goBack} />
-        <div className="flex min-w-0 grow flex-col">
-          {trace ? (
-            <>
-              <h1
-                className={`truncate font-display text-lg font-semibold ${trace.title ? '' : 'text-muted'}`}
-              >
-                {trace.title || 'Sans titre'}
-              </h1>
-              {trace.startedAt && (
-                <p className="truncate text-sm text-muted">
-                  {formatDateTime(new Date(trace.startedAt))}
-                </p>
-              )}
-            </>
-          ) : notFound || isError ? (
-            <h1 className="font-display text-lg font-semibold">Trace</h1>
-          ) : (
-            <Skeleton size="lg" variant="text" width="w-48" />
-          )}
-        </div>
-        {trace && (
-          <Menu
-            items={[
-              { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
-              // Geovelo only gives a line, without the times
-              ...(trace.source === 'geovelo'
-                ? []
-                : [
-                    {
-                      Icon: DownloadSimpleIcon,
-                      label: 'Télécharger en GPX',
-                      onClick: () => download.mutate(trace),
-                    },
-                  ]),
-              // Not served while the profile is private
-              ...(trace.isPublic && signedInUser?.isPublic
-                ? [
-                    {
-                      Icon: GlobeIcon,
-                      label: 'Page publique',
-                      onClick: () =>
-                        router.push(`/u/${signedInUser.publicId}/traces/${trace.publicId}`),
-                    },
-                  ]
-                : []),
-              {
-                danger: true,
-                Icon: TrashIcon,
-                label: 'Supprimer',
-                onClick: () => setDialog('delete'),
-              },
-            ]}
-            label="Actions de la trace"
-          />
-        )}
-      </header>
+      <PageHeader
+        actions={
+          trace && (
+            <Menu
+              items={[
+                { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
+                // Geovelo only gives a line, without the times
+                ...(trace.source === 'geovelo'
+                  ? []
+                  : [
+                      {
+                        Icon: DownloadSimpleIcon,
+                        label: 'Télécharger en GPX',
+                        onClick: () => download.mutate(trace),
+                      },
+                    ]),
+                // Not served while the profile is private
+                ...(trace.isPublic && signedInUser?.isPublic
+                  ? [
+                      {
+                        Icon: GlobeIcon,
+                        label: 'Page publique',
+                        onClick: () =>
+                          router.push(`/u/${signedInUser.publicId}/traces/${trace.publicId}`),
+                      },
+                    ]
+                  : []),
+                {
+                  danger: true,
+                  Icon: TrashIcon,
+                  label: 'Supprimer',
+                  onClick: () => setDialog('delete'),
+                },
+              ]}
+              label="Actions de la trace"
+            />
+          )
+        }
+        back={{ label: 'Retour', onClick: goBack }}
+        subtitle={trace?.startedAt && formatDateTime(new Date(trace.startedAt))}
+        title={trace ? trace.title : notFound || isError ? 'Trace' : undefined}
+      />
       <div className="flex flex-col gap-6 p-6">
         {trace ? (
           <>
