@@ -6,12 +6,12 @@ import { Pool, type PoolClient } from 'pg';
 import type { TBike, TBikeInput } from './bikes';
 import type { TAddressInput, TCommuteSave } from './commutes';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
-import { isNear, matchCommute, type TCommuteMatch } from './geometry';
+import { hideTraceEnds, isNear, matchCommute, type TCommuteMatch } from './geometry';
 import type { TMaintenance, TMaintenanceInput } from './maintenances';
 import { decryptToken, encryptToken } from './token-crypto';
 import type { TTracePhoto } from './trace-photos';
 import type { TTracePoint } from './trace-points';
-import type { TStageInput, TTrip, TTripInput } from './trips';
+import type { TStage, TStageInput, TTrip, TTripInput } from './trips';
 
 const globalForPg = globalThis as unknown as { pgPool?: Pool; pgMigration?: Promise<void> };
 
@@ -275,6 +275,17 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE trace_photos ADD COLUMN "takenAt" TIMESTAMPTZ;`,
   // Longitude and latitude, null when unknown
   `ALTER TABLE trace_photos ADD COLUMN position JSONB;`,
+  // "createdAt" becomes the one of the Geovelo account once linked, which the sync needs. The
+  // sign-ups lost that way are given the day this project started
+  `ALTER TABLE users ADD COLUMN "publicId" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+     ADD COLUMN "isPublic" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN city TEXT,
+     ADD COLUMN "signedUpAt" TIMESTAMPTZ NOT NULL DEFAULT now();
+   UPDATE users SET "signedUpAt" = CASE WHEN "geoveloId" IS NULL AND "createdAt" IS NOT NULL
+     THEN "createdAt"::timestamptz ELSE '2026-01-05T10:39:37Z' END;
+   ALTER TABLE traces ADD COLUMN "publicId" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+     ADD COLUMN "isPublic" BOOLEAN NOT NULL DEFAULT false;
+   ALTER TABLE trips ADD COLUMN "publicId" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+     ADD COLUMN "isPublic" BOOLEAN NOT NULL DEFAULT false;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -395,11 +406,14 @@ export type TUserRow = {
   createdAt: string | null;
   firstTraceAt: Date | null;
   geoveloLinked: boolean;
+  city: string | null;
+  isPublic: boolean;
+  publicId: string;
 };
 
 const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
   users.username, users."avatarKey" IS NOT NULL AS "hasAvatar",
-  users."avatarVersion", users."createdAt",
+  users."avatarVersion", users."createdAt", users.city, users."isPublic", users."publicId",
   (SELECT MIN("startedAt") FROM traces
    WHERE traces."userId" = users.id AND traces."deletedAt" IS NULL) AS "firstTraceAt",
   EXISTS (SELECT 1 FROM connections WHERE connections."userId" = users.id) AS "geoveloLinked"`;
@@ -471,8 +485,16 @@ export async function linkGoogle(
   ]);
 }
 
-export async function setUsername(userId: string, username: string) {
-  await query('UPDATE users SET username = $2 WHERE id = $1', [userId, username]);
+export async function updateProfile(
+  userId: string,
+  { city, isPublic, username }: { city: string | null; isPublic: boolean; username: string },
+) {
+  await query('UPDATE users SET username = $2, city = $3, "isPublic" = $4 WHERE id = $1', [
+    userId,
+    username,
+    city,
+    isPublic,
+  ]);
 }
 
 // The version changes the avatar URL, so browsers can cache each one for good. Returns the key of
@@ -562,16 +584,26 @@ export async function mergeUserInto(fromId: string, intoId: string) {
       email: string | null;
       defaultBikeId: number | null;
       avatarKey: string | null;
+      city: string | null;
+      signedUpAt: Date | null;
     }>(
       `DELETE FROM users WHERE id = $1
-       RETURNING "googleId", email, "defaultBikeId", "avatarKey"`,
+       RETURNING "googleId", email, "defaultBikeId", "avatarKey", city, "signedUpAt"`,
       [fromId],
     );
     await client.query(
       `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE(email, $3),
-         "defaultBikeId" = COALESCE("defaultBikeId", $4)
+         "defaultBikeId" = COALESCE("defaultBikeId", $4), city = COALESCE(city, $5),
+         "signedUpAt" = LEAST("signedUpAt", $6)
        WHERE id = $1`,
-      [intoId, rows[0]?.googleId ?? null, rows[0]?.email ?? null, rows[0]?.defaultBikeId ?? null],
+      [
+        intoId,
+        rows[0]?.googleId ?? null,
+        rows[0]?.email ?? null,
+        rows[0]?.defaultBikeId ?? null,
+        rows[0]?.city ?? null,
+        rows[0]?.signedUpAt ?? null,
+      ],
     );
 
     return rows[0]?.avatarKey ?? null;
@@ -828,6 +860,7 @@ export type TImportedTrace = {
   geometry: GeoJSON.LineString;
   points: TTracePoint[][];
   bikeId: number | null;
+  isPublic: boolean;
 };
 
 // Whether a trace adds up to the distance typed for its bike, rather than being covered by it
@@ -871,8 +904,8 @@ export async function importTrace(userId: string, trace: TImportedTrace, h3Index
 
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO traces ("userId", source, "externalId", title, type, "startedAt", "endedAt",
-         distance, duration, geometry, points, "bikeId")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ${ownBike('$1', '$12')})
+         distance, duration, geometry, points, "bikeId", "isPublic")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ${ownBike('$1', '$12')}, $13)
        RETURNING id`,
       [
         userId,
@@ -887,6 +920,7 @@ export async function importTrace(userId: string, trace: TImportedTrace, h3Index
         JSON.stringify(trace.geometry),
         JSON.stringify(trace.points),
         trace.bikeId,
+        trace.isPublic,
       ],
     );
     const { id } = rows[0] as { id: number };
@@ -1200,11 +1234,14 @@ export type TTraceRow = {
   duration: number | null;
   geometry: GeoJSON.LineString | null;
   bikeId: number | null;
+  isPublic: boolean;
+  publicId: string;
   photos: TTracePhoto[];
 };
 
 const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, traces."startedAt",
   traces."endedAt", traces.distance, traces.duration, traces.geometry, traces."bikeId",
+  traces."isPublic", traces."publicId",
   COALESCE((
     SELECT json_agg(
       json_build_object(
@@ -1249,20 +1286,25 @@ export async function getTracesPage(
   return { count: rows[0]?.count ?? 0, traces: rows.map(({ count: _, ...trace }) => trace) };
 }
 
-// The bike stays in the app: changing it alone sends nothing to Geovelo
+// The bike and the visibility stay in the app: changing them alone sends nothing to Geovelo
 export async function updateTrace(
   userId: string,
   traceId: number,
-  { title, type, bikeId }: { title: string | null; type: TTraceType; bikeId: number | null },
+  {
+    title,
+    type,
+    bikeId,
+    isPublic,
+  }: { title: string | null; type: TTraceType; bikeId: number | null; isPublic: boolean },
 ) {
   await query(
     `UPDATE traces SET title = $3, type = $4, "bikeId" = ${ownBike('$1', '$5')},
-       "pendingAt" = CASE
+       "isPublic" = $6, "pendingAt" = CASE
          WHEN title IS DISTINCT FROM $3 OR COALESCE(type, 'other') <> $4 THEN now()
          ELSE "pendingAt" END
      FROM users
      WHERE users.id = $1 AND traces."userId" = users.id AND traces.id = $2`,
-    [userId, traceId, title, type, bikeId],
+    [userId, traceId, title, type, bikeId, isPublic],
   );
 }
 
@@ -1926,17 +1968,15 @@ export async function deleteMaintenance(userId: string, bikeId: number, maintena
 }
 
 // With their stages and traces, both in the order set by the user
-// shortcut: every geometry is sent at once, load them per trip if the page gets slow
-export async function getTrips(userId: string) {
-  const { rows } = await query<TTrip>(
-    `SELECT id, title, color, description, COALESCE((
+const selectTrips = (traceColumns: string) =>
+  `SELECT id, title, color, description, "isPublic", "publicId", COALESCE((
        SELECT json_agg(json_build_object(
          'id', stages.id, 'departure', departure, 'arrival', arrival,
          'description', stages.description, 'startDate', "startDate", 'endDate', "endDate",
          'distance', distance,
          'traces', COALESCE((
            SELECT json_agg(to_json(stage_traces) ORDER BY position) FROM (
-             SELECT ${TRACE_COLUMNS}, links.position
+             SELECT ${traceColumns}, links.position
              FROM trip_stage_traces AS links JOIN traces ON traces.id = links."traceId"
              WHERE links."stageId" = stages.id
            ) AS stage_traces
@@ -1944,9 +1984,13 @@ export async function getTrips(userId: string) {
        ) ORDER BY stages.position, stages.id)
        FROM trip_stages AS stages WHERE stages."tripId" = trips.id
      ), '[]'::json) AS stages
-     FROM trips WHERE "userId" = $1`,
-    [userId],
-  );
+     FROM trips`;
+
+// shortcut: every geometry is sent at once, load them per trip if the page gets slow
+export async function getTrips(userId: string) {
+  const { rows } = await query<TTrip>(`${selectTrips(TRACE_COLUMNS)} WHERE "userId" = $1`, [
+    userId,
+  ]);
 
   return rows;
 }
@@ -1964,11 +2008,13 @@ export async function addTrip(userId: string, { title, color, description }: TTr
 export async function updateTrip(
   userId: string,
   tripId: number,
-  { title, color, description }: TTripInput,
+  { title, color, description, isPublic }: TTripInput,
 ) {
   const { rowCount } = await query(
-    `UPDATE trips SET title = $3, color = $4, description = $5 WHERE "userId" = $1 AND id = $2`,
-    [userId, tripId, title, color, description],
+    `UPDATE trips SET title = $3, color = $4, description = $5,
+       "isPublic" = COALESCE($6, "isPublic")
+     WHERE "userId" = $1 AND id = $2`,
+    [userId, tripId, title, color, description, isPublic],
   );
 
   return rowCount === 1;
@@ -2051,5 +2097,124 @@ export async function deleteStage(userId: string, tripId: number, stageId: numbe
     `DELETE FROM trip_stages USING trips
      WHERE trips.id = "tripId" AND "userId" = $1 AND trips.id = $2 AND trip_stages.id = $3`,
     [userId, tripId, stageId],
+  );
+}
+
+// What follows is read by anyone: only what was made public, by users whose profile is public.
+// The ids are the public ones
+
+// The figures cover every trace, private ones included
+export async function getPublicUser(publicId: string) {
+  const { rows } = await query<{
+    avatarVersion: number;
+    city: string | null;
+    distance: number;
+    hasAvatar: boolean;
+    signedUpAt: Date;
+    tracesCount: number;
+    username: string | null;
+  }>(
+    `SELECT username, city, "signedUpAt", "avatarVersion", "avatarKey" IS NOT NULL AS "hasAvatar",
+       figures.*
+     FROM users, LATERAL (
+       SELECT count(*)::int AS "tracesCount", COALESCE(sum(distance), 0)::float8 AS distance
+       FROM traces WHERE "userId" = users.id AND "deletedAt" IS NULL
+     ) AS figures
+     WHERE "publicId" = $1 AND "isPublic"`,
+    [publicId],
+  );
+
+  return rows[0];
+}
+
+export async function getPublicAvatar(publicId: string) {
+  const { rows } = await query<TStoredImage>(
+    `SELECT "avatarKey" AS key, "avatarType" AS type FROM users
+     WHERE "publicId" = $1 AND "isPublic" AND "avatarKey" IS NOT NULL`,
+    [publicId],
+  );
+
+  return rows[0];
+}
+
+export type TPublicTrace = {
+  // Without the time, which would tell the habits
+  day: string | null;
+  distance: number | null;
+  duration: number | null;
+  geometry: GeoJSON.LineString | null;
+  publicId: string;
+  title: string | null;
+  type: TTraceType | null;
+};
+
+const PUBLIC_TRACES = `SELECT traces."publicId", traces.title, traces.type, traces.distance,
+    traces.duration, traces.geometry,
+    to_char(traces."startedAt" AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS day
+  FROM traces JOIN users ON users.id = traces."userId"
+  WHERE users."publicId" = $1 AND users."isPublic" AND traces."isPublic"
+    AND traces."deletedAt" IS NULL`;
+
+const hideEnds = <T extends { geometry: GeoJSON.LineString | null }>(trace: T): T => ({
+  ...trace,
+  geometry: hideTraceEnds(trace.geometry),
+});
+
+export async function getPublicTraces(userPublicId: string, limit: number, offset: number) {
+  const { rows } = await query<TPublicTrace>(
+    `${PUBLIC_TRACES} ORDER BY traces."startedAt" DESC NULLS LAST, traces.id DESC
+     LIMIT $2 OFFSET $3`,
+    [userPublicId, limit, offset],
+  );
+
+  return rows.map(hideEnds);
+}
+
+export async function getPublicTrace(userPublicId: string, publicId: string) {
+  const { rows } = await query<TPublicTrace>(`${PUBLIC_TRACES} AND traces."publicId" = $2`, [
+    userPublicId,
+    publicId,
+  ]);
+
+  return rows[0] && hideEnds(rows[0]);
+}
+
+const PUBLIC_TRIPS = `"isPublic" AND "userId" IN (
+  SELECT id FROM users WHERE "publicId" = $1 AND "isPublic")`;
+
+type TSummaryTrace = Pick<TStage['traces'][number], 'distance' | 'endedAt' | 'startedAt'>;
+
+type TPublicTrip<TTrace> = Omit<TTrip, 'stages'> & {
+  stages: (Omit<TStage, 'traces'> & { traces: TTrace[] })[];
+};
+
+const SUMMARY_COLUMNS = 'traces.distance, traces."startedAt", traces."endedAt"';
+
+// Without the geometries, only shown on the page of each trip
+export async function getPublicTrips(userPublicId: string) {
+  const { rows } = await query<TPublicTrip<TSummaryTrace>>(
+    `${selectTrips(SUMMARY_COLUMNS)} WHERE ${PUBLIC_TRIPS}`,
+    [userPublicId],
+  );
+
+  return rows;
+}
+
+// Its traces are shown even when they are private
+export async function getPublicTrip(userPublicId: string, publicId: string) {
+  const { rows } = await query<
+    TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null }>
+  >(
+    `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry`)}
+     WHERE ${PUBLIC_TRIPS} AND "publicId" = $2`,
+    [userPublicId, publicId],
+  );
+  const trip = rows[0];
+
+  return (
+    trip && {
+      ...trip,
+      stages: trip.stages.map((stage) => ({ ...stage, traces: stage.traces.map(hideEnds) })),
+    }
   );
 }

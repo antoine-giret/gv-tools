@@ -11,6 +11,7 @@ import { MIN_DISTANCE_M } from '../../utils/recording';
 import type { TTracePoint } from '../../utils/trace-points';
 import { BikeSelect, useEditedBikeId } from '../traces/bike-select';
 import { typeOptions } from '../traces/trace-dialogs';
+import { VisibilityField } from '../visibility';
 
 // The recording goes on until it is saved or deleted
 export function FinishDialog({
@@ -39,6 +40,7 @@ export function FinishDialog({
   const title = editedTitle ?? defaults.title;
   const type = editedType ?? defaults.type;
   const [bikeId, setBikeId] = useEditedBikeId();
+  const [isPublic, setIsPublic] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const save = useMutation({
     // Fails right away without a network, instead of waiting for it
@@ -48,6 +50,7 @@ export function FinishDialog({
         title,
         type,
         bikeId,
+        isPublic,
         source: 'app',
         segments: await finish(),
       });
@@ -138,6 +141,7 @@ export function FinishDialog({
       />
       <Select id="record-type" label="Type" onChange={setType} options={typeOptions} value={type} />
       <BikeSelect id="record-bike" onChange={setBikeId} value={bikeId} />
+      <VisibilityField checked={isPublic} kind="trace" onChange={setIsPublic} />
     </FormDialog>
   );
 }

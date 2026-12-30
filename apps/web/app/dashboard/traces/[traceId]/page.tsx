@@ -9,7 +9,7 @@ import {
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useState } from 'react';
 
-import { IconButton, Menu, Skeleton, StatCard } from '../../../components';
+import { IconButton, Menu, Skeleton } from '../../../components';
 import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useBikes } from '../../../hooks/queries/use-bikes';
@@ -19,12 +19,12 @@ import { TTraceItem } from '../../../hooks/queries/use-traces-list';
 import { usePageTitle } from '../../../hooks/use-page-title';
 import { getKeptPeriodQuery } from '../../../hooks/use-period';
 import { ApiError } from '../../../utils/fetch-api';
-import { formatNumber } from '../../../utils/stats';
 import { TraceMap } from '../../fmd/calendar/trace-map';
-import { statsMap } from '../../stats/types';
-import { formatDateTime, formatDuration } from '../format';
+import { PublicTag } from '../../visibility';
+import { formatDateTime } from '../format';
 import { openedFromList } from '../trace-card';
 import { DeleteTraceDialog, EditTraceDialog } from '../trace-dialogs';
+import { TraceStats } from '../trace-stats';
 import { TraceTags } from '../trace-tags';
 
 import { TracePhotos } from './trace-photos';
@@ -52,6 +52,8 @@ export default function TracePage() {
         duration: data.duration,
         geometry: data.geometry,
         bikeId: data.bike_id,
+        isPublic: data.is_public,
+        publicId: data.public_id,
         photos: data.photos,
       }
     : null;
@@ -122,7 +124,10 @@ export default function TracePage() {
                 Le téléchargement a échoué.
               </p>
             )}
-            <TraceTags trace={trace} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <TraceTags trace={trace} />
+              {trace.isPublic && <PublicTag label="Publique" path={`traces/${trace.publicId}`} />}
+            </div>
             <TraceStats trace={trace} />
             {trace.geometry && (
               <TraceMap fullscreen className="h-80 md:h-[28rem]" geometry={trace.geometry} />
@@ -146,25 +151,5 @@ export default function TracePage() {
         <DeleteTraceDialog onClose={() => setDialog(null)} onDeleted={goBack} trace={trace} />
       )}
     </PrivatePage>
-  );
-}
-
-function TraceStats({ trace: { distance, duration } }: { trace: TTraceItem }) {
-  const stats = [
-    distance ? { label: 'km', value: statsMap.distance.format(distance) } : null,
-    duration ? { label: 'Durée', value: formatDuration(duration) } : null,
-    distance && duration
-      ? { label: 'km/h', value: formatNumber(Math.round((distance / duration) * 36) / 10) }
-      : null,
-  ].filter((stat) => stat !== null);
-
-  if (stats.length === 0) return null;
-
-  return (
-    <div className="grid grid-cols-3 gap-x-6">
-      {stats.map(({ label, value }) => (
-        <StatCard key={label} label={label} value={value} />
-      ))}
-    </div>
   );
 }

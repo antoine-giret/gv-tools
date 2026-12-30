@@ -39,6 +39,23 @@ export function getTraceEnds({ coordinates }: GeoJSON.LineString) {
   return { start, end: getDistance(start, end) < LOOP_RADIUS_M ? null : end };
 }
 
+const HIDDEN_RADIUS_M = 300;
+
+// What strangers can see: neither the start nor the end, often a home, nor what is around them.
+// Null when nothing is left
+export function hideTraceEnds(line: GeoJSON.LineString | null): GeoJSON.LineString | null {
+  const start = line?.coordinates[0];
+  const end = line?.coordinates.at(-1);
+  if (!start || !end) return null;
+
+  const { coordinates } = line;
+  const first = coordinates.findIndex((point) => getDistance(point, start) > HIDDEN_RADIUS_M);
+  const last = coordinates.findLastIndex((point) => getDistance(point, end) > HIDDEN_RADIUS_M);
+  if (first < 0 || last <= first) return null;
+
+  return { type: 'LineString', coordinates: coordinates.slice(first, last + 1) };
+}
+
 export type TCommuteMatch = Pick<TCommuteToWorkOccurence, 'direction' | 'status'>;
 
 // A trip with only its work end near the address is a potential commute. Null when neither end

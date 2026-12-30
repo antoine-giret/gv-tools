@@ -1,0 +1,65 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+
+import { StatCard } from '../../../../components/stat-card';
+import { statsMap } from '../../../../dashboard/stats/types';
+import { formatDays, formatSummary } from '../../../../dashboard/trips/format';
+import {
+  findPublicTrip,
+  findPublicUser,
+  getPublicName,
+  TIME_ZONE,
+} from '../../../../utils/public-profile';
+import { getSummary } from '../../../../utils/trips';
+import { BackLink } from '../../../back-link';
+
+import { PublicStages } from './public-stages';
+
+type TProps = { params: Promise<{ tripId: string; userId: string }> };
+
+export async function generateMetadata({ params }: TProps): Promise<Metadata> {
+  const { tripId, userId } = await params;
+  const [trip, user] = await Promise.all([findPublicTrip(userId, tripId), findPublicUser(userId)]);
+  if (!trip || !user) return {};
+
+  return {
+    title: `${trip.title}, par ${getPublicName(user.username)}`,
+    description: formatSummary(getSummary(trip.stages, TIME_ZONE)),
+  };
+}
+
+export default async function PublicTripPage({ params }: TProps) {
+  const { tripId, userId } = await params;
+  const [trip, user] = await Promise.all([findPublicTrip(userId, tripId), findPublicUser(userId)]);
+  if (!trip || !user) notFound();
+
+  const { color, description, stages, title } = trip;
+  const { startDate, endDate, distance } = getSummary(stages, TIME_ZONE);
+
+  return (
+    <>
+      <BackLink userId={userId} username={getPublicName(user.username)} />
+      <div className="flex flex-col">
+        <h1 className="font-display text-2xl font-semibold break-words">{title}</h1>
+        <p className="text-muted">{formatDays(startDate, endDate)}</p>
+      </div>
+      {stages.length > 0 && (
+        <div className="grid grid-cols-2 gap-x-6">
+          <StatCard label="km" value={statsMap.distance.format(distance)} />
+          <StatCard label={stages.length > 1 ? 'étapes' : 'étape'} value={`${stages.length}`} />
+        </div>
+      )}
+      {description && <p className="max-w-prose break-words whitespace-pre-line">{description}</p>}
+      {/* Only what is shown is sent: neither the ids nor the times of the traces */}
+      <PublicStages
+        color={color}
+        stages={stages.map((stage) => ({
+          description: stage.description,
+          geometries: stage.traces.flatMap(({ geometry }) => geometry ?? []),
+          name: `${stage.departure} → ${stage.arrival}`,
+          summary: formatSummary(getSummary([stage], TIME_ZONE)),
+        }))}
+      />
+    </>
+  );
+}

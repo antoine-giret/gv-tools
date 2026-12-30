@@ -1,5 +1,7 @@
+import { Avatar } from './avatar';
 import { Button } from './button';
 import { Card } from './card';
+import { Checkbox } from './checkbox';
 import { FormDialog } from './form-dialog';
 import { IconButton } from './icon-button';
 import { ImagePicker } from './image-picker';
@@ -13,8 +15,10 @@ import { Textarea } from './textarea';
 import { Tooltip } from './tooltip';
 
 export {
+  Avatar,
   Button,
   Card,
+  Checkbox,
   FormDialog,
   IconButton,
   ImagePicker,

@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
         source: '/dashboard/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       },
+      // Public, but only shared by their link
+      {
+        source: '/u/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
     ];
   },
   async redirects() {

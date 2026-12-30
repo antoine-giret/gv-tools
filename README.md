@@ -16,6 +16,7 @@ Le site reprend les trajets Geovelo et les fichiers GPX (Garmin, Strava…) d'un
 - **Traces** : synchronisation avec Geovelo, import et export GPX, photos.
 - **Voyages** : traces rangées par étapes, avec notes, photos et itinéraire complet.
 - **Forfait mobilités durables (FMD)** : détection des trajets domicile-travail et calcul de l'indemnité.
+- **Profil public** : une page à partager, avec les traces et voyages que l'on choisit de montrer.
 - **Vélos** : kilométrage et carnet d'entretien.
 - **Enregistrement GPS** : dans l'application Android uniquement.
 

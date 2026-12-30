@@ -9,6 +9,7 @@ import {
   useDeleteTrace,
   useUpdateTrace,
 } from '../../hooks/queries/use-traces-list';
+import { VisibilityField } from '../visibility';
 
 import { BikeSelect } from './bike-select';
 import { traceTypesLabels } from './format';
@@ -20,6 +21,7 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
   const [title, setTitle] = useState(trace.title ?? '');
   const [type, setType] = useState<TTraceType>(trace.type ?? 'other');
   const [bikeId, setBikeId] = useState(trace.bikeId);
+  const [isPublic, setIsPublic] = useState(trace.isPublic);
   const update = useUpdateTrace(signedInUser);
 
   return (
@@ -27,7 +29,7 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
       error={update.isError ? "L'enregistrement a échoué." : null}
       onClose={onClose}
       onSubmit={(close) =>
-        update.mutate({ id: trace.id, title, type, bikeId }, { onSuccess: close })
+        update.mutate({ id: trace.id, title, type, bikeId, isPublic }, { onSuccess: close })
       }
       pending={update.isPending}
       submit="save"
@@ -42,6 +44,7 @@ export function EditTraceDialog({ trace, onClose }: { onClose: () => void; trace
       />
       <Select id="trace-type" label="Type" onChange={setType} options={typeOptions} value={type} />
       <BikeSelect id="trace-bike" onChange={setBikeId} value={bikeId} />
+      <VisibilityField checked={isPublic} kind="trace" onChange={setIsPublic} />
     </FormDialog>
   );
 }

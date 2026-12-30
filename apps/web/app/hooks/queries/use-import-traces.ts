@@ -20,6 +20,8 @@ export async function sendTrace(
   userId: number,
   trace: {
     bikeId: number | null;
+    // Private by default
+    isPublic?: boolean;
     segments: TTracePoint[][];
     source: 'app' | 'gpx';
     title: string;

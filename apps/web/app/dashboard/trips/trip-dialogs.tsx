@@ -9,6 +9,7 @@ import {
   TRIP_COLORS,
   type TTrip,
 } from '../../utils/trips';
+import { VisibilityField } from '../visibility';
 
 // Adds a trip, or edits the given one
 export function TripDialog({
@@ -25,6 +26,7 @@ export function TripDialog({
   const { signedInUser } = useContext(UserContext);
   const [title, setTitle] = useState(trip?.title ?? '');
   const [description, setDescription] = useState(trip?.description ?? '');
+  const [isPublic, setIsPublic] = useState(trip?.isPublic ?? false);
   const [color, setColor] = useState(() => {
     const free = TRIP_COLORS.find(({ value }) => !trips.some(({ color }) => color === value));
 
@@ -39,7 +41,7 @@ export function TripDialog({
       onClose={onClose}
       onSubmit={(close) => {
         const values = { title, color, description };
-        if (trip) update.mutate({ id: trip.id, ...values }, { onSuccess: close });
+        if (trip) update.mutate({ id: trip.id, isPublic, ...values }, { onSuccess: close });
         else
           add.mutate(values, {
             onSuccess: (added) => {
@@ -87,6 +89,7 @@ export function TripDialog({
         onChange={setDescription}
         value={description}
       />
+      {trip && <VisibilityField checked={isPublic} kind="trip" onChange={setIsPublic} />}
     </FormDialog>
   );
 }
