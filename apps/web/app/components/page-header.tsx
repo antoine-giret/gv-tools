@@ -11,16 +11,14 @@ export function PageHeader({
   title,
 }: {
   actions?: React.ReactNode;
-  back?: { label: string } & ({ href: string } | { onClick: () => void });
+  back: { label: string } & ({ href: string } | { onClick: () => void });
   subtitle?: string | null;
   // Undefined while loading, empty when there is none
   title: string | null | undefined;
 }) {
   return (
-    <header
-      className={`sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background py-2 md:px-6 ${back ? 'px-3' : 'px-6'}`}
-    >
-      {back && <IconButton Icon={ArrowLeftIcon} {...back} />}
+    <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
+      <IconButton Icon={ArrowLeftIcon} {...back} />
       <div className="flex min-w-0 grow flex-col">
         {title === undefined ? (
           <Skeleton size="lg" variant="text" width="w-48" />
