@@ -7,6 +7,7 @@ import { IconButton } from './icon-button';
 import { ImagePicker } from './image-picker';
 import { Input } from './input';
 import { Menu } from './menu';
+import { PageHeader } from './page-header';
 import { PeriodSelector } from './period-selector';
 import { Select } from './select';
 import { Skeleton } from './skeleton';
@@ -24,6 +25,7 @@ export {
   ImagePicker,
   Input,
   Menu,
+  PageHeader,
   PeriodSelector,
   Select,
   Skeleton,

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { Avatar } from '../../components/avatar';
+import { PageHeader } from '../../components/page-header';
 import { ShareButton } from '../../components/share-button';
 import { StatCard } from '../../components/stat-card';
 import { statsMap } from '../../dashboard/stats/types';
@@ -12,6 +13,7 @@ import { formatDays, formatSummary } from '../../dashboard/trips/format';
 import { getPublicTraces, getPublicTrips, type TPublicTrace } from '../../utils/db';
 import { findPublicUser, getPublicName, TIME_ZONE } from '../../utils/public-profile';
 import { getSummary, sortTrips } from '../../utils/trips';
+import { PublicContent } from '../public-content';
 
 const PAGE_SIZE = 20;
 
@@ -59,86 +61,92 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
 
   return (
     <>
-      <div className="flex items-center gap-4">
-        <Avatar src={hasAvatar ? `/api/public/users/${userId}/avatar?v=${avatarVersion}` : null} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="font-display text-2xl font-semibold break-words">
-            {getPublicName(username)}
-          </h1>
-          {city && <p className="break-words text-muted">{city}</p>}
-          <p className="text-sm text-muted">Inscrit depuis {signedUpFormat.format(signedUpAt)}</p>
+      <PageHeader
+        actions={
+          <ShareButton
+            kind="profile"
+            name={getPublicName(username)}
+            path={`/u/${userId}`}
+            userId={userId}
+          />
+        }
+        title={getPublicName(username)}
+      />
+      <PublicContent>
+        <div className="flex items-center gap-4">
+          <Avatar
+            src={hasAvatar ? `/api/public/users/${userId}/avatar?v=${avatarVersion}` : null}
+          />
+          <div className="flex min-w-0 flex-1 flex-col">
+            {city && <p className="break-words">{city}</p>}
+            <p className="text-sm text-muted">Inscrit depuis {signedUpFormat.format(signedUpAt)}</p>
+          </div>
         </div>
-        <ShareButton
-          kind="profile"
-          name={getPublicName(username)}
-          path={`/u/${userId}`}
-          userId={userId}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-x-6">
-        <StatCard label="km" value={statsMap.distance.format(distance)} />
-        <StatCard
-          label={formatCount(tracesCount, 'trace')}
-          value={statsMap.journeys.format(tracesCount)}
-        />
-      </div>
-      {trips.length > 0 && page === 1 && (
-        <section aria-labelledby="trips-title" className="flex flex-col gap-3">
-          <h2 className="font-display text-xl font-semibold text-muted" id="trips-title">
-            Voyages
+        <div className="grid grid-cols-2 gap-x-6">
+          <StatCard label="km" value={statsMap.distance.format(distance)} />
+          <StatCard
+            label={formatCount(tracesCount, 'trace')}
+            value={statsMap.journeys.format(tracesCount)}
+          />
+        </div>
+        {trips.length > 0 && page === 1 && (
+          <section aria-labelledby="trips-title" className="flex flex-col gap-3">
+            <h2 className="font-display text-xl font-semibold text-muted" id="trips-title">
+              Voyages
+            </h2>
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {sortTrips(trips).map(({ color, publicId, stages, title }) => (
+                <li key={publicId}>
+                  <Link className={cardClassName} href={`/u/${userId}/trips/${publicId}`}>
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 shrink-0 self-stretch rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="truncate font-semibold">{title}</span>
+                      <span className="text-sm text-muted">
+                        {formatSummary(getSummary(stages, TIME_ZONE))}
+                      </span>
+                      <span className="text-sm text-muted">
+                        {stages.length} {formatCount(stages.length, 'étape')}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section aria-labelledby="traces-title" className="flex flex-col gap-3">
+          <h2 className="font-display text-xl font-semibold text-muted" id="traces-title">
+            Traces publiques
           </h2>
-          <ul className="grid gap-3 lg:grid-cols-2">
-            {sortTrips(trips).map(({ color, publicId, stages, title }) => (
-              <li key={publicId}>
-                <Link className={cardClassName} href={`/u/${userId}/trips/${publicId}`}>
-                  <span
-                    aria-hidden="true"
-                    className="w-1.5 shrink-0 self-stretch rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate font-semibold">{title}</span>
-                    <span className="text-sm text-muted">
-                      {formatSummary(getSummary(stages, TIME_ZONE))}
-                    </span>
-                    <span className="text-sm text-muted">
-                      {stages.length} {formatCount(stages.length, 'étape')}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {traces.length > 0 ? (
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {traces.map((trace) => (
+                <li key={trace.publicId}>
+                  <TraceLink href={`/u/${userId}/traces/${trace.publicId}`} trace={trace} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted">Aucune trace publique{page > 1 ? ' sur cette page' : ''}.</p>
+          )}
+          {(page > 1 || rows.length > PAGE_SIZE) && (
+            <nav aria-label="Pages des traces" className="flex justify-between gap-3">
+              {page > 1 ? (
+                <PageLink href={`/u/${userId}?page=${page - 1}`} label="Plus récentes" />
+              ) : (
+                <span />
+              )}
+              {rows.length > PAGE_SIZE && (
+                <PageLink href={`/u/${userId}?page=${page + 1}`} label="Plus anciennes" />
+              )}
+            </nav>
+          )}
         </section>
-      )}
-      <section aria-labelledby="traces-title" className="flex flex-col gap-3">
-        <h2 className="font-display text-xl font-semibold text-muted" id="traces-title">
-          Traces publiques
-        </h2>
-        {traces.length > 0 ? (
-          <ul className="grid gap-3 lg:grid-cols-2">
-            {traces.map((trace) => (
-              <li key={trace.publicId}>
-                <TraceLink href={`/u/${userId}/traces/${trace.publicId}`} trace={trace} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted">Aucune trace publique{page > 1 ? ' sur cette page' : ''}.</p>
-        )}
-        {(page > 1 || rows.length > PAGE_SIZE) && (
-          <nav aria-label="Pages des traces" className="flex justify-between gap-3">
-            {page > 1 ? (
-              <PageLink href={`/u/${userId}?page=${page - 1}`} label="Plus récentes" />
-            ) : (
-              <span />
-            )}
-            {rows.length > PAGE_SIZE && (
-              <PageLink href={`/u/${userId}?page=${page + 1}`} label="Plus anciennes" />
-            )}
-          </nav>
-        )}
-      </section>
+      </PublicContent>
     </>
   );
 }

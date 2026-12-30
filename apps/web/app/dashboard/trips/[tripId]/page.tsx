@@ -1,16 +1,10 @@
 'use client';
 
-import {
-  ArrowLeftIcon,
-  GlobeIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@phosphor-icons/react/ssr';
+import { GlobeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react/ssr';
 import { useParams, useRouter } from 'next/navigation';
 import { useContext, useMemo, useRef, useState } from 'react';
 
-import { Button, IconButton, Menu, Skeleton, StatCard } from '../../../components';
+import { Button, Menu, PageHeader, Skeleton, StatCard } from '../../../components';
 import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
 import { useSortStages, useTrips } from '../../../hooks/queries/use-trips';
@@ -37,44 +31,38 @@ export default function TripPage() {
 
   return (
     <PrivatePage>
-      <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-100 flex items-center gap-3 border-b border-line bg-background px-3 py-2 md:px-6">
-        <IconButton Icon={ArrowLeftIcon} label="Retour aux voyages" onClick={goBack} />
-        <div className="flex min-w-0 grow flex-col">
-          {trip || trips || isError ? (
-            <h1 className="truncate font-display text-lg font-semibold">
-              {trip?.title ?? 'Voyage'}
-            </h1>
-          ) : (
-            <Skeleton size="lg" variant="text" width="w-48" />
-          )}
-          {days && <p className="truncate text-sm text-muted">{days}</p>}
-        </div>
-        {trip && (
-          <Menu
-            items={[
-              { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
-              // Not served while the profile is private
-              ...(trip.isPublic && signedInUser?.isPublic
-                ? [
-                    {
-                      Icon: GlobeIcon,
-                      label: 'Page publique',
-                      onClick: () =>
-                        router.push(`/u/${signedInUser.publicId}/trips/${trip.publicId}`),
-                    },
-                  ]
-                : []),
-              {
-                danger: true,
-                Icon: TrashIcon,
-                label: 'Supprimer',
-                onClick: () => setDialog('delete'),
-              },
-            ]}
-            label="Actions du voyage"
-          />
-        )}
-      </header>
+      <PageHeader
+        actions={
+          trip && (
+            <Menu
+              items={[
+                { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
+                // Not served while the profile is private
+                ...(trip.isPublic && signedInUser?.isPublic
+                  ? [
+                      {
+                        Icon: GlobeIcon,
+                        label: 'Page publique',
+                        onClick: () =>
+                          router.push(`/u/${signedInUser.publicId}/trips/${trip.publicId}`),
+                      },
+                    ]
+                  : []),
+                {
+                  danger: true,
+                  Icon: TrashIcon,
+                  label: 'Supprimer',
+                  onClick: () => setDialog('delete'),
+                },
+              ]}
+              label="Actions du voyage"
+            />
+          )
+        }
+        back={{ label: 'Retour aux voyages', onClick: goBack }}
+        subtitle={days}
+        title={trips || isError ? (trip?.title ?? 'Voyage') : undefined}
+      />
       <div className="flex flex-col gap-6 p-6">
         {trip && trips ? (
           <TripContent trip={trip} trips={trips} />
