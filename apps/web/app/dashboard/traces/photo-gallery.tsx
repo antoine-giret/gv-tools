@@ -1,33 +1,80 @@
-import { CaretLeftIcon, CaretRightIcon, TrashIcon, XIcon } from '@phosphor-icons/react/ssr';
+'use client';
+
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  TrashIcon,
+  XIcon,
+} from '@phosphor-icons/react/ssr';
 import Image from 'next/image';
 import { type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
-import { FormDialog, IconButton } from '../../components';
+import { FormDialog } from '../../components/form-dialog';
+import { IconButton } from '../../components/icon-button';
 import { UserContext } from '../../context';
-import { useDeletePhoto } from '../../hooks/queries/use-trace-photos';
+import { useDeletePhoto, useHidePhoto } from '../../hooks/queries/use-trace-photos';
 import { getTracePhotoUrl, type TTracePhoto } from '../../utils/trace-photos';
 
 import { formatDateTime } from './format';
 import { PhotoMap } from './photo-map';
 
-type TGalleryPhoto = TTracePhoto & { traceId: number };
+type TOwnPhoto = TTracePhoto & { traceId: number };
+
+type TGalleryPhoto = {
+  id: number | string;
+  url: string;
+  // Only for its owner, who can change it
+  own?: TOwnPhoto;
+};
+
+type TGalleryProps = {
+  className: string;
+  deletable?: boolean;
+  label: string;
+};
+
+// The photos of the signed-in user
+export function PhotoGallery({ photos, ...props }: TGalleryProps & { photos: TOwnPhoto[] }) {
+  const { signedInUser } = useContext(UserContext);
+
+  if (!signedInUser) return null;
+
+  return (
+    <Gallery
+      {...props}
+      photos={photos.map((own) => ({
+        id: own.id,
+        url: getTracePhotoUrl(signedInUser.id, own.traceId, own.id),
+        own,
+      }))}
+    />
+  );
+}
+
+// Those anyone can see, by their public ids
+export function PublicPhotoGallery({
+  photoIds,
+  userId,
+  ...props
+}: Omit<TGalleryProps, 'deletable'> & { photoIds: string[]; userId: string }) {
+  return (
+    <Gallery
+      {...props}
+      photos={photoIds.map((id) => ({ id, url: `/api/public/users/${userId}/photos/${id}` }))}
+    />
+  );
+}
 
 // Thumbnails, opened one at a time over the page
-export function PhotoGallery({
+function Gallery({
   className,
   deletable = false,
   label,
   photos,
-}: {
-  className: string;
-  deletable?: boolean;
-  label: string;
-  photos: TGalleryPhoto[];
-}) {
-  const { signedInUser } = useContext(UserContext);
+}: TGalleryProps & { photos: TGalleryPhoto[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-
-  if (!signedInUser) return null;
 
   return (
     <>
@@ -35,20 +82,25 @@ export function PhotoGallery({
         {photos.map((photo, index) => (
           <li className="shrink-0" key={photo.id}>
             <button
-              aria-label={`Agrandir la photo ${index + 1} sur ${photos.length}`}
-              className="block cursor-pointer rounded-md -outline-offset-2 outline-accent focus-visible:outline-2"
+              aria-label={`Agrandir la photo ${index + 1} sur ${photos.length}${photo.own?.isHidden ? ', masquée sur les pages publiques' : ''}`}
+              className="relative block cursor-pointer rounded-md -outline-offset-2 outline-accent focus-visible:outline-2"
               onClick={() => setOpenIndex(index)}
               type="button"
             >
-              {/* Served by the API to the signed-in user only: not optimized */}
+              {/* Served by the API, which checks who can see it: not optimized */}
               <Image
                 unoptimized
                 alt=""
                 className="size-24 rounded-md bg-subtle object-cover sm:size-28"
                 height={112}
-                src={getTracePhotoUrl(signedInUser.id, photo.traceId, photo.id, 'thumbnail')}
+                src={`${photo.url}?size=thumbnail`}
                 width={112}
               />
+              {photo.own?.isHidden && (
+                <span className="absolute right-1 bottom-1 rounded-full bg-background p-1 text-foreground">
+                  <EyeSlashIcon aria-hidden="true" size={16} />
+                </span>
+              )}
             </button>
           </li>
         ))}
@@ -84,11 +136,14 @@ function PhotoViewer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [deleting, setDeleting] = useState(false);
   const remove = useDeletePhoto(signedInUser);
+  const hide = useHidePhoto(signedInUser);
   const photo = photos[index];
 
   useEffect(() => dialogRef.current?.showModal(), []);
 
-  if (!signedInUser || !photo) return null;
+  if (!photo) return null;
+
+  const { own } = photo;
 
   function handleKeyDown({ key }: KeyboardEvent) {
     if (key === 'ArrowLeft' && index > 0) onChange(index - 1);
@@ -108,13 +163,28 @@ function PhotoViewer({
           <div className="flex items-center gap-3 px-3 py-2">
             <p className="grow pl-3 text-sm text-muted" role="status">
               Photo {index + 1} sur {photos.length}
-              {photo.takenAt && (
-                <time className="block font-semibold text-foreground" dateTime={photo.takenAt}>
-                  {formatDateTime(new Date(photo.takenAt))}
+              {own?.takenAt && (
+                <time className="block font-semibold text-foreground" dateTime={own.takenAt}>
+                  {formatDateTime(new Date(own.takenAt))}
                 </time>
               )}
+              {own?.isHidden && <span className="block">Masquée sur les pages publiques</span>}
             </p>
-            {deletable && (
+            {own && (
+              <IconButton
+                Icon={own.isHidden ? EyeIcon : EyeSlashIcon}
+                label={
+                  own.isHidden
+                    ? 'Afficher sur les pages publiques'
+                    : 'Masquer sur les pages publiques'
+                }
+                // Not disabled meanwhile: it would lose the focus, and the arrows with it
+                onClick={() => {
+                  if (!hide.isPending) hide.mutate({ ...own, isHidden: !own.isHidden });
+                }}
+              />
+            )}
+            {own && deletable && (
               <IconButton
                 Icon={TrashIcon}
                 label="Supprimer la photo"
@@ -123,6 +193,11 @@ function PhotoViewer({
             )}
             <IconButton Icon={XIcon} label="Fermer" onClick={() => dialogRef.current?.close()} />
           </div>
+          {own && hide.isError && hide.variables.id === own.id && (
+            <p className="px-6 pb-2 text-sm text-red-700 dark:text-red-300" role="alert">
+              La visibilité de la photo n&apos;a pas pu être changée.
+            </p>
+          )}
           <div className="relative flex min-h-0 grow flex-col">
             <div className="relative min-h-0 grow">
               {/* Another element for each photo: the previous one is not shown while it loads */}
@@ -133,12 +208,12 @@ function PhotoViewer({
                 className="object-contain"
                 key={photo.id}
                 loading="eager"
-                src={getTracePhotoUrl(signedInUser.id, photo.traceId, photo.id)}
+                src={photo.url}
               />
             </div>
-            {photo.position && (
+            {own?.position && (
               <div className="h-36 shrink-0 md:absolute md:right-4 md:bottom-4 md:h-44 md:w-72">
-                <PhotoMap position={photo.position} />
+                <PhotoMap position={own.position} />
               </div>
             )}
           </div>
@@ -160,11 +235,11 @@ function PhotoViewer({
           )}
         </div>
       </dialog>
-      {deleting && (
+      {own && deleting && (
         <FormDialog
           error={remove.isError ? 'La suppression a échoué.' : null}
           onClose={() => setDeleting(false)}
-          onSubmit={(close) => remove.mutate(photo, { onSuccess: close })}
+          onSubmit={(close) => remove.mutate(own, { onSuccess: close })}
           pending={remove.isPending}
           submit="delete"
           title="Supprimer la photo"

@@ -35,12 +35,15 @@ export async function readImage(request: NextRequest, maxBytes: number) {
   return checkImage({ data: Buffer.from(await request.arrayBuffer()), type }, maxBytes);
 }
 
-// The URL of the image must hold its version
-export const imageResponse = ({ data, type }: TImage) =>
+// The URL of the image must hold its version, unless it is cached for a short time
+export const imageResponse = (
+  { data, type }: TImage,
+  cacheControl = 'private, max-age=31536000, immutable',
+) =>
   new NextResponse(new Uint8Array(data), {
     headers: {
       'Content-Type': type,
-      'Cache-Control': 'private, max-age=31536000, immutable',
+      'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
     },
   });

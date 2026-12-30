@@ -6,8 +6,9 @@ import { Checkbox } from '../components';
 import { UserContext } from '../context';
 
 const helps = {
-  trace: 'Les 300 premiers et derniers mètres sont masqués, et les photos restent privées.',
-  trip: 'Avec toutes ses étapes et leurs tracés, même ceux des traces privées. Les 300 premiers et derniers mètres de chaque trace sont masqués, et les photos restent privées.',
+  trace:
+    "Les 300 premiers et derniers mètres sont masqués. Les photos sont visibles, sauf celles que vous masquez une par une : vérifiez qu'elles ne montrent pas votre domicile.",
+  trip: "Avec toutes ses étapes, leurs tracés et leurs photos, même ceux des traces privées. Les 300 premiers et derniers mètres de chaque trace sont masqués, ainsi que les photos que vous masquez une par une : vérifiez qu'elles ne montrent pas votre domicile.",
 };
 
 export function VisibilityField({

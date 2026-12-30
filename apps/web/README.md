@@ -115,8 +115,11 @@ when a ride recorded in the app is saved. Imported and synced traces are always 
   to index them.
 - The distance and the number of traces cover every trace, private ones included.
 - A public trip shows the line of all its traces, even the private ones, which stay out of the profile.
-- The server removes what is within 300 m of both ends of each line. The time, the photos, the bike
-  and the source of a trace are never sent.
+- The photos of a public trace, and of every trace of a public trip, are shown unless they are hidden
+  one by one, from the opened photo. Neither their date nor their position is sent. A hidden photo
+  is no longer served, but a browser that already loaded it may keep it for an hour.
+- The server removes what is within 300 m of both ends of each line. The time, the bike and the source
+  of a trace are never sent.
 - Anything not public shows "Page introuvable". The status of that page is 200, as the layout is already
   being streamed.
 - `users."createdAt"` becomes the date of the Geovelo account once linked, so the sign-up date is in

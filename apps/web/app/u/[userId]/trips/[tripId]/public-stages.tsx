@@ -2,19 +2,23 @@
 
 import { useMemo, useRef, useState } from 'react';
 
+import { PublicPhotoGallery } from '../../../../dashboard/traces/photo-gallery';
 import { TripsMap, type TTripLines } from '../../../../dashboard/trips/trips-map';
 
 export function PublicStages({
   color,
   stages,
+  userId,
 }: {
   color: string;
   stages: {
     description: string;
     geometries: GeoJSON.LineString[];
     name: string;
+    photoIds: string[];
     summary: string;
   }[];
+  userId: string;
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
   // The number of the stage
@@ -60,7 +64,7 @@ export function PublicStages({
         </h2>
         {stages.length === 0 && <p className="text-muted">Aucune étape.</p>}
         <ol className="flex flex-col gap-3">
-          {stages.map(({ description, geometries, name, summary }, index) => {
+          {stages.map(({ description, geometries, name, photoIds, summary }, index) => {
             const number = index + 1;
             const heading = (
               <>
@@ -92,6 +96,14 @@ export function PublicStages({
                 </h3>
                 {summary && <p className="text-sm text-muted">{summary}</p>}
                 {description && <p className="break-words whitespace-pre-line">{description}</p>}
+                {photoIds.length > 0 && (
+                  <PublicPhotoGallery
+                    className="overflow-x-auto"
+                    label={`Photos : étape ${number}`}
+                    photoIds={photoIds}
+                    userId={userId}
+                  />
+                )}
               </li>
             );
           })}
