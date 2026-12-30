@@ -5,8 +5,12 @@ import { ShareButton } from '../../../../components/share-button';
 import { StatCard } from '../../../../components/stat-card';
 import { statsMap } from '../../../../dashboard/stats/types';
 import { formatDays, formatSummary } from '../../../../dashboard/trips/format';
-import { findPublicTrip, findPublicUser, TIME_ZONE } from '../../../../utils/public-profile';
-import { getPublicName } from '../../../../utils/site';
+import {
+  findPublicTrip,
+  findPublicUser,
+  getPublicName,
+  TIME_ZONE,
+} from '../../../../utils/public-profile';
 import { getSummary } from '../../../../utils/trips';
 import { BackLink } from '../../../back-link';
 

@@ -18,14 +18,11 @@ const texts = {
 
 // Shares a public page. Only shown to the user it belongs to
 export function ShareButton({
-  iconOnly,
   kind,
   name,
   path,
   userId,
 }: {
-  // On every screen, not only the small ones
-  iconOnly?: boolean;
   kind: keyof typeof texts;
   name: string;
   path: string;
@@ -63,19 +60,17 @@ export function ShareButton({
 
   return (
     <div className="flex shrink-0 flex-col items-end">
-      <div className={iconOnly ? '' : 'sm:hidden'}>
+      <div className="sm:hidden">
         <IconButton Icon={Icon} label="Partager" onClick={() => void share()} />
       </div>
-      {!iconOnly && (
-        <div className="hidden sm:block">
-          <Button
-            Icon={Icon}
-            label={copied ? 'Lien copié' : 'Partager'}
-            onClick={() => void share()}
-            variant="outlined"
-          />
-        </div>
-      )}
+      <div className="hidden sm:block">
+        <Button
+          Icon={Icon}
+          label={copied ? 'Lien copié' : 'Partager'}
+          onClick={() => void share()}
+          variant="outlined"
+        />
+      </div>
       <span className="sr-only" role="status">
         {copied ? 'Lien copié' : ''}
       </span>

@@ -10,8 +10,7 @@ import { formatDuration, traceTypesLabels } from '../../dashboard/traces/format'
 import { TraceSilhouette } from '../../dashboard/traces/trace-silhouette';
 import { formatDays, formatSummary } from '../../dashboard/trips/format';
 import { getPublicTraces, getPublicTrips, type TPublicTrace } from '../../utils/db';
-import { findPublicUser, TIME_ZONE } from '../../utils/public-profile';
-import { getPublicName } from '../../utils/site';
+import { findPublicUser, getPublicName, TIME_ZONE } from '../../utils/public-profile';
 import { getSummary, sortTrips } from '../../utils/trips';
 
 const PAGE_SIZE = 20;

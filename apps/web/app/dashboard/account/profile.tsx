@@ -7,9 +7,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Avatar, Button, Card, Checkbox, IconButton, ImagePicker, Input } from '../../components';
-import { ShareButton } from '../../components/share-button';
 import { ApiError, fetchApi } from '../../utils/fetch-api';
-import { getPublicName } from '../../utils/site';
 
 const AVATAR_SIZE = 256;
 
@@ -60,21 +58,12 @@ export function Profile({ user }: { user: TUser }) {
             {user.city && <span className="truncate text-muted">{user.city}</span>}
             {user.email && <span className="truncate text-muted">{user.email}</span>}
             {user.isPublic && (
-              <div className="flex items-center gap-1 xl:justify-center">
-                <Link
-                  className="rounded-sm text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2 pointer-coarse:py-3"
-                  href={`/u/${user.publicId}`}
-                >
-                  Voir mon profil public
-                </Link>
-                <ShareButton
-                  iconOnly
-                  kind="profile"
-                  name={getPublicName(user.username)}
-                  path={`/u/${user.publicId}`}
-                  userId={user.publicId}
-                />
-              </div>
+              <Link
+                className="rounded-sm text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2 pointer-coarse:py-3"
+                href={`/u/${user.publicId}`}
+              >
+                Voir mon profil public
+              </Link>
             )}
           </div>
           <div className="shrink-0 xl:absolute xl:top-3 xl:right-3">

@@ -6,8 +6,7 @@ import { TraceMap } from '../../../../dashboard/fmd/calendar/trace-map';
 import { traceTypesLabels } from '../../../../dashboard/traces/format';
 import { TraceStats } from '../../../../dashboard/traces/trace-stats';
 import { formatDays, formatSummary } from '../../../../dashboard/trips/format';
-import { findPublicTrace, findPublicUser } from '../../../../utils/public-profile';
-import { getPublicName } from '../../../../utils/site';
+import { findPublicTrace, findPublicUser, getPublicName } from '../../../../utils/public-profile';
 import { BackLink } from '../../../back-link';
 
 type TProps = { params: Promise<{ traceId: string; userId: string }> };
