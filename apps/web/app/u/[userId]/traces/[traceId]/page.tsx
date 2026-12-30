@@ -45,7 +45,7 @@ export default async function PublicTracePage({ params }: TProps) {
 
   return (
     <>
-      <BackLink userId={userId} username={getPublicName(user.username)} />
+      <BackLink userId={userId} />
       <div className="flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="font-display text-2xl font-semibold break-words">

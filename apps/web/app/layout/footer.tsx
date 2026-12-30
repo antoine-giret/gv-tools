@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 
 const date = new Date();
 
-export function Footer() {
+export function Footer({ nativeApp }: { nativeApp: boolean }) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme: theme, setTheme } = useTheme();
@@ -24,6 +24,10 @@ export function Footer() {
 
   // The map of the recorder goes down to the bottom of the screen
   if (pathname === '/dashboard/record') return null;
+
+  // The app shows the public pages without it, only keeping them above the system bar
+  if (nativeApp && pathname.startsWith('/u/'))
+    return <div className="h-[env(safe-area-inset-bottom)] shrink-0" />;
 
   return (
     // On a phone, the navigation of the dashboard takes its place: the account page shows its content.

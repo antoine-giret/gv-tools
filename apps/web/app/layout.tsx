@@ -69,7 +69,7 @@ export default async function RootLayout({
         {/* Outside the boundary: its animation goes on while the page arrives */}
         {nativeApp ? <Splash /> : null}
         <Suspense fallback={<Loading />}>
-          <Wrapper>{children}</Wrapper>
+          <Wrapper nativeApp={nativeApp}>{children}</Wrapper>
         </Suspense>
         <SpeedInsights />
       </body>
