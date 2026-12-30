@@ -7,6 +7,7 @@ import type { TTracePoint } from '../../utils/trace-points';
 import { type TTraceType, useInvalidateTraces } from './use-traces-list';
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const TIMEOUT_MS = 60_000;
 const FAILED = "l'envoi a échoué, réessayez.";
 const REFUSALS: Record<number, string> = {
   401: 'votre session a expiré.',
@@ -30,6 +31,8 @@ export async function sendTrace(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(trace),
+      // Sending it again is safe: a trace already stored is answered with its id
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     // 409: already stored, with the id of the stored trace
     if (!response.ok && response.status !== 409)

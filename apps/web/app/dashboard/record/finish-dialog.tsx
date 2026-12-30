@@ -59,6 +59,8 @@ export function FinishDialog({
       router.push(`/dashboard/traces/${result.id}`);
     },
   });
+  // Until the page of the trace is shown
+  const saving = save.isPending || save.isSuccess;
   const remove = useMutation({ networkMode: 'always', mutationFn: discard });
 
   if (deleting)
@@ -101,7 +103,7 @@ export function FinishDialog({
     <FormDialog
       action={
         <IconButton
-          disabled={save.isPending}
+          disabled={saving}
           Icon={TrashIcon}
           label="Supprimer le trajet"
           onClick={() => setDeleting(true)}
@@ -122,7 +124,7 @@ export function FinishDialog({
         setType(type);
         save.mutate();
       }}
-      pending={save.isPending}
+      pending={saving}
       saveLabel={save.isError ? 'Réessayer' : 'Enregistrer'}
       submit="save"
       title="Terminer le trajet"

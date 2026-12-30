@@ -178,7 +178,8 @@ function MaintenanceDialog({
           { onSuccess: close },
         )
       }
-      pending={save.isPending || (typedKm === undefined && isFetching)}
+      pending={save.isPending}
+      saveDisabled={typedKm === undefined && isFetching}
       submit="save"
       title={maintenance ? "Modifier l'entretien" : 'Ajouter un entretien'}
     >
