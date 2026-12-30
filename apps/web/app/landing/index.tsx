@@ -101,11 +101,11 @@ export function Landing() {
           entourés.
         </Feature>
         <Feature
-          alt="Liste des traces de mai 2026, chacune avec sa silhouette, sa date, sa distance et sa durée"
+          alt="Liste des traces de mai 2026, chacune avec sa silhouette, sa date, sa distance, sa durée, son type et son vélo"
           dark={tracesDark}
           id="traces"
           light={tracesLight}
-          title="Geovelo, Garmin et Strava dans la même liste"
+          title="Toutes vos traces dans la même liste"
         >
           Les trajets enregistrés avec Geovelo arrivent tout seuls, toutes les heures. Pour les
           autres, importez les fichiers GPX exportés de Garmin ou de Strava. Vous pouvez renommer
