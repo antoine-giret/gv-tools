@@ -286,6 +286,9 @@ const MIGRATIONS: string[] = [
      ADD COLUMN "isPublic" BOOLEAN NOT NULL DEFAULT false;
    ALTER TABLE trips ADD COLUMN "publicId" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
      ADD COLUMN "isPublic" BOOLEAN NOT NULL DEFAULT false;`,
+  // Shown with its trace or trip, unless hidden one by one
+  `ALTER TABLE trace_photos ADD COLUMN "publicId" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+     ADD COLUMN "isHidden" BOOLEAN NOT NULL DEFAULT false;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -1245,7 +1248,8 @@ const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, trac
   COALESCE((
     SELECT json_agg(
       json_build_object(
-        'id', photos.id, 'takenAt', photos."takenAt", 'position', photos.position
+        'id', photos.id, 'takenAt', photos."takenAt", 'position', photos.position,
+        'isHidden', photos."isHidden"
       ) ORDER BY photos."takenAt" NULLS FIRST, photos.id
     )
     FROM trace_photos AS photos WHERE photos."traceId" = traces.id
@@ -1429,6 +1433,23 @@ export async function getTracePhoto(
   );
 
   return rows[0];
+}
+
+// Returns whether the photo was found
+export async function setPhotoHidden(
+  userId: string,
+  traceId: number,
+  photoId: number,
+  isHidden: boolean,
+) {
+  const { rowCount } = await query(`UPDATE trace_photos SET "isHidden" = $4 WHERE ${OWN_PHOTO}`, [
+    userId,
+    traceId,
+    photoId,
+    isHidden,
+  ]);
+
+  return rowCount === 1;
 }
 
 export async function deleteTracePhoto(userId: string, traceId: number, photoId: number) {
@@ -2148,12 +2169,25 @@ export type TPublicTrace = {
   type: TTraceType | null;
 };
 
-const PUBLIC_TRACES = `SELECT traces."publicId", traces.title, traces.type, traces.distance,
-    traces.duration, traces.geometry,
-    to_char(traces."startedAt" AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS day
-  FROM traces JOIN users ON users.id = traces."userId"
+const PUBLIC_COLUMNS = `traces."publicId", traces.title, traces.type, traces.distance,
+  traces.duration, traces.geometry,
+  to_char(traces."startedAt" AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS day`;
+
+const PUBLIC_TRACES = `FROM traces JOIN users ON users.id = traces."userId"
   WHERE users."publicId" = $1 AND users."isPublic" AND traces."isPublic"
     AND traces."deletedAt" IS NULL`;
+
+// The date only sorts them: the pages must not send it
+type TPublicPhoto = { id: string; takenAt: string | null };
+
+const PUBLIC_PHOTOS = `COALESCE((
+    SELECT json_agg(
+      json_build_object('id', photos."publicId", 'takenAt', photos."takenAt")
+      ORDER BY photos."takenAt" NULLS FIRST, photos.id
+    )
+    FROM trace_photos AS photos
+    WHERE photos."traceId" = traces.id AND NOT photos."isHidden"
+  ), '[]'::json) AS photos`;
 
 const hideEnds = <T extends { geometry: GeoJSON.LineString | null }>(trace: T): T => ({
   ...trace,
@@ -2162,7 +2196,7 @@ const hideEnds = <T extends { geometry: GeoJSON.LineString | null }>(trace: T): 
 
 export async function getPublicTraces(userPublicId: string, limit: number, offset: number) {
   const { rows } = await query<TPublicTrace>(
-    `${PUBLIC_TRACES} ORDER BY traces."startedAt" DESC NULLS LAST, traces.id DESC
+    `SELECT ${PUBLIC_COLUMNS} ${PUBLIC_TRACES} ORDER BY traces."startedAt" DESC NULLS LAST, traces.id DESC
      LIMIT $2 OFFSET $3`,
     [userPublicId, limit, offset],
   );
@@ -2171,10 +2205,10 @@ export async function getPublicTraces(userPublicId: string, limit: number, offse
 }
 
 export async function getPublicTrace(userPublicId: string, publicId: string) {
-  const { rows } = await query<TPublicTrace>(`${PUBLIC_TRACES} AND traces."publicId" = $2`, [
-    userPublicId,
-    publicId,
-  ]);
+  const { rows } = await query<TPublicTrace & { photos: TPublicPhoto[] }>(
+    `SELECT ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} ${PUBLIC_TRACES} AND traces."publicId" = $2`,
+    [userPublicId, publicId],
+  );
 
   return rows[0] && hideEnds(rows[0]);
 }
@@ -2203,9 +2237,9 @@ export async function getPublicTrips(userPublicId: string) {
 // Its traces are shown even when they are private
 export async function getPublicTrip(userPublicId: string, publicId: string) {
   const { rows } = await query<
-    TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null }>
+    TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null; photos: TPublicPhoto[] }>
   >(
-    `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry`)}
+    `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry, ${PUBLIC_PHOTOS}`)}
      WHERE ${PUBLIC_TRIPS} AND "publicId" = $2`,
     [userPublicId, publicId],
   );
@@ -2217,4 +2251,24 @@ export async function getPublicTrip(userPublicId: string, publicId: string) {
       stages: trip.stages.map((stage) => ({ ...stage, traces: stage.traces.map(hideEnds) })),
     }
   );
+}
+
+// Shown by its trace, or by a trip even when its trace is private
+export async function getPublicPhoto(userPublicId: string, publicId: string, thumbnail: boolean) {
+  const { rows } = await query<TStoredImage>(
+    `SELECT ${thumbnail ? '"thumbnailKey" AS key, "thumbnailType" AS type' : 'photos.key, photos.type'}
+     FROM trace_photos AS photos JOIN traces ON traces.id = photos."traceId"
+       JOIN users ON users.id = traces."userId"
+     WHERE users."publicId" = $1 AND users."isPublic" AND photos."publicId" = $2
+       AND NOT photos."isHidden" AND traces."deletedAt" IS NULL
+       AND (traces."isPublic" OR EXISTS (
+         SELECT FROM trip_stage_traces AS links
+           JOIN trip_stages AS stages ON stages.id = links."stageId"
+           JOIN trips ON trips.id = stages."tripId"
+         WHERE links."traceId" = traces.id AND trips."isPublic" AND trips."userId" = users.id
+       ))`,
+    [userPublicId, publicId],
+  );
+
+  return rows[0];
 }

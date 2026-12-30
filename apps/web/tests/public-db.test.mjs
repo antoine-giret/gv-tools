@@ -60,6 +60,18 @@ async function addTrace(day, isPublic, user = userId) {
   return db.getTrace(user, id);
 }
 
+const addPhoto = async (traceId, name, takenAt = null) => {
+  const image = (key) => ({ key, type: 'image/webp' });
+  await db.addTracePhoto(
+    userId,
+    traceId,
+    image(name),
+    image(`${name}-small`),
+    takenAt,
+    [2.35, 48.85],
+  );
+};
+
 const setPublic = (isPublic) =>
   db.updateProfile(userId, { username: 'test', city: 'Tours', isPublic });
 
@@ -115,7 +127,7 @@ test('the figures cover every trace, but only the public ones are shown', option
     geometry: { type: 'LineString', coordinates: hidden },
   };
   assert.deepEqual(await db.getPublicTraces(publicId, 20, 0), [expected]);
-  assert.deepEqual(await db.getPublicTrace(publicId, shown.publicId), expected);
+  assert.deepEqual(await db.getPublicTrace(publicId, shown.publicId), { ...expected, photos: [] });
   assert.equal(await db.getPublicTrace(publicId, kept.publicId), undefined);
 
   // Not through the profile of someone else
@@ -145,8 +157,72 @@ test('a public trip shows its private traces, without their ends', options, asyn
   await db.updateTrip(userId, id, { ...values, isPublic: true });
   const [stage] = (await db.getPublicTrip(publicId, tripId)).stages;
   assert.deepEqual(stage.traces[0].geometry.coordinates, hidden);
-  assert.equal(stage.traces[0].photos, undefined);
   assert.deepEqual(await db.getPublicTraces(publicId, 20, 0), []);
+});
+
+test('the photos of a public trace are shown, unless they are hidden', options, async () => {
+  const trace = await addTrace('2026-07-12', true);
+  await addPhoto(trace.id, 'late', new Date('2026-07-12T10:00:00Z'));
+  await addPhoto(trace.id, 'early', new Date('2026-07-12T08:00:00Z'));
+  await setPublic(true);
+
+  const readPhotos = async () => (await db.getPublicTrace(publicId, trace.publicId)).photos;
+  const [early, late] = await readPhotos();
+  // Not the position
+  assert.deepEqual(Object.keys(early), ['id', 'takenAt']);
+  const load = (id, thumbnail = false) => db.getPublicPhoto(publicId, id, thumbnail);
+  assert.deepEqual(await load(early.id), { key: 'early', type: 'image/webp' });
+  assert.deepEqual(await load(late.id, true), { key: 'late-small', type: 'image/webp' });
+
+  const [ownEarly] = (await db.getTrace(userId, trace.id)).photos;
+  assert.equal(ownEarly.isHidden, false);
+  const other = await db.createUser('other', null);
+  assert.equal(await db.setPhotoHidden(other, trace.id, ownEarly.id, true), false);
+  assert.equal((await readPhotos()).length, 2);
+
+  assert.equal(await db.setPhotoHidden(userId, trace.id, ownEarly.id, true), true);
+  assert.deepEqual(await readPhotos(), [late]);
+  assert.equal(await load(early.id), undefined);
+  assert.equal(await load(early.id, true), undefined);
+  assert.equal((await db.getTrace(userId, trace.id)).photos[0].isHidden, true);
+
+  await db.setPhotoHidden(userId, trace.id, ownEarly.id, false);
+  assert.ok(await load(early.id));
+
+  await setPublic(false);
+  assert.equal(await load(early.id), undefined);
+});
+
+test('the photos of a private trace are only shown by a public trip', options, async () => {
+  await setPublic(true);
+  const trace = await addTrace('2026-07-12', false);
+  await addPhoto(trace.id, 'shown');
+  await addPhoto(trace.id, 'hidden');
+  const hiddenId = (await db.getTrace(userId, trace.id)).photos[1].id;
+  await db.setPhotoHidden(userId, trace.id, hiddenId, true);
+  const { rows } = await pool.query('SELECT key, "publicId" FROM trace_photos');
+  const ids = Object.fromEntries(rows.map((row) => [row.key, row.publicId]));
+  const load = (name) => db.getPublicPhoto(publicId, ids[name], false);
+
+  const values = { title: 'Loire', color: '#2563eb', description: '' };
+  const { id } = await db.addTrip(userId, values);
+  await db.saveStage(userId, id, null, {
+    departure: 'Nantes',
+    arrival: 'Angers',
+    description: '',
+    startDate: null,
+    endDate: null,
+    distance: null,
+    traceIds: [trace.id],
+  });
+  assert.equal(await load('shown'), undefined);
+
+  await db.updateTrip(userId, id, { ...values, isPublic: true });
+  const { publicId: tripId } = (await db.getTrips(userId))[0];
+  const [stage] = (await db.getPublicTrip(publicId, tripId)).stages;
+  assert.deepEqual(stage.traces[0].photos, [{ id: ids.shown, takenAt: null }]);
+  assert.ok(await load('shown'));
+  assert.equal(await load('hidden'), undefined);
 });
 
 test('the sign-up date is not the one of the Geovelo account', options, async () => {

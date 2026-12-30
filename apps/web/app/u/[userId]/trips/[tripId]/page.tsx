@@ -11,6 +11,7 @@ import {
   getPublicName,
   TIME_ZONE,
 } from '../../../../utils/public-profile';
+import { sortPhotos } from '../../../../utils/trace-photos';
 import { getSummary } from '../../../../utils/trips';
 import { BackLink } from '../../../back-link';
 
@@ -59,15 +60,17 @@ export default async function PublicTripPage({ params }: TProps) {
         </div>
       )}
       {description && <p className="max-w-prose break-words whitespace-pre-line">{description}</p>}
-      {/* Only what is shown is sent: neither the ids nor the times of the traces */}
+      {/* Only what is shown is sent: neither the ids of the traces nor any time */}
       <PublicStages
         color={color}
         stages={stages.map((stage) => ({
           description: stage.description,
           geometries: stage.traces.flatMap(({ geometry }) => geometry ?? []),
           name: `${stage.departure} → ${stage.arrival}`,
+          photoIds: sortPhotos(stage.traces.flatMap(({ photos }) => photos)).map(({ id }) => id),
           summary: formatSummary(getSummary([stage], TIME_ZONE)),
         }))}
+        userId={userId}
       />
     </>
   );

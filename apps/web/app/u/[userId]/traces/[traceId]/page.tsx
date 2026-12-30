@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ShareButton } from '../../../../components/share-button';
 import { TraceMap } from '../../../../dashboard/fmd/calendar/trace-map';
 import { traceTypesLabels } from '../../../../dashboard/traces/format';
+import { PublicPhotoGallery } from '../../../../dashboard/traces/photo-gallery';
 import { TraceStats } from '../../../../dashboard/traces/trace-stats';
 import { formatDays, formatSummary } from '../../../../dashboard/trips/format';
 import { findPublicTrace, findPublicUser, getPublicName } from '../../../../utils/public-profile';
@@ -40,7 +41,7 @@ export default async function PublicTracePage({ params }: TProps) {
   ]);
   if (!trace || !user) notFound();
 
-  const { day, geometry, title, type } = trace;
+  const { day, geometry, photos, title, type } = trace;
 
   return (
     <>
@@ -70,6 +71,19 @@ export default async function PublicTracePage({ params }: TProps) {
             totale.
           </p>
         </>
+      )}
+      {photos.length > 0 && (
+        <section aria-labelledby="photos-title" className="flex flex-col gap-3">
+          <h2 className="font-display text-xl font-semibold text-muted" id="photos-title">
+            Photos
+          </h2>
+          <PublicPhotoGallery
+            className="flex-wrap"
+            label="Photos de la trace"
+            photoIds={photos.map(({ id }) => id)}
+            userId={userId}
+          />
+        </section>
       )}
     </>
   );

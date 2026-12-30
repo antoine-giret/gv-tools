@@ -9,20 +9,18 @@ export type TTracePhoto = {
   position: [number, number] | null;
   // Null when unknown
   takenAt: string | null;
+  // From the public pages
+  isHidden: boolean;
 };
 
 // A photo never changes: its URL needs no version
-export const getTracePhotoUrl = (
-  userId: number,
-  traceId: number,
-  photoId: number,
-  size?: 'thumbnail',
-) => `/api/users/${userId}/traces/${traceId}/photos/${photoId}${size ? `?size=${size}` : ''}`;
+export const getTracePhotoUrl = (userId: number, traceId: number, photoId: number) =>
+  `/api/users/${userId}/traces/${traceId}/photos/${photoId}`;
 
-const getTime = ({ takenAt }: TTracePhoto) => (takenAt ? Date.parse(takenAt) : 0);
+const getTime = ({ takenAt }: Pick<TTracePhoto, 'takenAt'>) => (takenAt ? Date.parse(takenAt) : 0);
 
 // In the order of the page of a trace: those without a date first
-export const sortPhotos = <T extends TTracePhoto>(photos: T[]) =>
+export const sortPhotos = <T extends Pick<TTracePhoto, 'takenAt'>>(photos: T[]) =>
   photos.toSorted((a, b) => getTime(a) - getTime(b));
 
 // The EXIF block of a JPEG, HEIC, WebP or PNG file. A HEIC file may have it at its very end

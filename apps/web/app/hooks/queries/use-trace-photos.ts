@@ -60,6 +60,29 @@ export function useAddPhotos(user: TUser | null | undefined, traceId: number) {
   return { ...add, done };
 }
 
+export function useHidePhoto(user: TUser | null | undefined) {
+  const userId = user?.id;
+  const invalidate = useInvalidatePhotos(userId);
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      isHidden,
+      traceId,
+    }: {
+      id: number;
+      isHidden: boolean;
+      traceId: number;
+    }) => {
+      await fetchApi(getTracePhotoUrl(userId!, traceId, id), {
+        method: 'PATCH',
+        body: JSON.stringify({ isHidden }),
+      });
+    },
+    onSuccess: invalidate,
+  });
+}
+
 export function useDeletePhoto(user: TUser | null | undefined) {
   const userId = user?.id;
   const invalidate = useInvalidatePhotos(userId);
