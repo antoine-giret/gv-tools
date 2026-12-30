@@ -6,14 +6,7 @@ import { match } from 'ts-pattern';
 
 import { isNativeApp, shareFromApp } from '../../../utils/native-app';
 import { formatWeek } from '../../../utils/period';
-
-function isMobileDevice(): boolean {
-  if (typeof window === 'undefined') return false;
-  const uaDataMobile = (navigator as Navigator & { userAgentData?: { mobile?: boolean } })
-    .userAgentData?.mobile;
-  if (typeof uaDataMobile === 'boolean') return uaDataMobile;
-  return window.matchMedia?.('(pointer: coarse)').matches ?? false;
-}
+import { isMobileDevice } from '../../../utils/share';
 
 type TShareResult = 'done' | 'unsupported' | 'needsUserActivation';
 

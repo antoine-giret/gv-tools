@@ -19,7 +19,5 @@ export const findPublicTrip = cache(async (userId: string, tripId: string) =>
   isPublicId(userId) && isPublicId(tripId) ? getPublicTrip(userId, tripId) : undefined,
 );
 
-export const getPublicName = (username: string | null) => username || 'Cycliste';
-
 // The days are those of the stats
 export const TIME_ZONE = 'Europe/Paris';
