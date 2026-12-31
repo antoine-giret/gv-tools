@@ -73,7 +73,7 @@ const addPhoto = async (traceId, name, takenAt = null) => {
 };
 
 const setPublic = (isPublic) =>
-  db.updateProfile(userId, { username: 'test', city: 'Tours', isPublic });
+  db.updateProfile(userId, { username: 'test', city: 'Tours', communityEmails: true, isPublic });
 
 beforeEach(async () => {
   if (!url) return;
@@ -132,7 +132,12 @@ test('the figures cover every trace, but only the public ones are shown', option
 
   // Not through the profile of someone else
   const other = await db.createUser('other', null);
-  await db.updateProfile(other, { username: 'other', city: null, isPublic: true });
+  await db.updateProfile(other, {
+    username: 'other',
+    city: null,
+    communityEmails: true,
+    isPublic: true,
+  });
   const otherId = (await db.getUser(other)).publicId;
   assert.equal(await db.getPublicTrace(otherId, shown.publicId), undefined);
 });

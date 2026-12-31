@@ -118,8 +118,11 @@ export default function TracesPage() {
   return (
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-6 grow">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-xl font-semibold text-muted">Mes traces</h1>
+        <div className="flex flex-wrap items-center justify-end gap-3 md:justify-between">
+          {/* The tab already says it on a phone */}
+          <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
+            Mes traces
+          </h1>
           <div className="flex items-center gap-2">
             <div className="relative">
               <IconButton

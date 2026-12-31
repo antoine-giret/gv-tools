@@ -10,9 +10,18 @@ import { formatDuration, traceTypesLabels } from '../../dashboard/traces/format'
 import { TraceSilhouette } from '../../dashboard/traces/trace-silhouette';
 import { formatDays, formatSummary } from '../../dashboard/trips/format';
 import { getPublicTraces, getPublicTrips, type TPublicTrace } from '../../utils/db';
-import { findPublicUser, getPublicName, TIME_ZONE } from '../../utils/public-profile';
+import {
+  findFollowProfile,
+  findPublicUser,
+  getAvatarUrl,
+  getPublicName,
+  TIME_ZONE,
+} from '../../utils/public-profile';
+import { getSignedInUserId } from '../../utils/session';
 import { getSummary, sortTrips } from '../../utils/trips';
 import { PublicContent } from '../public-content';
+
+import { FollowButton } from './follow-button';
 
 const PAGE_SIZE = 20;
 
@@ -33,8 +42,12 @@ type TProps = {
 };
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
-  const user = await findPublicUser((await params).userId);
-  if (!user) return {};
+  const [{ userId }, viewerId] = await Promise.all([params, getSignedInUserId()]);
+  const [user, profile] = await Promise.all([
+    findPublicUser(userId, viewerId),
+    findFollowProfile(userId, viewerId),
+  ]);
+  if (!user) return profile ? { title: getPublicName(profile.username) } : {};
 
   const title = getPublicName(user.username);
 
@@ -45,23 +58,57 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 }
 
 export default async function PublicProfilePage({ params, searchParams }: TProps) {
-  const [{ userId }, { page: pageParam }] = await Promise.all([params, searchParams]);
-  const user = await findPublicUser(userId);
-  if (!user) notFound();
+  const [{ userId }, { page: pageParam }, viewerId] = await Promise.all([
+    params,
+    searchParams,
+    getSignedInUserId(),
+  ]);
+  const [user, profile] = await Promise.all([
+    findPublicUser(userId, viewerId),
+    findFollowProfile(userId, viewerId),
+  ]);
+  const followButton = profile && !profile.isOwn && (
+    <FollowButton
+      name={getPublicName(profile.username)}
+      publicId={userId}
+      status={profile.status}
+    />
+  );
+
+  if (!user) {
+    if (!profile) notFound();
+
+    return (
+      <PublicContent>
+        <div className="flex items-center gap-4">
+          <Avatar src={getAvatarUrl(userId, profile)} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="font-display text-2xl font-semibold break-words">
+              {getPublicName(profile.username)}
+            </h1>
+            <p className="text-muted">
+              Ce profil est privé : seuls ses abonnés voient ses traces et ses voyages.
+            </p>
+          </div>
+        </div>
+        {followButton}
+      </PublicContent>
+    );
+  }
 
   const page = /^[1-9]\d{0,5}$/.test(`${pageParam}`) ? Number(pageParam) : 1;
   const [trips, rows] = await Promise.all([
-    getPublicTrips(userId),
+    getPublicTrips(userId, viewerId),
     // One more tells whether there is a next page
-    getPublicTraces(userId, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
+    getPublicTraces(userId, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE, viewerId),
   ]);
   const traces = rows.slice(0, PAGE_SIZE);
-  const { avatarVersion, city, distance, hasAvatar, signedUpAt, tracesCount, username } = user;
+  const { city, distance, signedUpAt, tracesCount, username } = user;
 
   return (
     <PublicContent>
       <div className="flex items-center gap-4">
-        <Avatar src={hasAvatar ? `/api/public/users/${userId}/avatar?v=${avatarVersion}` : null} />
+        <Avatar src={getAvatarUrl(userId, user)} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="font-display text-2xl font-semibold break-words">
             {getPublicName(username)}
@@ -76,6 +123,14 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
           userId={userId}
         />
       </div>
+      {profile?.isOwn && !profile.isPublic && (
+        <p className="text-muted">
+          Votre profil est privé : seuls vos abonnés voient cette page. Les autres personnes
+          connectées qui ont le lien voient votre pseudo et votre avatar, et peuvent demander à vous
+          suivre.
+        </p>
+      )}
+      {followButton}
       <div className="grid grid-cols-2 gap-x-6">
         <StatCard label="km" value={statsMap.distance.format(distance)} />
         <StatCard

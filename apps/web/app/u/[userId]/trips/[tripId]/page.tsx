@@ -12,6 +12,7 @@ import {
   getPublicName,
   TIME_ZONE,
 } from '../../../../utils/public-profile';
+import { getSignedInUserId } from '../../../../utils/session';
 import { sortPhotos } from '../../../../utils/trace-photos';
 import { getSummary } from '../../../../utils/trips';
 import { PublicContent } from '../../../public-content';
@@ -21,8 +22,11 @@ import { PublicStages } from './public-stages';
 type TProps = { params: Promise<{ tripId: string; userId: string }> };
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
-  const { tripId, userId } = await params;
-  const [trip, user] = await Promise.all([findPublicTrip(userId, tripId), findPublicUser(userId)]);
+  const [{ tripId, userId }, viewerId] = await Promise.all([params, getSignedInUserId()]);
+  const [trip, user] = await Promise.all([
+    findPublicTrip(userId, tripId, viewerId),
+    findPublicUser(userId, viewerId),
+  ]);
   if (!trip || !user) return {};
 
   return {
@@ -32,8 +36,11 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 }
 
 export default async function PublicTripPage({ params }: TProps) {
-  const { tripId, userId } = await params;
-  const [trip, user] = await Promise.all([findPublicTrip(userId, tripId), findPublicUser(userId)]);
+  const [{ tripId, userId }, viewerId] = await Promise.all([params, getSignedInUserId()]);
+  const [trip, user] = await Promise.all([
+    findPublicTrip(userId, tripId, viewerId),
+    findPublicUser(userId, viewerId),
+  ]);
   if (!trip || !user) notFound();
 
   const { color, description, stages, title } = trip;

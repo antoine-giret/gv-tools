@@ -6,6 +6,7 @@ import { Pool, type PoolClient } from 'pg';
 import type { TBike, TBikeInput } from './bikes';
 import type { TAddressInput, TCommuteSave } from './commutes';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
+import type { TFollowStatus } from './follows';
 import { hideTraceEnds, isNear, matchCommute, type TCommuteMatch } from './geometry';
 import type { TMaintenance, TMaintenanceInput } from './maintenances';
 import { decryptToken, encryptToken } from './token-crypto';
@@ -301,6 +302,19 @@ const MIGRATIONS: string[] = [
      attempts INTEGER NOT NULL DEFAULT 0,
      "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now()
    );`,
+  // The row stays once the follow is over: it tells that the request was already emailed. A refused
+  // request still looks pending to the follower, whatever they do, but the followed user never sees it
+  `CREATE TABLE follows (
+     "followerId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     "followedId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('none', 'pending', 'accepted')),
+     "isRefused" BOOLEAN NOT NULL DEFAULT false,
+     "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+     PRIMARY KEY ("followerId", "followedId"),
+     CHECK ("followerId" <> "followedId")
+   );
+   CREATE INDEX follows_followed ON follows ("followedId");
+   ALTER TABLE users ADD COLUMN "communityEmails" BOOLEAN NOT NULL DEFAULT true;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -424,11 +438,13 @@ export type TUserRow = {
   city: string | null;
   isPublic: boolean;
   publicId: string;
+  communityEmails: boolean;
 };
 
 const USER_COLUMNS = `users.id::text, users."geoveloId", users."googleId", users.email,
   users.username, users."avatarKey" IS NOT NULL AS "hasAvatar",
   users."avatarVersion", users."createdAt", users.city, users."isPublic", users."publicId",
+  users."communityEmails",
   (SELECT MIN("startedAt") FROM traces
    WHERE traces."userId" = users.id AND traces."deletedAt" IS NULL) AS "firstTraceAt",
   EXISTS (SELECT 1 FROM connections WHERE connections."userId" = users.id) AS "geoveloLinked"`;
@@ -503,14 +519,18 @@ export async function linkGoogle(
 
 export async function updateProfile(
   userId: string,
-  { city, isPublic, username }: { city: string | null; isPublic: boolean; username: string },
-) {
-  await query('UPDATE users SET username = $2, city = $3, "isPublic" = $4 WHERE id = $1', [
-    userId,
-    username,
+  {
     city,
+    communityEmails,
     isPublic,
-  ]);
+    username,
+  }: { city: string | null; communityEmails: boolean; isPublic: boolean; username: string },
+) {
+  await query(
+    `UPDATE users SET username = $2, city = $3, "isPublic" = $4, "communityEmails" = $5
+     WHERE id = $1`,
+    [userId, username, city, isPublic, communityEmails],
+  );
 }
 
 // The version changes the avatar URL, so browsers can cache each one for good. Returns the key of
@@ -595,7 +615,19 @@ export async function mergeUserInto(fromId: string, intoId: string, email: strin
     );
     for (const { startDate } of commutes) await recheckTraces(client, intoId, startDate);
     await detect(client, intoId);
+    // Unless both users have one with the same person: the one of the user who stays is kept
+    for (const [own, other] of [
+      ['"followerId"', '"followedId"'],
+      ['"followedId"', '"followerId"'],
+    ])
+      await client.query(
+        `UPDATE follows SET ${own} = $2 WHERE ${own} = $1 AND ${other} <> $2 AND NOT EXISTS (
+           SELECT FROM follows AS kept WHERE kept.${own} = $2 AND kept.${other} = follows.${other}
+         )`,
+        [fromId, intoId],
+      );
     const { rows } = await client.query<{
+      communityEmails: boolean;
       googleId: string | null;
       email: string | null;
       defaultBikeId: number | null;
@@ -604,13 +636,14 @@ export async function mergeUserInto(fromId: string, intoId: string, email: strin
       signedUpAt: Date | null;
     }>(
       `DELETE FROM users WHERE id = $1
-       RETURNING "googleId", email, "defaultBikeId", "avatarKey", city, "signedUpAt"`,
+       RETURNING "googleId", email, "defaultBikeId", "avatarKey", city, "signedUpAt",
+         "communityEmails"`,
       [fromId],
     );
     await client.query(
       `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE($7, email, $3),
          "defaultBikeId" = COALESCE("defaultBikeId", $4), city = COALESCE(city, $5),
-         "signedUpAt" = LEAST("signedUpAt", $6)
+         "signedUpAt" = LEAST("signedUpAt", $6), "communityEmails" = "communityEmails" AND $8
        WHERE id = $1`,
       [
         intoId,
@@ -620,6 +653,7 @@ export async function mergeUserInto(fromId: string, intoId: string, email: strin
         rows[0]?.city ?? null,
         rows[0]?.signedUpAt ?? null,
         email,
+        rows[0]?.communityEmails ?? true,
       ],
     );
 
@@ -2214,11 +2248,16 @@ export async function deleteStage(userId: string, tripId: number, stageId: numbe
   );
 }
 
-// What follows is read by anyone: only what was made public, by users whose profile is public.
-// The ids are the public ones
+// What follows is read by anyone: only what was made public, by users whose profile is public or who
+// accepted the viewer as a follower. The ids are the public ones, except the one of the viewer
+
+// "$n" holds the id of the viewer, null when signed out
+const canView = (viewer: string) => `(users."isPublic" OR users.id = ${viewer}::int OR EXISTS (
+  SELECT FROM follows WHERE "followedId" = users.id AND "followerId" = ${viewer}::int
+    AND status = 'accepted'))`;
 
 // The figures cover every trace, private ones included
-export async function getPublicUser(publicId: string) {
+export async function getPublicUser(publicId: string, viewerId: string | null = null) {
   const { rows } = await query<{
     avatarVersion: number;
     city: string | null;
@@ -2234,18 +2273,19 @@ export async function getPublicUser(publicId: string) {
        SELECT count(*)::int AS "tracesCount", COALESCE(sum(distance), 0)::float8 AS distance
        FROM traces WHERE "userId" = users.id AND "deletedAt" IS NULL
      ) AS figures
-     WHERE "publicId" = $1 AND "isPublic"`,
-    [publicId],
+     WHERE "publicId" = $1 AND ${canView('$2')}`,
+    [publicId, viewerId],
   );
 
   return rows[0];
 }
 
-export async function getPublicAvatar(publicId: string) {
+// Any signed-in user with the link sees the avatar and the name, to ask to follow a private profile
+export async function getPublicAvatar(publicId: string, isSignedIn = false) {
   const { rows } = await query<TStoredImage>(
     `SELECT "avatarKey" AS key, "avatarType" AS type FROM users
-     WHERE "publicId" = $1 AND "isPublic" AND "avatarKey" IS NOT NULL`,
-    [publicId],
+     WHERE "publicId" = $1 AND ("isPublic" OR $2) AND "avatarKey" IS NOT NULL`,
+    [publicId, isSignedIn],
   );
 
   return rows[0];
@@ -2267,7 +2307,7 @@ const PUBLIC_COLUMNS = `traces."publicId", traces.title, traces.type, traces.dis
   to_char(traces."startedAt" AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS day`;
 
 const PUBLIC_TRACES = `FROM traces JOIN users ON users.id = traces."userId"
-  WHERE users."publicId" = $1 AND users."isPublic" AND traces."isPublic"
+  WHERE users."publicId" = $1 AND ${canView('$2')} AND traces."isPublic"
     AND traces."deletedAt" IS NULL`;
 
 // The date only sorts them: the pages must not send it
@@ -2287,27 +2327,36 @@ const hideEnds = <T extends { geometry: GeoJSON.LineString | null }>(trace: T): 
   geometry: hideTraceEnds(trace.geometry),
 });
 
-export async function getPublicTraces(userPublicId: string, limit: number, offset: number) {
+export async function getPublicTraces(
+  userPublicId: string,
+  limit: number,
+  offset: number,
+  viewerId: string | null = null,
+) {
   const { rows } = await query<TPublicTrace>(
     `SELECT ${PUBLIC_COLUMNS} ${PUBLIC_TRACES} ORDER BY traces."startedAt" DESC NULLS LAST, traces.id DESC
-     LIMIT $2 OFFSET $3`,
-    [userPublicId, limit, offset],
+     LIMIT $3 OFFSET $4`,
+    [userPublicId, viewerId, limit, offset],
   );
 
   return rows.map(hideEnds);
 }
 
-export async function getPublicTrace(userPublicId: string, publicId: string) {
+export async function getPublicTrace(
+  userPublicId: string,
+  publicId: string,
+  viewerId: string | null = null,
+) {
   const { rows } = await query<TPublicTrace & { photos: TPublicPhoto[] }>(
-    `SELECT ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} ${PUBLIC_TRACES} AND traces."publicId" = $2`,
-    [userPublicId, publicId],
+    `SELECT ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} ${PUBLIC_TRACES} AND traces."publicId" = $3`,
+    [userPublicId, viewerId, publicId],
   );
 
   return rows[0] && hideEnds(rows[0]);
 }
 
 const PUBLIC_TRIPS = `"isPublic" AND "userId" IN (
-  SELECT id FROM users WHERE "publicId" = $1 AND "isPublic")`;
+  SELECT id FROM users WHERE "publicId" = $1 AND ${canView('$2')})`;
 
 type TSummaryTrace = Pick<TStage['traces'][number], 'distance' | 'endedAt' | 'startedAt'>;
 
@@ -2318,23 +2367,27 @@ type TPublicTrip<TTrace> = Omit<TTrip, 'stages'> & {
 const SUMMARY_COLUMNS = 'traces.distance, traces."startedAt", traces."endedAt"';
 
 // Without the geometries, only shown on the page of each trip
-export async function getPublicTrips(userPublicId: string) {
+export async function getPublicTrips(userPublicId: string, viewerId: string | null = null) {
   const { rows } = await query<TPublicTrip<TSummaryTrace>>(
     `${selectTrips(SUMMARY_COLUMNS)} WHERE ${PUBLIC_TRIPS}`,
-    [userPublicId],
+    [userPublicId, viewerId],
   );
 
   return rows;
 }
 
 // Its traces are shown even when they are private
-export async function getPublicTrip(userPublicId: string, publicId: string) {
+export async function getPublicTrip(
+  userPublicId: string,
+  publicId: string,
+  viewerId: string | null = null,
+) {
   const { rows } = await query<
     TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null; photos: TPublicPhoto[] }>
   >(
     `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry, ${PUBLIC_PHOTOS}`)}
-     WHERE ${PUBLIC_TRIPS} AND "publicId" = $2`,
-    [userPublicId, publicId],
+     WHERE ${PUBLIC_TRIPS} AND "publicId" = $3`,
+    [userPublicId, viewerId, publicId],
   );
   const trip = rows[0];
 
@@ -2347,12 +2400,17 @@ export async function getPublicTrip(userPublicId: string, publicId: string) {
 }
 
 // Shown by its trace, or by a trip even when its trace is private
-export async function getPublicPhoto(userPublicId: string, publicId: string, thumbnail: boolean) {
+export async function getPublicPhoto(
+  userPublicId: string,
+  publicId: string,
+  thumbnail: boolean,
+  viewerId: string | null = null,
+) {
   const { rows } = await query<TStoredImage>(
     `SELECT ${thumbnail ? '"thumbnailKey" AS key, "thumbnailType" AS type' : 'photos.key, photos.type'}
      FROM trace_photos AS photos JOIN traces ON traces.id = photos."traceId"
        JOIN users ON users.id = traces."userId"
-     WHERE users."publicId" = $1 AND users."isPublic" AND photos."publicId" = $2
+     WHERE users."publicId" = $1 AND ${canView('$3')} AND photos."publicId" = $2
        AND NOT photos."isHidden" AND traces."deletedAt" IS NULL
        AND (traces."isPublic" OR EXISTS (
          SELECT FROM trip_stage_traces AS links
@@ -2360,8 +2418,117 @@ export async function getPublicPhoto(userPublicId: string, publicId: string, thu
            JOIN trips ON trips.id = stages."tripId"
          WHERE links."traceId" = traces.id AND trips."isPublic" AND trips."userId" = users.id
        ))`,
-    [userPublicId, publicId],
+    [userPublicId, publicId, viewerId],
   );
 
   return rows[0];
+}
+
+const PROFILE_COLUMNS = `users."publicId", users.username, users."avatarVersion",
+  users."avatarKey" IS NOT NULL AS "hasAvatar"`;
+
+type TProfile = {
+  avatarVersion: number;
+  hasAvatar: boolean;
+  publicId: string;
+  username: string | null;
+};
+
+// What a signed-in user sees of any profile, even private, to ask to follow it
+export async function getFollowProfile(publicId: string, viewerId: string) {
+  const { rows } = await query<
+    TProfile & { isOwn: boolean; isPublic: boolean; status: TFollowStatus }
+  >(
+    `SELECT ${PROFILE_COLUMNS}, users."isPublic", users.id = $2 AS "isOwn",
+       COALESCE(follows.status, 'none') AS status
+     FROM users LEFT JOIN follows ON "followedId" = users.id AND "followerId" = $2
+     WHERE users."publicId" = $1`,
+    [publicId, viewerId],
+  );
+
+  return rows[0];
+}
+
+const FOLLOW_REQUESTS_PER_DAY = 20;
+
+// Whether it is the first request ever sent to this user: only that one is emailed and counted
+export async function requestFollow(followerId: string, publicId: string) {
+  return transaction(async (client) => {
+    // One request at a time, or simultaneous ones would not count each other
+    await client.query('SELECT FROM users WHERE id = $1 FOR UPDATE', [followerId]);
+    const { rows } = await client.query<{ count: number; id: string; isKnown: boolean }>(
+      `SELECT users.id::text, EXISTS (
+           SELECT FROM follows WHERE "followerId" = $1 AND "followedId" = users.id
+         ) AS "isKnown", (
+           SELECT count(*)::int FROM follows
+           WHERE "followerId" = $1 AND "createdAt" > now() - interval '1 day'
+         ) AS count
+       FROM users WHERE "publicId" = $2 AND id <> $1`,
+      [followerId, publicId],
+    );
+    const followed = rows[0];
+    if (!followed) return 'not_found';
+    if (!followed.isKnown && followed.count >= FOLLOW_REQUESTS_PER_DAY) return 'limited';
+
+    await client.query(
+      `INSERT INTO follows ("followerId", "followedId") VALUES ($1, $2)
+       ON CONFLICT ("followerId", "followedId") DO UPDATE SET status = 'pending'
+       WHERE follows.status = 'none'`,
+      [followerId, followed.id],
+    );
+
+    return { followedId: followed.id, isNew: !followed.isKnown };
+  });
+}
+
+// Cancels the request, or stops following
+export async function unfollow(followerId: string, publicId: string) {
+  await query(
+    `UPDATE follows SET status = 'none' FROM users
+     WHERE users.id = "followedId" AND "followerId" = $1 AND "publicId" = $2`,
+    [followerId, publicId],
+  );
+}
+
+// The id of the new follower, unless the request was cancelled meanwhile
+export async function acceptFollower(followedId: string, publicId: string) {
+  const { rows } = await query<{ followerId: string }>(
+    `UPDATE follows SET status = 'accepted' FROM users
+     WHERE users.id = "followerId" AND "followedId" = $1 AND "publicId" = $2
+       AND status = 'pending' AND NOT "isRefused"
+     RETURNING "followerId"::text`,
+    [followedId, publicId],
+  );
+
+  return rows[0]?.followerId;
+}
+
+// Refuses a request for good, or removes a follower, who can ask again
+export async function removeFollower(followedId: string, publicId: string) {
+  await query(
+    `UPDATE follows SET "isRefused" = "isRefused" OR status = 'pending',
+       status = CASE status WHEN 'accepted' THEN 'none' ELSE status END
+     FROM users
+     WHERE users.id = "followerId" AND "followedId" = $1 AND "publicId" = $2`,
+    [followedId, publicId],
+  );
+}
+
+// Those the user follows or asked to, and those who follow the user or ask to.
+// shortcut: every one of them at once, to paginate when users have hundreds of followers
+export async function getFollows(userId: string) {
+  const { rows } = await query<
+    TProfile & { canView: boolean; isFollower: boolean; status: 'accepted' | 'pending' }
+  >(
+    `SELECT ${PROFILE_COLUMNS}, links.status, "followedId" = $1 AS "isFollower",
+       ${canView('$1')} AS "canView"
+     FROM follows AS links
+       JOIN users ON users.id = CASE "followedId" WHEN $1 THEN "followerId" ELSE "followedId" END
+     WHERE status <> 'none'
+       AND ("followerId" = $1 OR ("followedId" = $1 AND NOT "isRefused"))
+     ORDER BY lower(users.username), users.id`,
+    [userId],
+  );
+
+  return rows;
 }

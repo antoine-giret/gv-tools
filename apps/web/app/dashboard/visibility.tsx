@@ -23,9 +23,9 @@ export function VisibilityField({
   return (
     <Checkbox
       checked={checked}
-      help={`${helps[kind]}${signedInUser?.isPublic ? '' : ' Votre profil est privé : rendez-le public dans « Mon compte » pour que ce soit visible.'}`}
+      help={`${helps[kind]}${signedInUser?.isPublic ? '' : ' Votre profil est privé : seuls vos abonnés le verront.'}`}
       id={`${kind}-public`}
-      label="Visible sur mon profil public"
+      label="Visible sur mon profil"
       onChange={onChange}
     />
   );

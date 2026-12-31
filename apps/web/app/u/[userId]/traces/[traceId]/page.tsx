@@ -9,6 +9,7 @@ import { PublicPhotoGallery } from '../../../../dashboard/traces/photo-gallery';
 import { TraceStats } from '../../../../dashboard/traces/trace-stats';
 import { formatDays, formatSummary } from '../../../../dashboard/trips/format';
 import { findPublicTrace, findPublicUser, getPublicName } from '../../../../utils/public-profile';
+import { getSignedInUserId } from '../../../../utils/session';
 import { PublicContent } from '../../../public-content';
 
 type TProps = { params: Promise<{ traceId: string; userId: string }> };
@@ -17,10 +18,10 @@ const getTitle = (trace: { title: string | null }, user: { username: string | nu
   `${trace.title || 'Trace'}, par ${getPublicName(user.username)}`;
 
 export async function generateMetadata({ params }: TProps): Promise<Metadata> {
-  const { traceId, userId } = await params;
+  const [{ traceId, userId }, viewerId] = await Promise.all([params, getSignedInUserId()]);
   const [trace, user] = await Promise.all([
-    findPublicTrace(userId, traceId),
-    findPublicUser(userId),
+    findPublicTrace(userId, traceId, viewerId),
+    findPublicUser(userId, viewerId),
   ]);
   if (!trace || !user) return {};
 
@@ -35,10 +36,10 @@ export async function generateMetadata({ params }: TProps): Promise<Metadata> {
 }
 
 export default async function PublicTracePage({ params }: TProps) {
-  const { traceId, userId } = await params;
+  const [{ traceId, userId }, viewerId] = await Promise.all([params, getSignedInUserId()]);
   const [trace, user] = await Promise.all([
-    findPublicTrace(userId, traceId),
-    findPublicUser(userId),
+    findPublicTrace(userId, traceId, viewerId),
+    findPublicUser(userId, viewerId),
   ]);
   if (!trace || !user) notFound();
 

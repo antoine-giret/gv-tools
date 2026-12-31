@@ -8,23 +8,29 @@ type TEmail = {
   // What the email is for: a code to copy or a link to follow
   action: { code: string } | { label: string; url: string };
   notes: string[];
+  // Where to stop these emails
+  settings?: { label: string; url: string };
 };
 
 const titleFont = "font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
 const textFont = 'font-family: Barlow, system-ui, Arial, sans-serif';
 
-const renderText = ({ title, intro, action, notes }: TEmail) =>
+const renderText = ({ title, intro, action, notes, settings }: TEmail) =>
   [
     title,
     intro,
     'code' in action ? action.code : `${action.label} : ${action.url}`,
     ...notes,
+    ...(settings ? [`${settings.label} : ${settings.url}`] : []),
     SITE_NAME,
   ].join('\n\n');
 
 // Tables and inline styles, with the colors of globals.css: many mail apps know neither flexbox
 // nor variables. The dark theme only shows in those that read the style tag
-const renderHtml = ({ title, intro, action, notes }: TEmail, logoUrl: string) => `<!doctype html>
+const renderHtml = (
+  { title, intro, action, notes, settings }: TEmail,
+  logoUrl: string,
+) => `<!doctype html>
 <html lang="fr">
   <head>
     <meta charset="utf-8">
@@ -77,6 +83,11 @@ const renderHtml = ({ title, intro, action, notes }: TEmail, logoUrl: string) =>
                       `<p class="muted" style="margin: ${i ? 12 : 24}px 0 0; ${textFont}; font-size: 14px; line-height: 20px; color: #4b5650">${note}</p>`,
                   )
                   .join('\n                ')}
+                ${
+                  settings
+                    ? `<p style="margin: 12px 0 0; ${textFont}; font-size: 14px; line-height: 20px"><a class="muted" href="${settings.url}" style="color: #4b5650">${settings.label}</a></p>`
+                    : ''
+                }
               </td>
             </tr>
           </table>

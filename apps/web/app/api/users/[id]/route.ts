@@ -27,6 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     city: user.city,
     is_public: user.isPublic,
     public_id: user.publicId,
+    community_emails: user.communityEmails,
   });
 }
 
@@ -37,6 +38,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const body = (await request.json().catch(() => null)) as {
     city?: unknown;
+    communityEmails?: unknown;
     isPublic?: unknown;
     username?: unknown;
   } | null;
@@ -48,14 +50,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!user) return NextResponse.json({ detail: 'Not found.' }, { status: 404 });
 
   // Kept when missing: sent by a page opened before they existed
-  const { city = user.city, isPublic = user.isPublic } = body ?? {};
+  const {
+    city = user.city,
+    communityEmails = user.communityEmails,
+    isPublic = user.isPublic,
+  } = body ?? {};
   if (
     (city !== null && (typeof city !== 'string' || city.trim().length > CITY_MAX_LENGTH)) ||
-    typeof isPublic !== 'boolean'
+    typeof isPublic !== 'boolean' ||
+    typeof communityEmails !== 'boolean'
   )
     return NextResponse.json({ detail: 'Invalid profile.' }, { status: 400 });
 
-  await updateProfile(id, { username, city: city?.trim() || null, isPublic });
+  await updateProfile(id, { username, city: city?.trim() || null, communityEmails, isPublic });
 
   return new NextResponse(null, { status: 204 });
 }

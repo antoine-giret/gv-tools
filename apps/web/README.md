@@ -136,10 +136,26 @@ when a ride recorded in the app is saved. Imported and synced traces are always 
   is no longer served, but a browser that already loaded it may keep it for an hour.
 - The server removes what is within 300 m of both ends of each line. The time, the bike and the source
   of a trace are never sent.
-- Anything not public shows "Page introuvable". The status of that page is 200, as the layout is already
+- A signed-in user can ask to follow the owner of any profile. Once accepted, they see the profile and
+  what was made public even while the profile is private. Any other signed-in user with the link of a
+  private profile only sees its name and avatar.
+- The previews of the links are kept by the CDN, so they only ever show public profiles.
+- Anything else not public shows "Page introuvable". The status of that page is 200, as the layout is already
   being streamed.
 - `users."createdAt"` becomes the date of the Geovelo account once linked, so the sign-up date is in
   `"signedUpAt"`. It was lost for the users linked before, who have the day the project started instead.
+
+## Community
+
+The rows of `follows` hold the requests to follow and the accepted ones. They are answered from
+"Communauté", which shows how many are waiting.
+
+- A refusal is final and silent: the request still looks sent to the person who made it, who can cancel
+  and send it again without the other one seeing it.
+- Either side can end a follow, without telling the other. The person can then ask again.
+- The first request to someone and every acceptance are emailed, unless it is turned off in "Mon compte".
+  The names are left out of the emails, as their owners could write anything there.
+- A user can send 20 first requests a day.
 
 ## Images
 
@@ -234,4 +250,10 @@ And those of the public profile:
 
 ```bash
 TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/public-db.test.mjs
+```
+
+And those of the follows:
+
+```bash
+TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/follows-db.test.mjs
 ```

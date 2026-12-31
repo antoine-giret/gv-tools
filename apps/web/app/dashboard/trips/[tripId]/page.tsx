@@ -37,8 +37,7 @@ export default function TripPage() {
             <Menu
               items={[
                 { Icon: PencilSimpleIcon, label: 'Modifier', onClick: () => setDialog('edit') },
-                // Not served while the profile is private
-                ...(trip.isPublic && signedInUser?.isPublic
+                ...(trip.isPublic && signedInUser
                   ? [
                       {
                         Icon: GlobeIcon,
