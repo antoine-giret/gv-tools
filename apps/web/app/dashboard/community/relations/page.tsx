@@ -162,13 +162,16 @@ function RequestItem({ follow }: { follow: TFollow }) {
           />
         </>
       ) : (
-        <Button
-          disabled={isPending}
-          label="Annuler la demande"
-          onClick={() => change('unfollow')}
-          size="sm"
-          variant="text"
-        />
+        // Its text, without a border, lines up with the button above
+        <div className="-mr-3">
+          <Button
+            disabled={isPending}
+            label="Annuler la demande"
+            onClick={() => change('unfollow')}
+            size="sm"
+            variant="text"
+          />
+        </div>
       )}
     </Item>
   );
@@ -192,33 +195,35 @@ function PersonItem({ person }: { person: TPerson }) {
             : 'Vous suivez cette personne'
       }
     >
-      {isFollower && (
-        <Button
-          disabled={isPending}
-          label="Retirer"
-          onClick={() => {
-            if (window.confirm(`Retirer ${name} de vos abonnés ?`)) change('remove');
-          }}
-          size="sm"
-          variant="text"
-        />
-      )}
-      {isFollowed && (
-        <Button
-          disabled={isPending}
-          label="Se désabonner"
-          onClick={() => {
-            if (
-              window.confirm(
-                `Ne plus suivre ${name} ? Il faudra une nouvelle demande pour revenir.`,
+      <div className="-mr-3 flex flex-wrap justify-end gap-2">
+        {isFollower && (
+          <Button
+            disabled={isPending}
+            label="Retirer"
+            onClick={() => {
+              if (window.confirm(`Retirer ${name} de vos abonnés ?`)) change('remove');
+            }}
+            size="sm"
+            variant="text"
+          />
+        )}
+        {isFollowed && (
+          <Button
+            disabled={isPending}
+            label="Se désabonner"
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Ne plus suivre ${name} ? Il faudra une nouvelle demande pour revenir.`,
+                )
               )
-            )
-              change('unfollow');
-          }}
-          size="sm"
-          variant="text"
-        />
-      )}
+                change('unfollow');
+            }}
+            size="sm"
+            variant="text"
+          />
+        )}
+      </div>
     </Item>
   );
 }
@@ -242,7 +247,7 @@ function Item({
     <li className="flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar src={profilePicture} />
+          <Avatar size="sm" src={profilePicture} />
           <div className="flex min-w-0 flex-col">
             {hasLink ? (
               <Link
@@ -257,7 +262,7 @@ function Item({
             <span className="text-sm text-muted">{text}</span>
           </div>
         </div>
-        <div aria-label={name} className="flex flex-wrap gap-2" role="group">
+        <div aria-label={name} className="ml-auto flex flex-wrap justify-end gap-2" role="group">
           {children}
         </div>
       </div>

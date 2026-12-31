@@ -307,6 +307,9 @@ test('the feed shows what the user and those they follow share', options, async 
     all.filter(([name]) => name === 'bob'),
   );
 
+  const [{ trip }] = await db.getFeed(ann.id, 1, 0);
+  assert.equal(trip.stages[1].traces[0].geometry.coordinates.length, 15);
+
   // Neither the ends of the trace nor its hidden photo
   const { trace } = (await db.getFeed(ann.id, 20, 0)).at(-1);
   assert.equal(trace.geometry.coordinates.length, 15);

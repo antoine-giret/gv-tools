@@ -2366,6 +2366,11 @@ type TPublicTrip<TTrace> = Omit<TTrip, 'stages'> & {
 
 const SUMMARY_COLUMNS = 'traces.distance, traces."startedAt", traces."endedAt"';
 
+const hideTripEnds = <T extends { geometry: GeoJSON.LineString | null }>(trip: TPublicTrip<T>) => ({
+  ...trip,
+  stages: trip.stages.map((stage) => ({ ...stage, traces: stage.traces.map(hideEnds) })),
+});
+
 // Without the geometries, only shown on the page of each trip
 export async function getPublicTrips(userPublicId: string, viewerId: string | null = null) {
   const { rows } = await query<TPublicTrip<TSummaryTrace>>(
@@ -2391,12 +2396,7 @@ export async function getPublicTrip(
   );
   const trip = rows[0];
 
-  return (
-    trip && {
-      ...trip,
-      stages: trip.stages.map((stage) => ({ ...stage, traces: stage.traces.map(hideEnds) })),
-    }
-  );
+  return trip && hideTripEnds(trip);
 }
 
 // Shown by its trace, or by a trip even when its trace is private
@@ -2492,13 +2492,15 @@ export async function getFeed(userId: string, limit: number, offset: number) {
       `SELECT traces.id, ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} FROM traces WHERE traces.id = ANY($1)`,
       [getIds('trace')],
     ),
-    query<TPublicTrip<TSummaryTrace & { photos: TPublicPhoto[] }>>(
-      `${selectTrips(`${SUMMARY_COLUMNS}, ${PUBLIC_PHOTOS}`)} WHERE id = ANY($1)`,
+    query<
+      TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null; photos: TPublicPhoto[] }>
+    >(
+      `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry, ${PUBLIC_PHOTOS}`)} WHERE id = ANY($1)`,
       [getIds('trip')],
     ),
   ]);
   const tracesById = new Map(traces.rows.map(({ id, ...trace }) => [id, hideEnds(trace)]));
-  const tripsById = new Map(trips.rows.map((trip) => [trip.id, trip]));
+  const tripsById = new Map(trips.rows.map((trip) => [trip.id, hideTripEnds(trip)]));
 
   return rows.map(({ id, kind, ...author }) => ({
     author,

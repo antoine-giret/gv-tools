@@ -6,7 +6,10 @@ import { Avatar } from '../../components/avatar';
 import { ShareButton } from '../../components/share-button';
 import { StatCard } from '../../components/stat-card';
 import { statsMap } from '../../dashboard/stats/types';
-import { getPublicTraces, getPublicTrips } from '../../utils/db';
+import { formatDuration, traceTypesLabels } from '../../dashboard/traces/format';
+import { TraceSilhouette } from '../../dashboard/traces/trace-silhouette';
+import { formatDays, formatSummary } from '../../dashboard/trips/format';
+import { getPublicTraces, getPublicTrips, type TPublicTrace } from '../../utils/db';
 import {
   findFollowProfile,
   findPublicUser,
@@ -16,7 +19,6 @@ import {
 } from '../../utils/public-profile';
 import { getSignedInUserId } from '../../utils/session';
 import { getSummary, sortTrips } from '../../utils/trips';
-import { TraceLink, TripLink } from '../cards';
 import { PublicContent } from '../public-content';
 
 import { FollowButton } from './follow-button';
@@ -30,6 +32,9 @@ const signedUpFormat = new Intl.DateTimeFormat('fr', {
 });
 
 const formatCount = (count: number, name: string) => `${name}${count > 1 ? 's' : ''}`;
+
+const cardClassName =
+  'flex h-full items-center gap-4 rounded-md border border-line bg-surface p-3 outline-offset-2 outline-accent hover:bg-subtle focus-visible:outline-2';
 
 type TProps = {
   params: Promise<{ userId: string }>;
@@ -141,13 +146,22 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {sortTrips(trips).map(({ color, publicId, stages, title }) => (
               <li key={publicId}>
-                <TripLink
-                  color={color}
-                  href={`/u/${userId}/trips/${publicId}`}
-                  stagesCount={stages.length}
-                  summary={getSummary(stages, TIME_ZONE)}
-                  title={title}
-                />
+                <Link className={cardClassName} href={`/u/${userId}/trips/${publicId}`}>
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 shrink-0 self-stretch rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="truncate font-semibold">{title}</span>
+                    <span className="text-sm text-muted">
+                      {formatSummary(getSummary(stages, TIME_ZONE))}
+                    </span>
+                    <span className="text-sm text-muted">
+                      {stages.length} {formatCount(stages.length, 'étape')}
+                    </span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -192,6 +206,35 @@ function PageLink({ href, label }: { href: string; label: string }) {
       href={href}
     >
       {label}
+    </Link>
+  );
+}
+
+function TraceLink({
+  href,
+  trace: { day, distance, duration, geometry, title, type },
+}: {
+  href: string;
+  trace: TPublicTrace;
+}) {
+  return (
+    <Link className={cardClassName} href={href}>
+      <TraceSilhouette className="size-14 sm:size-20" geometry={geometry} />
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className={`truncate font-semibold ${title ? '' : 'text-muted'}`}>
+          {title || 'Sans titre'}
+        </span>
+        <span className="text-sm text-muted">
+          {[
+            formatDays(day, day),
+            distance ? `${statsMap.distance.format(distance)} km` : null,
+            duration ? formatDuration(duration) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        <span className="text-sm text-muted">{traceTypesLabels[type ?? 'other']}</span>
+      </span>
     </Link>
   );
 }

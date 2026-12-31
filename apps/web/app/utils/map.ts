@@ -2,7 +2,7 @@ import { LngLatBounds } from 'maplibre-gl';
 
 export function getBounds({
   features,
-}: GeoJSON.FeatureCollection<GeoJSON.LineString | GeoJSON.Polygon>) {
+}: GeoJSON.FeatureCollection<GeoJSON.LineString | GeoJSON.MultiLineString | GeoJSON.Polygon>) {
   const bounds = new LngLatBounds();
 
   for (const feature of features) {

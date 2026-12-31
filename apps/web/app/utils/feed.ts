@@ -11,7 +11,9 @@ type TFeedTrip = {
 // As sent to the browser
 export type TFeedEntry = {
   author: { name: string; profilePicture: string | null; publicId: string };
+  // Simplified, null when unknown
+  geometry: GeoJSON.LineString | GeoJSON.MultiLineString | null;
   photoIds: string[];
-} & ({ kind: 'trace'; trace: TPublicTrace } | { kind: 'trip'; trip: TFeedTrip });
+} & ({ kind: 'trace'; trace: Omit<TPublicTrace, 'geometry'> } | { kind: 'trip'; trip: TFeedTrip });
 
 export type TFeedPage = { entries: TFeedEntry[]; hasMore: boolean };

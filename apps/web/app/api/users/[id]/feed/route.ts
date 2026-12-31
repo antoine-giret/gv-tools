@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getFeed } from '../../../../utils/db';
 import type { TFeedEntry, TFeedPage } from '../../../../utils/feed';
+import { simplifyLineString } from '../../../../utils/geometry';
 import { getAvatarUrl, getPublicName, TIME_ZONE } from '../../../../utils/public-profile';
 import { sortPhotos } from '../../../../utils/trace-photos';
 import { getSummary } from '../../../../utils/trips';
@@ -10,6 +11,9 @@ import { unauthorized } from '../../../utils';
 const PAGE_SIZE = 20;
 // The others are on the page of the trip
 const TRIP_PHOTOS_MAX = 10;
+// In meters: about a pixel on the small map of a card, a trip being longer
+const TRACE_TOLERANCE_M = 10;
+const TRIP_TOLERANCE_M = 50;
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -33,11 +37,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     };
 
     if (trace) {
-      const { photos, ...shownTrace } = trace;
+      const { geometry, photos, ...shownTrace } = trace;
 
       return [
         {
           author: shownAuthor,
+          geometry: geometry && simplifyLineString(geometry, TRACE_TOLERANCE_M),
           kind: 'trace',
           photoIds: photos.map((photo) => photo.id),
           trace: shownTrace,
@@ -47,9 +52,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     if (!trip) return [];
 
+    const lines = trip.stages.flatMap(({ traces }) =>
+      traces.flatMap(({ geometry }) =>
+        geometry ? [simplifyLineString(geometry, TRIP_TOLERANCE_M).coordinates] : [],
+      ),
+    );
+
     return [
       {
         author: shownAuthor,
+        geometry: lines.length > 0 ? { type: 'MultiLineString', coordinates: lines } : null,
         kind: 'trip',
         photoIds: trip.stages
           .flatMap(({ traces }) => sortPhotos(traces.flatMap(({ photos }) => photos)))
