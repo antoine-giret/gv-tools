@@ -19,11 +19,14 @@ const texts = {
 // Shares a public page. Only shown to the user it belongs to
 export function ShareButton({
   kind,
+  label,
   name,
   path,
   userId,
 }: {
   kind: keyof typeof texts;
+  // Shown even on a phone, where the button is otherwise reduced to its icon
+  label?: string;
   name: string;
   path: string;
   // The public one
@@ -60,13 +63,15 @@ export function ShareButton({
 
   return (
     <div className="flex shrink-0 flex-col items-end">
-      <div className="sm:hidden">
-        <IconButton Icon={Icon} label="Partager" onClick={() => void share()} />
-      </div>
-      <div className="hidden sm:block">
+      {!label && (
+        <div className="sm:hidden">
+          <IconButton Icon={Icon} label="Partager" onClick={() => void share()} />
+        </div>
+      )}
+      <div className={label ? '' : 'hidden sm:block'}>
         <Button
           Icon={Icon}
-          label={copied ? 'Lien copié' : 'Partager'}
+          label={copied ? 'Lien copié' : (label ?? 'Partager')}
           onClick={() => void share()}
           variant="outlined"
         />
