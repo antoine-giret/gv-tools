@@ -50,6 +50,7 @@ export function TracePicker({
     title,
     type: null,
     bike: null,
+    distance: null,
     page,
   });
 

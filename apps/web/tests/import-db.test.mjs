@@ -153,7 +153,7 @@ test('a trace keeps its source, in the list and alone', options, async () => {
     userId,
     new Date('2026-07-13T00:00:00Z'),
     new Date('2026-07-14T00:00:00Z'),
-    { title: '', type: null, bike: null, limit: 12, offset: 0 },
+    { title: '', type: null, bike: null, minDistance: null, limit: 12, offset: 0 },
   );
 
   assert.deepEqual(
@@ -161,6 +161,27 @@ test('a trace keeps its source, in the list and alone', options, async () => {
     ['gpx', 'app'],
   );
   assert.equal((await db.getTrace(userId, id)).source, 'app');
+});
+
+test('the traces are listed from a distance, included', options, async () => {
+  for (const [hour, distance] of [49_999, 50_000, 100_000, null].entries()) {
+    const { id } = await importTrace(`0${hour}:00`, `0${hour}:30`);
+    await pool.query('UPDATE traces SET distance = $2 WHERE id = $1', [id, distance]);
+  }
+  const list = async (minDistance) => {
+    const { count, traces } = await db.getTracesPage(
+      userId,
+      new Date('2026-07-13T00:00:00Z'),
+      new Date('2026-07-14T00:00:00Z'),
+      { title: '', type: null, bike: null, minDistance, limit: 12, offset: 0 },
+    );
+    assert.equal(count, traces.length);
+    return traces.map(({ distance }) => distance);
+  };
+
+  assert.deepEqual(await list(null), [null, 100_000, 50_000, 49_999]);
+  assert.deepEqual(await list(50_000), [100_000, 50_000]);
+  assert.deepEqual(await list(100_000), [100_000]);
 });
 
 test('the first trace of a user ignores the deleted ones', options, async () => {
@@ -255,6 +276,7 @@ test('a trace is given a bike of its user, and found by it', options, async () =
         title: '',
         type: null,
         bike,
+        minDistance: null,
         limit: 12,
         offset: 0,
       })

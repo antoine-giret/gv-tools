@@ -23,12 +23,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const page = Number(searchParams.get('page') ?? '1');
   const type = searchParams.get('type');
   const bike = searchParams.get('bike');
+  // The shortest one listed, in kilometers
+  const distance = searchParams.get('distance');
   if (
     !bounds ||
     !Number.isInteger(page) ||
     page < 1 ||
     (type !== null && !traceTypes.includes(type)) ||
-    (bike !== null && bike !== 'none' && !isId(Number(bike)))
+    (bike !== null && bike !== 'none' && !isId(Number(bike))) ||
+    (distance !== null && !/^[1-9]\d{0,4}$/.test(distance))
   )
     return NextResponse.json({ detail: 'Invalid parameters.' }, { status: 400 });
 
@@ -36,6 +39,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     title: searchParams.get('title')?.trim() ?? '',
     type: type as TTraceType | null,
     bike,
+    minDistance: distance === null ? null : Number(distance) * 1000,
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   });

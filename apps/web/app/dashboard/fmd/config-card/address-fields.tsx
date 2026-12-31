@@ -128,6 +128,7 @@ function AddressPicker({
     title: '',
     type: null,
     bike: null,
+    distance: null,
     page: 1,
   });
   const query = text.trim();

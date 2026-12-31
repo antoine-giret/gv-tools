@@ -16,7 +16,13 @@ import { EmptyState } from '../../components/empty-state';
 import { UserContext } from '../../context';
 import PrivatePage from '../../guards/private';
 import { useBikes } from '../../hooks/queries/use-bikes';
-import { traceTypes, TTraceType, useTracesList } from '../../hooks/queries/use-traces-list';
+import {
+  traceDistances,
+  traceTypes,
+  TTraceDistance,
+  TTraceType,
+  useTracesList,
+} from '../../hooks/queries/use-traces-list';
 import { usePeriod } from '../../hooks/use-period';
 import { dayFromSearchParam, periodToSearchParams } from '../../utils/period';
 
@@ -41,6 +47,10 @@ export default function TracesPage() {
   const type: TTraceType | 'all' = traceTypes.includes(typeParam) ? typeParam : 'all';
   const bikeParam = searchParams.get('bike') ?? '';
   const bike = /^(none|[1-9]\d{0,8})$/.test(bikeParam) ? bikeParam : 'all';
+  const distanceParam = searchParams.get('distance') as TTraceDistance;
+  const distance: TTraceDistance | 'all' = traceDistances.includes(distanceParam)
+    ? distanceParam
+    : 'all';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   // Loaded along with the traces, whose cards show them
   useBikes(signedInUser);
@@ -68,6 +78,7 @@ export default function TracesPage() {
     title,
     type: type === 'all' ? null : type,
     bike: bike === 'all' ? null : bike,
+    distance: distance === 'all' ? null : distance,
     page,
   });
 
@@ -87,15 +98,21 @@ export default function TracesPage() {
     if (pastTheEnd) setPage(1);
   }, [pastTheEnd]);
 
-  const filtersCount = Number(title !== '') + Number(type !== 'all') + Number(bike !== 'all');
+  const filtersCount =
+    Number(title !== '') +
+    Number(type !== 'all') +
+    Number(bike !== 'all') +
+    Number(distance !== 'all');
   const filtered = filtersCount > 0;
   const filtersProps = {
     title: titleInput,
     type,
     bike,
+    distance,
     onTitleChange: setTitleInput,
     onTypeChange: (value: TTraceType | 'all') => setParams({ type: value }),
     onBikeChange: (value: string) => setParams({ bike: value }),
+    onDistanceChange: (value: TTraceDistance | 'all') => setParams({ distance: value }),
   };
 
   return (
@@ -197,7 +214,7 @@ export default function TracesPage() {
           onClose={() => setFiltersOpen(false)}
           onReset={() => {
             setTitleInput('');
-            setParams({ type: 'all', bike: 'all' });
+            setParams({ type: 'all', bike: 'all', distance: 'all' });
           }}
           {...filtersProps}
         />
