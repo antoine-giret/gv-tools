@@ -33,18 +33,28 @@ export async function POST(request: NextRequest) {
   const { code, token } = signInCode;
   try {
     // The answer is the same without an account: only the owner of the address learns it
-    if (signUp || (await findUserByEmail(email)))
-      await sendEmail(
-        email,
-        `${code} est votre code de connexion`,
-        `Votre code pour Mon activité vélo : ${code}\n\nIl est valable 10 minutes, dans le navigateur où vous l'avez demandé. Ne le communiquez à personne.\n\nSi vous n'avez rien demandé, ignorez cet email.`,
-      );
-    else
-      await sendEmail(
-        email,
-        'Aucun compte avec cette adresse',
-        `Vous avez demandé à vous connecter à Mon activité vélo, mais aucun compte n'utilise cette adresse.\n\nPour créer un compte : ${frontendUrl('/signup', request)}\n\nSi vous n'avez rien demandé, ignorez cet email.`,
-      );
+    const known = signUp || (await findUserByEmail(email));
+    const ignore = "Si vous n'avez rien demandé, ignorez cet email.";
+    await sendEmail(
+      email,
+      known
+        ? {
+            subject: `${code} est votre code de connexion`,
+            title: 'Votre code de connexion',
+            intro: "Saisissez ce code dans le navigateur où vous l'avez demandé.",
+            action: { code },
+            notes: ['Il est valable 10 minutes. Ne le communiquez à personne.', ignore],
+          }
+        : {
+            subject: 'Aucun compte avec cette adresse',
+            title: 'Aucun compte avec cette adresse',
+            intro:
+              "Vous avez demandé à vous connecter à Mon activité vélo, mais aucun compte n'utilise cette adresse.",
+            action: { label: 'Créer un compte', url: frontendUrl('/signup', request).href },
+            notes: [ignore],
+          },
+      frontendUrl('/logo.png', request).href,
+    );
   } catch (err) {
     console.error('Sign-in email not sent', err);
     await deleteSignInCode(token);
