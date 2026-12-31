@@ -161,8 +161,8 @@ function GeoveloConnection({ user }: { user: TUser }) {
     <Connection
       action={
         user.geoveloLinked ? (
-          // Google is then the only way left to sign in
-          user.googleLinked && (
+          // One of them must be left to sign in
+          (user.email || user.googleLinked) && (
             <Button
               disabled={isPending}
               label="Délier"
@@ -190,9 +190,6 @@ function GeoveloConnection({ user }: { user: TUser }) {
       linked={user.geoveloLinked}
       name="Geovelo"
     >
-      {user.geoveloLinked && !user.googleLinked && (
-        <p className="text-sm text-muted">Liez Google pour pouvoir délier Geovelo.</p>
-      )}
       {isError && (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">
           La suppression du lien a échoué.

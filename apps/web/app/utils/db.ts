@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 
 import type { TCommuteToWork, TCommuteToWorkOccurence } from '@repo/models';
 import { Pool, type PoolClient } from 'pg';
@@ -289,6 +289,18 @@ const MIGRATIONS: string[] = [
   // Shown with its trace or trip, unless hidden one by one
   `ALTER TABLE trace_photos ADD COLUMN "publicId" UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
      ADD COLUMN "isHidden" BOOLEAN NOT NULL DEFAULT false;`,
+  // An email signs in: it belongs to one user. A code is found by the token of the browser that
+  // asked for it, and its username is only set by a sign-up
+  `CREATE UNIQUE INDEX users_email ON users (lower(email));
+   CREATE TABLE sign_in_codes (
+     "tokenHash" TEXT PRIMARY KEY,
+     "codeHash" TEXT,
+     email TEXT NOT NULL,
+     "ipHash" TEXT NOT NULL,
+     username TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now()
+   );`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -438,12 +450,9 @@ export async function findUserByProvider(provider: TProvider, providerId: string
   return rows[0];
 }
 
-// A user with the same email, not linked to this provider yet
-export async function findUserByEmail(provider: TProvider, email: string) {
+export async function findUserByEmail(email: string) {
   const { rows } = await query<TUserRow>(
-    `SELECT ${USER_COLUMNS} FROM users
-     WHERE lower(email) = lower($1) AND ${PROVIDER_COLUMNS[provider]} IS NULL
-     ORDER BY id LIMIT 1`,
+    `SELECT ${USER_COLUMNS} FROM users WHERE lower(email) = lower($1)`,
     [email],
   );
 
@@ -455,11 +464,15 @@ export type TImage = { data: Buffer; type: string };
 export type TStoredImage = { key: string; type: string };
 
 // The profile is only set here: neither later sign-ins nor linked providers change it
-export async function createUser(username: string | null, avatar: TStoredImage | null) {
+export async function createUser(
+  username: string | null,
+  avatar: TStoredImage | null,
+  email: string | null = null,
+) {
   const { rows } = await query<{ id: string }>(
-    `INSERT INTO users ("createdAt", username, "avatarKey", "avatarType")
-     VALUES ($1, $2, $3, $4) RETURNING id::text`,
-    [new Date().toISOString(), username, avatar?.key ?? null, avatar?.type ?? null],
+    `INSERT INTO users ("createdAt", username, "avatarKey", "avatarType", email)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id::text`,
+    [new Date().toISOString(), username, avatar?.key ?? null, avatar?.type ?? null, email],
   );
 
   return (rows[0] as { id: string }).id;
@@ -467,25 +480,25 @@ export async function createUser(username: string | null, avatar: TStoredImage |
 
 export async function linkGeovelo(
   userId: string,
-  account: { geoveloId: string; email: string | null; createdAt: string | null },
+  account: { geoveloId: string; createdAt: string | null },
 ) {
   await query(
-    `UPDATE users SET "geoveloId" = $2, email = COALESCE(email, $3),
-       "createdAt" = COALESCE($4, "createdAt")
-     WHERE id = $1`,
-    [userId, account.geoveloId, account.email, account.createdAt],
+    `UPDATE users SET "geoveloId" = $2, "createdAt" = COALESCE($3, "createdAt") WHERE id = $1`,
+    [userId, account.geoveloId, account.createdAt],
   );
 }
 
+// The email is left out when it already signs another user in
 export async function linkGoogle(
   userId: string,
   account: { googleId: string; email: string | null },
 ) {
-  await query('UPDATE users SET "googleId" = $2, email = COALESCE(email, $3) WHERE id = $1', [
-    userId,
-    account.googleId,
-    account.email,
-  ]);
+  await query(
+    `UPDATE users SET "googleId" = $2, email = COALESCE(email, (
+       SELECT $3::text WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($3))
+     )) WHERE id = $1`,
+    [userId, account.googleId, account.email],
+  );
 }
 
 export async function updateProfile(
@@ -554,9 +567,9 @@ export async function replaceLegacyProfilePicture(
 }
 
 // Moves what a user without Geovelo data has (its FMD configs, commutes, trips, imported traces
-// and Google sign-in) to another user, then deletes it. Returns the key of its avatar, whose file
-// must be deleted
-export async function mergeUserInto(fromId: string, intoId: string) {
+// and Google sign-in) to another user, then deletes it. The email given stays, else the one of the
+// other user. Returns the key of the avatar of the deleted user, whose file must be deleted
+export async function mergeUserInto(fromId: string, intoId: string, email: string | null = null) {
   return transaction(async (client) => {
     await lockCommutes(client, intoId);
     // Deleted with the user otherwise: moved first
@@ -595,7 +608,7 @@ export async function mergeUserInto(fromId: string, intoId: string) {
       [fromId],
     );
     await client.query(
-      `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE(email, $3),
+      `UPDATE users SET "googleId" = COALESCE("googleId", $2), email = COALESCE($7, email, $3),
          "defaultBikeId" = COALESCE("defaultBikeId", $4), city = COALESCE(city, $5),
          "signedUpAt" = LEAST("signedUpAt", $6)
        WHERE id = $1`,
@@ -606,6 +619,7 @@ export async function mergeUserInto(fromId: string, intoId: string) {
         rows[0]?.defaultBikeId ?? null,
         rows[0]?.city ?? null,
         rows[0]?.signedUpAt ?? null,
+        email,
       ],
     );
 
@@ -685,6 +699,71 @@ export async function getSessionUserId(token: string) {
 
 export async function deleteSession(token: string) {
   await query('DELETE FROM sessions WHERE "tokenHash" = $1', [hashToken(token)]);
+}
+
+const CODE_MAX_ATTEMPTS = 5;
+const CODES_PER_EMAIL = 5;
+const CODES_PER_IP = 20;
+
+// Unlike a hash of the code alone, it cannot be reversed by trying the million codes
+const hashCode = (token: string, code: string) => hashToken(`${token}:${code}`);
+
+// A code to send, and the token kept by the browser that asked for it. It cancels the previous
+// codes of the email. Null when too many were asked for: the rows of the last hour are counted.
+// The username is the one of a sign-up
+export async function createSignInCode(email: string, ip: string, username: string | null) {
+  const token = randomBytes(32).toString('hex');
+  const code = randomInt(1_000_000).toString().padStart(6, '0');
+
+  return transaction(async (client) => {
+    // One request at a time, or simultaneous ones would not count each other
+    await client.query('LOCK TABLE sign_in_codes IN SHARE ROW EXCLUSIVE MODE');
+    await client.query(`DELETE FROM sign_in_codes WHERE "createdAt" < now() - interval '1 hour'`);
+    // A sign-up can follow at once a sign-in refused for want of an account
+    const { rows } = await client.query<{ limited: boolean }>(
+      `SELECT count(*) FILTER (WHERE email = $1) >= $4
+         OR count(*) FILTER (WHERE "ipHash" = $2) >= $5
+         OR count(*) FILTER (WHERE email = $1 AND (username IS NULL) = ($3::text IS NULL)
+              AND "createdAt" > now() - interval '1 minute') > 0 AS limited
+       FROM sign_in_codes`,
+      [email, hashToken(ip), username, CODES_PER_EMAIL, CODES_PER_IP],
+    );
+    if (rows[0]?.limited) return null;
+
+    await client.query('UPDATE sign_in_codes SET "codeHash" = NULL WHERE email = $1', [email]);
+    await client.query(
+      `INSERT INTO sign_in_codes ("tokenHash", "codeHash", email, "ipHash", username)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [hashToken(token), hashCode(token, code), email, hashToken(ip), username],
+    );
+
+    return { code, token };
+  });
+}
+
+// When its email could not be sent: another one can be asked for at once
+export async function deleteSignInCode(token: string) {
+  await query('DELETE FROM sign_in_codes WHERE "tokenHash" = $1', [hashToken(token)]);
+}
+
+// Counts the attempt and uses up a right code in one go, so that it only works once
+export async function takeSignInCode(token: string, code: string) {
+  const { rows } = await query<{
+    attempts: number;
+    email: string;
+    matched: boolean;
+    username: string | null;
+  }>(
+    `UPDATE sign_in_codes SET attempts = attempts + 1, "codeHash" = NULLIF("codeHash", $2)
+     WHERE "tokenHash" = $1 AND "codeHash" IS NOT NULL AND attempts < $3
+       AND "createdAt" > now() - interval '10 minutes'
+     RETURNING email, username, attempts, "codeHash" IS NULL AS matched`,
+    [hashToken(token), hashCode(token, code), CODE_MAX_ATTEMPTS],
+  );
+  const row = rows[0];
+  if (row?.matched) return { email: row.email, username: row.username };
+
+  return { error: row && row.attempts < CODE_MAX_ATTEMPTS ? 'wrong' : 'expired' } as const;
 }
 
 export async function getTracesSyncedAt(userId: string) {

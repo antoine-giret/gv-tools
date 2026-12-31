@@ -228,7 +228,7 @@ test('the photos of a private trace are only shown by a public trip', options, a
 test('the sign-up date is not the one of the Geovelo account', options, async () => {
   await setPublic(true);
   const { signedUpAt } = await db.getPublicUser(publicId);
-  await db.linkGeovelo(userId, { geoveloId: '1', email: null, createdAt: '2019-01-01T00:00:00Z' });
+  await db.linkGeovelo(userId, { geoveloId: '1', createdAt: '2019-01-01T00:00:00Z' });
 
   assert.deepEqual((await db.getPublicUser(publicId)).signedUpAt, signedUpAt);
 });

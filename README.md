@@ -20,7 +20,7 @@ Le site reprend les trajets Geovelo et les fichiers GPX (Garmin, Strava…) d'un
 - **Vélos** : kilométrage et carnet d'entretien.
 - **Enregistrement GPS** : dans l'application Android uniquement.
 
-La connexion se fait avec un compte Geovelo ou Google.
+La connexion se fait avec un code reçu par email, ou avec un compte Google.
 
 ## Organisation du dépôt
 
@@ -83,15 +83,16 @@ yarn dev
 
 Les variables se règlent dans `apps/web/.env`, qui n'est jamais commité.
 
-| Variable                                                                          | Rôle                                                                            |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_FRONTEND_URL`                                                        | Adresse du site : `http://localhost:3000` en local                              |
-| `TOKEN_ENCRYPTION_KEY`                                                            | Chiffre les jetons Geovelo stockés en base. Longue chaîne aléatoire             |
-| `GV_API_KEY`, `GV_SOURCE`                                                         | Accès à l'API Geovelo, nécessaire pour s'y connecter et synchroniser les traces |
-| `NEXT_PUBLIC_GV_FRONTEND_URL`, `NEXT_PUBLIC_GV_BACKEND_URL`                       | Adresses de Geovelo, déjà remplies                                              |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                        | Connexion avec Google, facultative. Les laisser vides pour masquer le bouton    |
-| `DATABASE_URL`                                                                    | Base PostgreSQL, déjà remplie pour le développement local                       |
-| `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Stockage des images, déjà rempli pour le développement local                    |
+| Variable                                                                          | Rôle                                                                             |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_FRONTEND_URL`                                                        | Adresse du site : `http://localhost:3000` en local                               |
+| `TOKEN_ENCRYPTION_KEY`                                                            | Chiffre les jetons Geovelo stockés en base. Longue chaîne aléatoire              |
+| `GV_API_KEY`, `GV_SOURCE`                                                         | Accès à l'API Geovelo, nécessaire pour lier un compte et synchroniser les traces |
+| `NEXT_PUBLIC_GV_FRONTEND_URL`, `NEXT_PUBLIC_GV_BACKEND_URL`                       | Adresses de Geovelo, déjà remplies                                               |
+| `RESEND_API_KEY`                                                                  | Envoi des codes de connexion. Vide en local : ils s'affichent dans la console    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                        | Connexion avec Google, facultative. Les laisser vides pour masquer le bouton     |
+| `DATABASE_URL`                                                                    | Base PostgreSQL, déjà remplie pour le développement local                        |
+| `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Stockage des images, déjà rempli pour le développement local                     |
 
 Pour générer `TOKEN_ENCRYPTION_KEY` :
 

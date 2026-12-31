@@ -188,14 +188,16 @@ export function Landing() {
       >
         <div className={`${containerClassName} flex flex-col items-start gap-6`}>
           <h2 className={titleClassName} id="connexion-title">
-            Quel compte utiliser ?
+            Comment commencer ?
           </h2>
           <p className={textClassName}>
-            Avec un compte Geovelo, votre historique est importé à la première connexion. Avec un
-            compte Google, importez vos fichiers GPX, ou liez Geovelo plus tard pour récupérer votre
-            historique.
+            Créez votre compte avec votre email : un code reçu par mail suffit, sans mot de passe.
+            Liez ensuite Geovelo pour récupérer votre historique, ou importez vos fichiers GPX.
           </p>
-          <Button href="/login" label="Se connecter" />
+          <div className="flex flex-wrap gap-3">
+            <Button href="/signup" label="Créer un compte" />
+            <Button href="/login" label="Se connecter" variant="outlined" />
+          </div>
         </div>
       </section>
 

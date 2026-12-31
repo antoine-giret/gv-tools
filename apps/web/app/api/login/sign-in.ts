@@ -82,9 +82,6 @@ export type TIdentity =
       provider: 'geovelo';
       id: string;
       token: string;
-      email: string | null;
-      username: string | null;
-      profilePicture: string | null;
       createdAt: string | null;
     }
   | {
@@ -125,8 +122,12 @@ export async function resolveSignIn(
   const owner = await findUserByProvider(identity.provider, identity.id);
 
   if (!currentUserId) {
-    const user =
-      owner ?? (identity.email ? await findUserByEmail(identity.provider, identity.email) : null);
+    // Geovelo only gives its traces: it can be linked, but does not sign in
+    if (identity.provider === 'geovelo') return { error: 'failed' };
+
+    const sameEmail = !owner && identity.email ? await findUserByEmail(identity.email) : undefined;
+    // Not the one of a user who has another Google account
+    const user = owner ?? (sameEmail?.googleId ? undefined : sameEmail);
     const userId =
       user?.id ?? (await createUser(identity.username, await copyAvatar(identity.profilePicture)));
     await attach(userId, identity);
@@ -153,21 +154,31 @@ export async function resolveSignIn(
   if ((current.geoveloId && owner.geoveloId) || (current.googleId && owner.googleId))
     return { error: 'already_linked' };
 
-  // The user holding the Geovelo data stays
+  // The user holding the Geovelo data stays, with the email of the signed-in one
   const [from, into] = current.geoveloId ? [owner, current] : [current, owner];
-  await deleteImage(await mergeUserInto(from.id, into.id));
+  await deleteImage(await mergeUserInto(from.id, into.id, current.email));
   await attach(into.id, identity);
 
   return { userId: into.id };
 }
 
-// A link from the account page that no longer has a session is a plain sign-in
+// A link from the account page that no longer has a session is a plain sign-in, refused to Geovelo
 export async function getCurrentUserId(request: NextRequest, pending: TPending) {
   if (!pending.link) return null;
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
 
   return token ? ((await getSessionUserId(token)) ?? null) : null;
+}
+
+export async function startSession(response: NextResponse, userId: string) {
+  response.cookies.set(SESSION_COOKIE, await createSession(userId), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: SESSION_MAX_AGE_SECONDS,
+    path: '/',
+  });
 }
 
 // Redirects once signed in or linked, with a new session when the user changed
@@ -190,14 +201,7 @@ export async function finishSignIn(
     const path = currentUserId ? '/dashboard/account' : getHomePath(userAgent);
     response = NextResponse.redirect(frontendUrl(path, request));
 
-    if (result.userId !== currentUserId)
-      response.cookies.set(SESSION_COOKIE, await createSession(result.userId), {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: SESSION_MAX_AGE_SECONDS,
-        path: '/',
-      });
+    if (result.userId !== currentUserId) await startSession(response, result.userId);
   }
 
   response.cookies.delete({ name: LOGIN_PENDING_COOKIE, path: '/api/login' });

@@ -1,6 +1,9 @@
 export function Input({
   id,
+  autoComplete,
+  autoFocus,
   disabled,
+  inputMode,
   required,
   type,
   label,
@@ -11,8 +14,12 @@ export function Input({
   value,
   onChange,
 }: {
+  // Not filled in by the browser and the password managers unless set
+  autoComplete?: 'email' | 'nickname' | 'one-time-code';
+  autoFocus?: boolean;
   disabled?: boolean;
   id: string;
+  inputMode?: 'numeric';
   label: string;
   max?: string;
   maxLength?: number;
@@ -20,7 +27,7 @@ export function Input({
   onChange: (value: string) => void;
   placeholder: string;
   required?: boolean;
-  type?: 'number' | 'date';
+  type?: 'number' | 'date' | 'email';
   value: string;
 }) {
   return (
@@ -29,12 +36,14 @@ export function Input({
         {label}
       </label>
       <input
-        autoComplete="nope"
+        autoComplete={autoComplete ?? 'nope'}
+        autoFocus={autoFocus}
         className="block w-full rounded-md px-3 h-control bg-subtle focus:outline-2 outline-accent outline-offset-2 text-sm placeholder:text-muted"
-        data-form-type="other"
-        data-lpignore="true"
+        data-form-type={autoComplete ? undefined : 'other'}
+        data-lpignore={autoComplete ? undefined : 'true'}
         disabled={disabled}
         id={id}
+        inputMode={inputMode}
         max={max}
         maxLength={maxLength}
         min={min}
