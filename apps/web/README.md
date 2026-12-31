@@ -50,12 +50,28 @@ sign the user out.
 
 ## Accounts
 
-Users sign in with Geovelo or, when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
-are set, with Google. Signing in with one links the account of the other that has
-the same email (Google's only when Google verified it). From "Mon compte", a user
-links the other provider; linking an account that already has its own user merges
-the two, unless both have Geovelo or both have Google. Google cannot be unlinked;
-Geovelo can be once Google is linked, which keeps the data and stops the syncs.
+Users sign in with a 6-digit code sent to their email or, when `GOOGLE_CLIENT_ID`
+and `GOOGLE_CLIENT_SECRET` are set, with Google. An email belongs to one user.
+Signing in with Google links the user who has the same email (only when Google
+verified it), or creates an account. `/signup` creates one from a username and an
+email, once the code is checked; a known email just signs in. On `/login`, the page
+says the same thing whether the email is known or not: an unknown one is sent a link
+to the sign-up instead of a code.
+
+A code works once, for 10 minutes, for 5 attempts and only in the browser that asked
+for it. A new one cancels the previous ones of the email. Requests are limited to one
+a minute (sign-ins and sign-ups apart) and 5 an hour for an email, and 20 an hour for
+an IP address. The codes are stored hashed in `sign_in_codes`, whose rows are deleted
+after an hour. Emails are sent with [Resend](https://resend.com) from
+`connexion@monactivitevelo.fr`, whose domain must be verified there: set
+`RESEND_API_KEY`. Without it, `yarn dev` prints the emails in the console, and a
+production build answers that the email could not be sent.
+
+Geovelo does not sign in: from "Mon compte", a user links it to get its traces, and
+its email is ignored. Google is linked from there too. Linking an account that already
+has its own user merges the two and keeps the email of the signed-in one, unless both
+have Geovelo or both have Google. Google cannot be unlinked; Geovelo can, which keeps
+the data and stops the syncs.
 Linking another Geovelo account than the previous one deletes or archives the
 previous account's data (the archive is never synced again).
 
@@ -208,7 +224,13 @@ The tests of the images also need the local S3 server (`docker compose up storag
 TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/images-db.test.mjs
 ```
 
-So are the rules of the public profile:
+So are the rules of the sign-in codes:
+
+```bash
+TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/sign-in-db.test.mjs
+```
+
+And those of the public profile:
 
 ```bash
 TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/public-db.test.mjs

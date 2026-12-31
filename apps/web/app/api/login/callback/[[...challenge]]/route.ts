@@ -4,7 +4,7 @@ import { isChallenge } from '../../../../utils/app-sign-in';
 import { fetchGeovelo } from '../../../utils';
 import { completeSignIn, readPending, returnToApp, type TIdentity } from '../../sign-in';
 
-// The account the Geovelo sign-in redirected back with, once Geovelo confirmed the token
+// The account to link the Geovelo sign-in redirected back with, once Geovelo confirmed the token
 async function getIdentity(request: NextRequest): Promise<TIdentity | null> {
   const { searchParams } = request.nextUrl;
   const userId = searchParams.get('userId');
@@ -16,20 +16,12 @@ async function getIdentity(request: NextRequest): Promise<TIdentity | null> {
   );
   if (!verification?.ok) return null;
 
-  const user = (await verification.json()) as {
-    email?: string | null;
-    username?: string;
-    profile_picture?: string | null;
-    created?: string;
-  };
+  const user = (await verification.json()) as { created?: string };
 
   return {
     provider: 'geovelo',
     id: userId,
     token,
-    email: user.email ?? null,
-    username: user.username ?? null,
-    profilePicture: user.profile_picture ?? null,
     createdAt: user.created ?? null,
   };
 }
