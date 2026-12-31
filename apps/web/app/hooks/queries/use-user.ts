@@ -21,6 +21,7 @@ export function useUser(userId: number | null) {
         city: string | null;
         is_public: boolean;
         public_id: string;
+        community_emails: boolean;
       }>;
     },
     enabled: !!userId,

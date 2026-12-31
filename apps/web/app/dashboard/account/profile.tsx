@@ -57,14 +57,12 @@ export function Profile({ user }: { user: TUser }) {
             <span className="truncate font-semibold">{user.username}</span>
             {user.city && <span className="truncate text-muted">{user.city}</span>}
             {user.email && <span className="truncate text-muted">{user.email}</span>}
-            {user.isPublic && (
-              <Link
-                className="rounded-sm text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2 pointer-coarse:py-3"
-                href={`/u/${user.publicId}`}
-              >
-                Voir mon profil public
-              </Link>
-            )}
+            <Link
+              className="rounded-sm text-sm font-semibold text-accent underline outline-offset-2 outline-accent focus-visible:outline-2 pointer-coarse:py-3"
+              href={`/u/${user.publicId}`}
+            >
+              {user.isPublic ? 'Voir mon profil public' : 'Voir et partager mon profil'}
+            </Link>
           </div>
           <div className="shrink-0 xl:absolute xl:top-3 xl:right-3">
             <IconButton
@@ -84,6 +82,7 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
   const [username, setUsername] = useState(user.username ?? '');
   const [city, setCity] = useState(user.city ?? '');
   const [isPublic, setIsPublic] = useState(user.isPublic);
+  const [communityEmails, setCommunityEmails] = useState(user.communityEmails);
   // undefined: unchanged, null: removed
   const [avatar, setAvatar] = useState<Blob | null>();
   const [readError, setReadError] = useState(false);
@@ -110,13 +109,14 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
       if (
         trimmedUsername !== user.username ||
         city.trim() !== (user.city ?? '') ||
-        isPublic !== user.isPublic
+        isPublic !== user.isPublic ||
+        communityEmails !== user.communityEmails
       )
         requests.push(
           fetchApi(`/api/users/${user.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: trimmedUsername, city, isPublic }),
+            body: JSON.stringify({ username: trimmedUsername, city, communityEmails, isPublic }),
           }),
         );
       if (avatar === null)
@@ -187,11 +187,20 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
       />
       <Checkbox
         checked={isPublic}
-        help="Toute personne ayant le lien voit votre avatar, votre pseudo, votre ville, votre date d'inscription, la distance et le nombre de toutes vos traces, ainsi que les traces et voyages que vous avez rendus publics."
+        help="Toute personne ayant le lien voit votre avatar, votre pseudo, votre ville, votre date d'inscription, la distance et le nombre de toutes vos traces, ainsi que les traces et voyages que vous avez rendus publics. Si le profil est privé, seuls vos abonnés les voient ; les autres personnes connectées qui ont le lien ne voient que votre avatar et votre pseudo."
         id="profile-public"
         label="Profil public"
         onChange={setIsPublic}
       />
+      {user.email && (
+        <Checkbox
+          checked={communityEmails}
+          help="Quand une personne demande à vous suivre, ou accepte votre demande."
+          id="profile-community-emails"
+          label="Recevoir les emails de la communauté"
+          onChange={setCommunityEmails}
+        />
+      )}
       {error && (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">
           {error instanceof ApiError && error.status === 413

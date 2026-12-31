@@ -9,6 +9,7 @@ import {
   SignOutIcon,
   UploadSimpleIcon,
   UserIcon,
+  UsersThreeIcon,
 } from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -16,6 +17,7 @@ import { useContext, useState } from 'react';
 
 import { Button } from '../components';
 import { UserContext } from '../context';
+import { useFollows } from '../hooks/queries/use-follows';
 import { useIsNativeApp } from '../hooks/use-is-native-app';
 import { useSharedPeriodQuery } from '../hooks/use-period';
 
@@ -32,6 +34,12 @@ const navItems = [
   { Icon: ChartBarIcon, key: 'stats', label: 'Stats', path: '/dashboard/stats' },
   { Icon: PathIcon, key: 'rides', label: 'Sorties', path: '/dashboard/traces' },
   { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
+  {
+    Icon: UsersThreeIcon,
+    key: 'community',
+    label: 'Communauté',
+    path: '/dashboard/community',
+  },
 ];
 
 // Behind a single item of the navigation, which opens the first one
@@ -47,7 +55,7 @@ const isUnder = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
 
 function getNavItemClassName(active: boolean) {
-  return `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 -outline-offset-2 outline-accent focus-visible:outline-2 md:h-auto md:w-full md:flex-none md:flex-row md:justify-start md:gap-3 md:px-6 md:py-3 ${
+  return `relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 -outline-offset-2 outline-accent focus-visible:outline-2 md:h-auto md:w-full md:flex-none md:flex-row md:justify-start md:gap-3 md:px-6 md:py-3 ${
     active
       ? 'font-semibold text-accent'
       : 'font-medium text-muted hover:bg-subtle hover:text-foreground md:font-normal'
@@ -63,7 +71,10 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const { signOut } = useContext(UserContext);
+  const { signedInUser, signOut } = useContext(UserContext);
+  const { data: follows } = useFollows(signedInUser);
+  const requestsCount =
+    follows?.filter(({ isFollower, status }) => isFollower && status === 'pending').length ?? 0;
   const nativeApp = useIsNativeApp();
   const periodQuery = useSharedPeriodQuery(tracesPaths.includes(pathname));
 
@@ -104,6 +115,14 @@ export default function DashboardLayout({
               <span className="font-display text-[13px] leading-4 md:font-sans md:text-base md:leading-6">
                 {label}
               </span>
+              {key === 'community' && requestsCount > 0 && (
+                <span className="absolute top-1 left-[calc(50%+0.25rem)] flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold text-on-accent md:static">
+                  {requestsCount}
+                  <span className="sr-only">
+                    {requestsCount > 1 ? ' demandes reçues' : ' demande reçue'}
+                  </span>
+                </span>
+              )}
             </Link>
           );
         })}

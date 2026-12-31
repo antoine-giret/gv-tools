@@ -65,6 +65,7 @@ function UserProvider({
         city: userData.city,
         isPublic: userData.is_public,
         publicId: userData.public_id,
+        communityEmails: userData.community_emails,
       });
     } else if (userId === null) setSignedInUser(null);
   }, [userData, userId, setSignedInUser]);

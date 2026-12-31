@@ -84,8 +84,7 @@ export default function TracePage() {
                         onClick: () => download.mutate(trace),
                       },
                     ]),
-                // Not served while the profile is private
-                ...(trace.isPublic && signedInUser?.isPublic
+                ...(trace.isPublic && signedInUser
                   ? [
                       {
                         Icon: GlobeIcon,
