@@ -195,7 +195,7 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
       {user.email && (
         <Checkbox
           checked={communityEmails}
-          help="Quand une personne demande à vous suivre, ou accepte votre demande."
+          help="Quand une personne demande à vous suivre, accepte votre demande ou commente une de vos activités."
           id="profile-community-emails"
           label="Recevoir les emails de la communauté"
           onChange={setCommunityEmails}

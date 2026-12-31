@@ -3,12 +3,15 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { Avatar, Card } from '../../components';
+import { getActivity } from '../../hooks/queries/use-interactions';
 import type { TFeedEntry } from '../../utils/feed';
 import { formatNumber } from '../../utils/stats';
 import { statsMap } from '../stats/types';
 import { formatDuration, traceTypesLabels } from '../traces/format';
 import { PublicPhotoGallery } from '../traces/photo-gallery';
 import { formatDays } from '../trips/format';
+
+import { Interactions } from './interactions';
 
 // Heavy, and not needed to read the feed
 const TraceMap = dynamic(
@@ -70,11 +73,12 @@ function getContent(entry: TFeedEntry) {
   };
 }
 
-export function FeedCard({ entry }: { entry: TFeedEntry }) {
+export function FeedCard({ commentsOpen, entry }: { commentsOpen?: boolean; entry: TFeedEntry }) {
   const { author, geometry, photoIds } = entry;
   const { color, details, path, photosLabel, stats, title } = getContent(entry);
   const profilePath = `/u/${author.publicId}`;
   const href = `${profilePath}/${path}`;
+  const { kind, publicId } = getActivity(entry);
 
   return (
     <Card>
@@ -88,7 +92,13 @@ export function FeedCard({ entry }: { entry: TFeedEntry }) {
             >
               {author.name}
             </Link>
-            <span className="text-sm text-muted">{details.filter(Boolean).join(' · ')}</span>
+            {/* To find the comments again, or send them to another follower */}
+            <Link
+              className="rounded-sm text-sm text-muted outline-offset-2 outline-accent hover:underline focus-visible:outline-2"
+              href={`/dashboard/community/${kind}/${publicId}`}
+            >
+              {details.filter(Boolean).join(' · ')}
+            </Link>
           </div>
         </div>
         <h2 className="font-display text-2xl font-semibold break-words">
@@ -118,6 +128,7 @@ export function FeedCard({ entry }: { entry: TFeedEntry }) {
             userId={author.publicId}
           />
         )}
+        <Interactions defaultOpen={commentsOpen} entry={entry} />
       </article>
     </Card>
   );

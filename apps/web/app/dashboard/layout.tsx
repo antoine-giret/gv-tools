@@ -92,10 +92,10 @@ export default function DashboardLayout({
 
   const accountActive = isUnder(pathname, accountPath);
 
-  // Without padding: the map of the recorder, and the header of a trace, trip or bike page
+  // Without padding: the map of the recorder, and the header of a trace, trip, bike or activity page
   const fullWidth =
     pathname === recordItem.path ||
-    /^\/dashboard\/(traces|trips|account\/bikes)\/[^/]+$/.test(pathname);
+    /^\/dashboard\/(traces|trips|account\/bikes|community\/(trace|trip))\/[^/]+$/.test(pathname);
 
   return (
     <div className="flex flex-grow flex-col max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:flex-row">

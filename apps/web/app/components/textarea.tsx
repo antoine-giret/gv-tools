@@ -3,12 +3,14 @@ export function Textarea({
   label,
   maxLength,
   onChange,
+  rows = 4,
   value,
 }: {
   id: string;
   label: string;
   maxLength?: number;
   onChange: (value: string) => void;
+  rows?: number;
   value: string;
 }) {
   return (
@@ -21,7 +23,7 @@ export function Textarea({
         id={id}
         maxLength={maxLength}
         onChange={({ currentTarget: { value } }) => onChange(value)}
-        rows={4}
+        rows={rows}
         value={value}
       />
     </div>

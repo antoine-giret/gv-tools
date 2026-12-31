@@ -2,6 +2,8 @@ import type { ComponentProps } from 'react';
 
 import { Button } from '../components/button';
 
+import communityDark from './images/community-dark.webp';
+import communityLight from './images/community-light.webp';
 import fmdDark from './images/fmd-dark.webp';
 import fmdLight from './images/fmd-light.webp';
 import heatmapDark from './images/heatmap-dark.webp';
@@ -127,6 +129,18 @@ export function Landing() {
           total.
         </Feature>
         <Feature
+          alt="Sortie de Camille dans le fil d'actualité : 58,4 km, le trajet sur la carte, 4 bravos et 2 commentaires"
+          dark={communityDark}
+          id="communaute"
+          light={communityLight}
+          title="Roulez ensemble, même à distance"
+        >
+          Suivez d&apos;autres cyclistes et retrouvez leurs sorties et leurs voyages dans votre fil.
+          Dites-leur bravo, laissez un commentaire. Vous choisissez ce que vous partagez, et vous
+          acceptez chaque personne qui souhaite vous suivre.
+        </Feature>
+        <Feature
+          reversed
           alt="Calendrier de novembre 2026 : 23 trajets domicile-travail validés et 41,31 € d'indemnité"
           dark={fmdDark}
           id="forfait"
@@ -139,7 +153,6 @@ export function Landing() {
           fixe, au kilomètre ou à la journée, avec ou sans plafond annuel.
         </Feature>
         <Feature
-          reversed
           alt="Page d'un vélo : sa photo, ses 3 214 km et son carnet d'entretien, avec la chaîne changée il y a 344 km"
           dark={maintenanceDark}
           id="entretien"
@@ -157,7 +170,7 @@ export function Landing() {
           className="grid scroll-mt-28 items-center gap-12 md:grid-cols-2"
           id="application"
         >
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-6 md:order-last">
             <h2 className={titleClassName} id="application-title">
               Une application Android pour enregistrer vos trajets
             </h2>

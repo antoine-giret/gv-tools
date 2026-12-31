@@ -1,6 +1,6 @@
 export type TUser = {
   city: string | null;
-  // Whether to be emailed about the requests to follow
+  // Whether to be emailed about the requests to follow and the comments
   communityEmails: boolean;
   email: string | null;
   // The sign-up or the first trace, whichever comes first: an imported trace can be older

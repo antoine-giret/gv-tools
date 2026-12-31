@@ -18,13 +18,20 @@ const texts = {
     intro: 'Une personne demande à voir les traces et les voyages que vous partagez.',
     label: 'Voir la demande',
   },
+  commented: {
+    subject: 'Nouveau commentaire sur votre activité',
+    title: 'Vous avez reçu un commentaire',
+    intro: 'Une personne qui vous suit a commenté une activité que vous partagez.',
+    label: 'Voir les commentaires',
+  },
 };
 
-// Sent after the response: a failure only leaves the count shown in the app
+// Sent after the response: a failure only leaves what the app shows
 export async function sendCommunityEmail(
   request: NextRequest,
   userId: string,
   kind: keyof typeof texts,
+  path = '/dashboard/community/relations',
 ) {
   try {
     const user = await getUser(userId);
@@ -35,7 +42,7 @@ export async function sendCommunityEmail(
       user.email,
       {
         ...text,
-        action: { label, url: frontendUrl('/dashboard/community/relations', request).href },
+        action: { label, url: frontendUrl(path, request).href },
         notes: [],
         settings: {
           label: 'Ne plus recevoir ces emails',

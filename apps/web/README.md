@@ -158,6 +158,13 @@ The rows of `follows` hold the requests to follow and the accepted ones. They ar
 - The first request to someone and every acceptance are emailed, unless it is turned off in "Mon compte".
   The names are left out of the emails, as their owners could write anything there.
 - A user can send 20 first requests a day.
+- The author of an entry and their followers can comment on it, and the followers can react to it. Only
+  they see the reactions and comments: never the public pages. Besides the feed, they are on
+  `/dashboard/community/<trace|trip>/<public id>`, where the emails lead, and on the author's own page of
+  the trace or trip.
+- The reactions and comments of a person who no longer follows the author are hidden, and so are those of
+  an activity made private. They come back with the follow or the activity.
+- A user can post 100 comments a day. The author is emailed once a day at most for each activity.
 
 ## Images
 
@@ -257,5 +264,5 @@ TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experiment
 And those of the follows:
 
 ```bash
-TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/follows-db.test.mjs
+TEST_DATABASE_URL=postgres://localhost:5432/geovelo_tools_test node --experimental-strip-types --test tests/follows-db.test.mjs tests/interactions-db.test.mjs
 ```

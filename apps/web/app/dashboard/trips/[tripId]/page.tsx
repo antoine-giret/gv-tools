@@ -10,6 +10,7 @@ import PrivatePage from '../../../guards/private';
 import { useSortStages, useTrips } from '../../../hooks/queries/use-trips';
 import { usePageTitle } from '../../../hooks/use-page-title';
 import { getSummary, moveItem, type TStage, type TTrip } from '../../../utils/trips';
+import { OwnInteractions } from '../../community/interactions';
 import { statsMap } from '../../stats/types';
 import { formatDays } from '../format';
 import { DeleteTripDialog, TripDialog } from '../trip-dialogs';
@@ -64,7 +65,10 @@ export default function TripPage() {
       />
       <div className="flex flex-col gap-6 p-6">
         {trip && trips ? (
-          <TripContent trip={trip} trips={trips} />
+          <>
+            <TripContent trip={trip} trips={trips} />
+            {trip.isPublic && <OwnInteractions kind="trip" publicId={trip.publicId} />}
+          </>
         ) : trips ? (
           <p className="py-12 text-center text-muted">Voyage introuvable.</p>
         ) : isError ? (

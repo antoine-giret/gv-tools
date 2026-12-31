@@ -19,6 +19,7 @@ import { TTraceItem } from '../../../hooks/queries/use-traces-list';
 import { usePageTitle } from '../../../hooks/use-page-title';
 import { getKeptPeriodQuery } from '../../../hooks/use-period';
 import { ApiError } from '../../../utils/fetch-api';
+import { OwnInteractions } from '../../community/interactions';
 import { TraceMap } from '../../fmd/calendar/trace-map';
 import { formatDateTime } from '../format';
 import { openedFromList } from '../trace-card';
@@ -123,6 +124,7 @@ export default function TracePage() {
               <TraceMap fullscreen className="h-80 md:h-[28rem]" geometry={trace.geometry} />
             )}
             <TracePhotos trace={trace} />
+            {trace.isPublic && <OwnInteractions kind="trace" publicId={trace.publicId} />}
           </>
         ) : notFound ? (
           <p className="py-12 text-center text-muted">Trace introuvable.</p>
