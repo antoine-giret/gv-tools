@@ -230,7 +230,7 @@ function MapRender(
 
   return (
     <div
-      className={`grow relative ${exported ? '' : 'min-h-[400px] overflow-hidden rounded-md border border-line'}`}
+      className={`grow relative isolate ${exported ? '' : 'min-h-[400px] overflow-hidden rounded-md border border-line'}`}
       id={mapId}
     >
       {!exported && !tracesCollection && (

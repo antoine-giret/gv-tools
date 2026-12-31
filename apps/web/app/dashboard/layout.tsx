@@ -33,13 +33,13 @@ const recordItem = {
 const navItems = [
   { Icon: ChartBarIcon, key: 'stats', label: 'Stats', path: '/dashboard/stats' },
   { Icon: PathIcon, key: 'rides', label: 'Sorties', path: '/dashboard/traces' },
-  { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
   {
     Icon: UsersThreeIcon,
     key: 'community',
     label: 'Communauté',
     path: '/dashboard/community',
   },
+  { Icon: CurrencyEurIcon, key: 'fmd', label: 'FMD', path: '/dashboard/fmd' },
 ];
 
 // Behind a single item of the navigation, which opens the first one
@@ -156,7 +156,7 @@ export default function DashboardLayout({
         {rideTabs.some(({ path }) => path === pathname) && (
           <nav
             aria-label="Sorties"
-            className="-mx-6 -mt-6 mb-6 flex h-[65px] shrink-0 gap-6 border-b border-line px-6"
+            className="-mx-6 -mt-6 mb-6 flex h-[65px] shrink-0 gap-6 border-b border-line bg-background px-6 max-md:sticky max-md:top-[calc(4rem+env(safe-area-inset-top))] max-md:z-100"
           >
             {rideTabs.map(({ label, path }) => (
               <Link
