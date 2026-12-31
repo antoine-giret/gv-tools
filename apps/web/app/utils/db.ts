@@ -1335,7 +1335,8 @@ const TRACE_COLUMNS = `traces.id, traces.source, traces.title, traces.type, trac
   ), '[]'::json) AS photos`;
 
 // The traces of the period, latest first. 'other' also matches the traces without a type.
-// bike: an id, or 'none' for the traces without one
+// bike: an id, or 'none' for the traces without one. minDistance: in meters, leaves out the traces
+// without a distance
 export async function getTracesPage(
   userId: string,
   startDate: Date,
@@ -1344,12 +1345,14 @@ export async function getTracesPage(
     title,
     type,
     bike,
+    minDistance,
     limit,
     offset,
   }: {
     title: string;
     type: TTraceType | null;
     bike: string | null;
+    minDistance: number | null;
     limit: number;
     offset: number;
   },
@@ -1360,10 +1363,21 @@ export async function getTracesPage(
        AND ($4 = '' OR traces.title ILIKE '%' || $4 || '%')
        AND ($5::text IS NULL OR traces.type = $5 OR ($5 = 'other' AND traces.type IS NULL))
        AND ($6::text IS NULL OR COALESCE(traces."bikeId"::text, 'none') = $6)
+       AND ($7::float8 IS NULL OR traces.distance >= $7)
      ORDER BY traces."startedAt" DESC, traces.id DESC
-     LIMIT $7 OFFSET $8`,
+     LIMIT $8 OFFSET $9`,
     // LIKE wildcards typed by the user are searched as is
-    [userId, startDate, endDate, title.replace(/[\\%_]/g, '\\$&'), type, bike, limit, offset],
+    [
+      userId,
+      startDate,
+      endDate,
+      title.replace(/[\\%_]/g, '\\$&'),
+      type,
+      bike,
+      minDistance,
+      limit,
+      offset,
+    ],
   );
 
   return { count: rows[0]?.count ?? 0, traces: rows.map(({ count: _, ...trace }) => trace) };

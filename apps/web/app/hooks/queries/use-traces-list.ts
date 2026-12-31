@@ -11,6 +11,11 @@ export const traceTypes = ['daily', 'commute', 'leisure', 'sport', 'other'] as c
 
 export type TTraceType = (typeof traceTypes)[number];
 
+// The shortest distance listed, in kilometers
+export const traceDistances = ['50', '100'] as const;
+
+export type TTraceDistance = (typeof traceDistances)[number];
+
 export type TTraceItem = {
   bikeId: number | null;
   distance: number | null;
@@ -33,10 +38,12 @@ export function useTracesList({
   title,
   type,
   bike,
+  distance,
   page,
 }: {
   // An id, or 'none' for the traces without a bike
   bike: string | null;
+  distance: TTraceDistance | null;
   page: number;
   period: TPeriod;
   title: string;
@@ -57,6 +64,7 @@ export function useTracesList({
       title,
       type,
       bike,
+      distance,
       page,
       syncedAt?.getTime(),
     ],
@@ -69,6 +77,7 @@ export function useTracesList({
       });
       if (type) searchParams.set('type', type);
       if (bike) searchParams.set('bike', bike);
+      if (distance) searchParams.set('distance', distance);
 
       const response = await fetchApi(`/api/users/${userId}/traces?${searchParams}`);
 
