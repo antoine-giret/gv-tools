@@ -41,8 +41,11 @@ export default function TripsPage() {
   return (
     <PrivatePage>
       <div className="flex flex-col items-stretch gap-6 grow">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-xl font-semibold text-muted">Mes voyages</h1>
+        <div className="flex flex-wrap items-center justify-end gap-3 md:justify-between">
+          {/* The tab already says it on a phone */}
+          <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
+            Mes voyages
+          </h1>
           {trips && (
             <Button
               Icon={PlusIcon}

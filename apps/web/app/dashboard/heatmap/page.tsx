@@ -112,8 +112,11 @@ export default function HeatmapPage() {
       <PrivatePage>
         <div className="flex flex-col items-stretch gap-12 grow @container">
           <div className="flex flex-col gap-6 shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="font-display text-xl font-semibold text-muted">Ma heatmap</h1>
+            <div className="flex flex-wrap items-center justify-end gap-3 md:justify-between">
+              {/* The tab already says it on a phone */}
+              <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
+                Ma heatmap
+              </h1>
               {!isEmpty && (
                 <Button
                   disabled={

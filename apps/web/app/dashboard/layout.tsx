@@ -152,13 +152,16 @@ export default function DashboardLayout({
         id="content"
         tabIndex={-1}
       >
-        {/* Not on the page of a trace or trip, which has its own header */}
+        {/* As high and wide as the header of a trace or trip, which takes its place there */}
         {rideTabs.some(({ path }) => path === pathname) && (
-          <nav aria-label="Sorties" className="mb-6 flex shrink-0 gap-6 border-b border-line">
+          <nav
+            aria-label="Sorties"
+            className="-mx-6 -mt-6 mb-6 flex h-[65px] shrink-0 gap-6 border-b border-line px-6"
+          >
             {rideTabs.map(({ label, path }) => (
               <Link
                 aria-current={path === pathname ? 'page' : undefined}
-                className={`-mb-px flex h-control items-center border-b-2 font-semibold -outline-offset-2 outline-accent focus-visible:outline-2 ${
+                className={`-mb-px flex items-center border-b-2 font-semibold -outline-offset-2 outline-accent focus-visible:outline-2 ${
                   path === pathname
                     ? 'border-accent text-accent'
                     : 'border-transparent text-muted hover:text-foreground'
