@@ -1,6 +1,6 @@
 export const SITE_NAME = 'Mon activité vélo';
 
 export const SITE_DESCRIPTION =
-  'Statistiques, heatmap, voyages et forfait mobilités durables, à partir de vos trajets Geovelo et de vos fichiers GPX.';
+  'Suivez vos trajets à vélo : statistiques, heatmap, voyages étape par étape, forfait mobilités durables et carnet d’entretien de vos vélos.';
 
 export const getPageTitle = (name: string) => `${name} · ${SITE_NAME}`;
