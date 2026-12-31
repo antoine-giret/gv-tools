@@ -40,8 +40,9 @@ export function Landing() {
             Vos trajets à vélo, en chiffres et sur la carte
           </h1>
           <p className="max-w-[34em] text-xl">
-            Mon activité vélo reprend vos trajets Geovelo et vos fichiers GPX. Vous y suivez vos
-            kilomètres, vos voyages et votre forfait mobilités durables.
+            Suivez vos kilomètres, explorez votre heatmap et racontez vos voyages étape par étape.
+            Mon activité vélo calcule aussi votre forfait mobilités durables et tient le carnet
+            d&apos;entretien de vos vélos.
           </p>
         </div>
 
@@ -107,9 +108,9 @@ export function Landing() {
           light={tracesLight}
           title="Toutes vos traces dans la même liste"
         >
-          Les trajets enregistrés dans l&apos;application ou avec Geovelo arrivent tout seuls. Pour
-          les autres, importez vos fichiers GPX. Vous pouvez renommer chaque trace, changer son type
-          ou son vélo, et la retrouver avec les filtres.
+          Les trajets enregistrés dans l&apos;application arrivent tout seuls. Pour les autres,
+          importez les fichiers GPX de votre compteur ou de vos applications. Vous pouvez renommer
+          chaque trace, changer son type ou son vélo, et la retrouver avec les filtres.
         </Feature>
         <Feature
           reversed
@@ -192,7 +193,8 @@ export function Landing() {
           </h2>
           <p className={textClassName}>
             Créez votre compte avec votre email : un code reçu par mail suffit, sans mot de passe.
-            Liez ensuite Geovelo pour récupérer votre historique, ou importez vos fichiers GPX.
+            Importez ensuite vos fichiers GPX pour retrouver vos trajets, vos statistiques et votre
+            carte.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button href="/signup" label="Créer un compte" />
@@ -202,8 +204,8 @@ export function Landing() {
       </section>
 
       <p className={`${containerClassName} pt-8 text-center text-sm text-muted`}>
-        Projet indépendant, sans lien officiel avec Geovelo. Captures réalisées avec des données
-        fictives, sauf le voyage. Fonds de carte © OpenStreetMap et CARTO.
+        Projet indépendant. Captures réalisées avec des données fictives, sauf le voyage. Fonds de
+        carte © OpenStreetMap et CARTO.
       </p>
     </main>
   );
