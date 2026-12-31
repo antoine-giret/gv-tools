@@ -5,6 +5,7 @@ import { Pool, type PoolClient } from 'pg';
 
 import type { TBike, TBikeInput } from './bikes';
 import type { TAddressInput, TCommuteSave } from './commutes';
+import type { TActivityKind, TInteractions } from './feed';
 import type { TFmdConfig, TFmdConfigInput } from './fmd';
 import type { TFollowStatus } from './follows';
 import { hideTraceEnds, isNear, matchCommute, type TCommuteMatch } from './geometry';
@@ -315,6 +316,31 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX follows_followed ON follows ("followedId");
    ALTER TABLE users ADD COLUMN "communityEmails" BOOLEAN NOT NULL DEFAULT true;`,
+  // Of an activity: either a trace or a trip. "commentsEmailedAt" is when its author was last told
+  `CREATE TABLE reactions (
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     "traceId" INTEGER REFERENCES traces(id) ON DELETE CASCADE,
+     "tripId" INTEGER REFERENCES trips(id) ON DELETE CASCADE,
+     "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+     CHECK (num_nonnulls("traceId", "tripId") = 1),
+     UNIQUE ("traceId", "userId"),
+     UNIQUE ("tripId", "userId")
+   );
+   CREATE INDEX reactions_user ON reactions ("userId");
+   CREATE TABLE comments (
+     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     "traceId" INTEGER REFERENCES traces(id) ON DELETE CASCADE,
+     "tripId" INTEGER REFERENCES trips(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+     CHECK (num_nonnulls("traceId", "tripId") = 1)
+   );
+   CREATE INDEX comments_trace ON comments ("traceId");
+   CREATE INDEX comments_trip ON comments ("tripId");
+   CREATE INDEX comments_user ON comments ("userId", "createdAt");
+   ALTER TABLE traces ADD COLUMN "commentsEmailedAt" TIMESTAMPTZ;
+   ALTER TABLE trips ADD COLUMN "commentsEmailedAt" TIMESTAMPTZ;`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -626,6 +652,15 @@ export async function mergeUserInto(fromId: string, intoId: string, email: strin
          )`,
         [fromId, intoId],
       );
+    await client.query('UPDATE comments SET "userId" = $2 WHERE "userId" = $1', [fromId, intoId]);
+    // Those left are deleted with the user: the other one already reacted there
+    await client.query(
+      `UPDATE reactions SET "userId" = $2 WHERE "userId" = $1 AND NOT EXISTS (
+         SELECT FROM reactions AS kept WHERE kept."userId" = $2
+           AND (kept."traceId" = reactions."traceId" OR kept."tripId" = reactions."tripId")
+       )`,
+      [fromId, intoId],
+    );
     const { rows } = await client.query<{
       communityEmails: boolean;
       googleId: string | null;
@@ -1439,8 +1474,8 @@ export async function updateTrace(
   );
 }
 
-// A Geovelo trace is hidden at once, without its heatmap cells, photos and trip stage, then removed
-// once deleted on Geovelo. The others are removed right away
+// A Geovelo trace is hidden at once, without its heatmap cells, photos, trip stage, reactions and
+// comments, then removed once deleted on Geovelo. The others are removed right away
 export async function deleteTrace(userId: string, traceId: number) {
   await query(
     `WITH removed AS (
@@ -1455,6 +1490,10 @@ export async function deleteTrace(userId: string, traceId: number) {
        DELETE FROM trip_stage_traces WHERE "traceId" IN (SELECT id FROM deleted)
      ), photos AS (
        UPDATE trace_photos SET "traceId" = NULL WHERE "traceId" IN (SELECT id FROM deleted)
+     ), unreacted AS (
+       DELETE FROM reactions WHERE "traceId" IN (SELECT id FROM deleted)
+     ), uncommented AS (
+       DELETE FROM comments WHERE "traceId" IN (SELECT id FROM deleted)
      )
      DELETE FROM user_h3_cells WHERE "traceId" IN (SELECT id FROM deleted)`,
     [userId, traceId],
@@ -2449,11 +2488,62 @@ export async function getFollowProfile(publicId: string, viewerId: string) {
   return rows[0];
 }
 
+// The reactions and comments of an activity are only for its author and their followers: those of a
+// person who no longer follows the author are hidden. The author does not react
+const isFollower = (user: string, author: string) => `EXISTS (
+  SELECT FROM follows WHERE "followerId" = ${user} AND "followedId" = ${author}
+    AND status = 'accepted')`;
+
+const canComment = (user: string, author: string) =>
+  `(${user} = ${author} OR ${isFollower(user, author)})`;
+
+// Reads from the entries, "$1" being the user who sees them
+const ofEntry = (table: 'comments' | 'reactions') => `(
+  ${table}."traceId" = CASE entries.kind WHEN 'trace' THEN entries.id END
+  OR ${table}."tripId" = CASE entries.kind WHEN 'trip' THEN entries.id END)`;
+
+const ENTRY_COLUMNS = `entries.kind, entries.id, ${PROFILE_COLUMNS},
+  (SELECT count(*)::int FROM comments WHERE ${ofEntry('comments')}
+     AND ${canComment('comments."userId"', 'entries."userId"')}) AS "commentsCount",
+  (SELECT count(*)::int FROM reactions WHERE ${ofEntry('reactions')}
+     AND ${isFollower('reactions."userId"', 'entries."userId"')}) AS "reactionsCount",
+  EXISTS (SELECT FROM reactions WHERE ${ofEntry('reactions')}
+     AND reactions."userId" = $1) AS "hasReacted"`;
+
+type TEntryRow = TProfile & TInteractions & { id: number; kind: TActivityKind };
+
+async function fillEntries(rows: TEntryRow[]) {
+  const getIds = (kind: TActivityKind) =>
+    rows.filter((row) => row.kind === kind).map(({ id }) => id);
+  const [traces, trips] = await Promise.all([
+    query<TPublicTrace & { id: number; photos: TPublicPhoto[] }>(
+      `SELECT traces.id, ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} FROM traces WHERE traces.id = ANY($1)`,
+      [getIds('trace')],
+    ),
+    query<
+      TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null; photos: TPublicPhoto[] }>
+    >(
+      `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry, ${PUBLIC_PHOTOS}`)} WHERE id = ANY($1)`,
+      [getIds('trip')],
+    ),
+  ]);
+  const tracesById = new Map(traces.rows.map(({ id, ...trace }) => [id, hideEnds(trace)]));
+  const tripsById = new Map(trips.rows.map((trip) => [trip.id, hideTripEnds(trip)]));
+
+  return rows.map(({ id, kind, commentsCount, hasReacted, reactionsCount, ...author }) => ({
+    author,
+    interactions: { commentsCount, hasReacted, reactionsCount },
+    // One of them, unless it was deleted meanwhile
+    trace: kind === 'trace' ? tracesById.get(id) : undefined,
+    trip: kind === 'trip' ? tripsById.get(id) : undefined,
+  }));
+}
+
 // What the user and those they follow share, latest first. A trip is placed at its last day, and stands
 // for its traces. The dates only sort: the pages must not send them
 // shortcut: an entry shared between two pages shifts the next one, use a cursor if it gets noticed
 export async function getFeed(userId: string, limit: number, offset: number) {
-  const { rows } = await query<TProfile & { id: number; kind: 'trace' | 'trip' }>(
+  const { rows } = await query<TEntryRow>(
     `WITH authors AS (
        SELECT $1::int AS id
        UNION SELECT "followedId" FROM follows WHERE "followerId" = $1 AND status = 'accepted'
@@ -2478,36 +2568,136 @@ export async function getFeed(userId: string, limit: number, offset: number) {
        WHERE trips."userId" IN (SELECT id FROM authors) AND trips."isPublic"
        GROUP BY trips.id
      )
-     SELECT entries.kind, entries.id, ${PROFILE_COLUMNS}
+     SELECT ${ENTRY_COLUMNS}
      FROM entries JOIN users ON users.id = entries."userId"
      WHERE entries.date IS NOT NULL
      ORDER BY entries.date DESC, entries.kind, entries.id DESC
      LIMIT $2 OFFSET $3`,
     [userId, limit, offset],
   );
-  const getIds = (kind: 'trace' | 'trip') =>
-    rows.filter((row) => row.kind === kind).map(({ id }) => id);
-  const [traces, trips] = await Promise.all([
-    query<TPublicTrace & { id: number; photos: TPublicPhoto[] }>(
-      `SELECT traces.id, ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} FROM traces WHERE traces.id = ANY($1)`,
-      [getIds('trace')],
-    ),
-    query<
-      TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null; photos: TPublicPhoto[] }>
-    >(
-      `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry, ${PUBLIC_PHOTOS}`)} WHERE id = ANY($1)`,
-      [getIds('trip')],
-    ),
-  ]);
-  const tracesById = new Map(traces.rows.map(({ id, ...trace }) => [id, hideEnds(trace)]));
-  const tripsById = new Map(trips.rows.map((trip) => [trip.id, hideTripEnds(trip)]));
 
-  return rows.map(({ id, kind, ...author }) => ({
-    author,
-    // One of them, unless it was deleted meanwhile
-    trace: kind === 'trace' ? tracesById.get(id) : undefined,
-    trip: kind === 'trip' ? tripsById.get(id) : undefined,
-  }));
+  return fillEntries(rows);
+}
+
+const ACTIVITY_TABLES = { trace: 'traces', trip: 'trips' };
+const ACTIVITY_IDS = { trace: '"traceId"', trip: '"tripId"' };
+
+// "$1" holds the id of the user, "$2" the public id of the activity: only what the feed could show
+const selectActivity = (kind: TActivityKind) =>
+  `SELECT '${kind}' AS kind, id, "userId" FROM ${ACTIVITY_TABLES[kind]}
+   WHERE "publicId" = $2 AND "isPublic" ${kind === 'trace' ? 'AND "deletedAt" IS NULL' : ''}
+     AND ${canComment('$1::int', '"userId"')}`;
+
+export async function getActivity(userId: string, kind: TActivityKind, publicId: string) {
+  const { rows } = await query<TEntryRow>(
+    `WITH entries AS (${selectActivity(kind)})
+     SELECT ${ENTRY_COLUMNS} FROM entries JOIN users ON users.id = entries."userId"`,
+    [userId, publicId],
+  );
+
+  return (await fillEntries(rows))[0];
+}
+
+// Those who reacted, latest first, unless the user cannot see the activity
+export async function getReactions(userId: string, kind: TActivityKind, publicId: string) {
+  const { rows } = await query<TProfile>(
+    `WITH activity AS (${selectActivity(kind)})
+     SELECT ${PROFILE_COLUMNS}
+     FROM activity JOIN reactions ON reactions.${ACTIVITY_IDS[kind]} = activity.id
+       JOIN users ON users.id = reactions."userId"
+     WHERE ${isFollower('users.id', 'activity."userId"')}
+     ORDER BY reactions."createdAt" DESC, users.id`,
+    [userId, publicId],
+  );
+
+  return rows;
+}
+
+export async function addReaction(userId: string, kind: TActivityKind, publicId: string) {
+  await query(
+    `WITH activity AS (${selectActivity(kind)})
+     INSERT INTO reactions ("userId", ${ACTIVITY_IDS[kind]})
+     SELECT $1, id FROM activity WHERE "userId" <> $1
+     ON CONFLICT DO NOTHING`,
+    [userId, publicId],
+  );
+}
+
+export async function deleteReaction(userId: string, kind: TActivityKind, publicId: string) {
+  await query(
+    `DELETE FROM reactions USING ${ACTIVITY_TABLES[kind]} AS activity
+     WHERE activity.id = reactions.${ACTIVITY_IDS[kind]} AND reactions."userId" = $1
+       AND "publicId" = $2`,
+    [userId, publicId],
+  );
+}
+
+// Oldest first.
+// shortcut: every one of them at once, to paginate when an activity has hundreds of comments
+export async function getComments(userId: string, kind: TActivityKind, publicId: string) {
+  const { rows } = await query<
+    TProfile & { canDelete: boolean; createdAt: Date; id: string; text: string }
+  >(
+    `WITH activity AS (${selectActivity(kind)})
+     SELECT comments.id, comments.text, comments."createdAt", ${PROFILE_COLUMNS},
+       $1::int IN (comments."userId", activity."userId") AS "canDelete"
+     FROM activity JOIN comments ON comments.${ACTIVITY_IDS[kind]} = activity.id
+       JOIN users ON users.id = comments."userId"
+     WHERE ${canComment('users.id', 'activity."userId"')}
+     ORDER BY comments."createdAt", comments.id`,
+    [userId, publicId],
+  );
+
+  return rows;
+}
+
+const COMMENTS_PER_DAY = 100;
+
+// The id of the author when they are to be emailed: once a day at most for each activity
+export async function addComment(
+  userId: string,
+  kind: TActivityKind,
+  publicId: string,
+  text: string,
+) {
+  return transaction(async (client) => {
+    // One comment at a time, or simultaneous ones would not count each other
+    await client.query('SELECT FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
+    const { rows: counts } = await client.query<{ count: number }>(
+      `SELECT count(*)::int FROM comments
+       WHERE "userId" = $1 AND "createdAt" > now() - interval '1 day'`,
+      [userId],
+    );
+    if ((counts[0]?.count ?? 0) >= COMMENTS_PER_DAY) return 'limited';
+
+    const { rows } = await client.query<{ activityId: number }>(
+      `WITH activity AS (${selectActivity(kind)})
+       INSERT INTO comments ("userId", ${ACTIVITY_IDS[kind]}, text) SELECT $1, id, $3 FROM activity
+       RETURNING ${ACTIVITY_IDS[kind]} AS "activityId"`,
+      [userId, publicId, text],
+    );
+    if (!rows[0]) return 'not_found';
+
+    const { rows: emailed } = await client.query<{ authorId: string }>(
+      `UPDATE ${ACTIVITY_TABLES[kind]} SET "commentsEmailedAt" = now()
+       WHERE id = $1 AND "userId" <> $2
+         AND ("commentsEmailedAt" IS NULL OR "commentsEmailedAt" < now() - interval '1 day')
+       RETURNING "userId"::text AS "authorId"`,
+      [rows[0].activityId, userId],
+    );
+
+    return { emailedId: emailed[0]?.authorId };
+  });
+}
+
+// By the one who wrote it, or the author of the activity
+export async function deleteComment(userId: string, commentId: string) {
+  await query(
+    `DELETE FROM comments WHERE id = $2 AND ("userId" = $1
+       OR "traceId" IN (SELECT id FROM traces WHERE "userId" = $1)
+       OR "tripId" IN (SELECT id FROM trips WHERE "userId" = $1))`,
+    [userId, commentId],
+  );
 }
 
 const FOLLOW_REQUESTS_PER_DAY = 20;
