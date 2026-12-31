@@ -207,3 +207,114 @@ test('merging two users keeps their follows', options, async () => {
   await db.mergeUserInto(bob.id, zoe.id);
   assert.deepEqual(await list(zoe), [['eve', 'follower', 'pending', false]]);
 });
+
+test('the feed shows what the user and those they follow share', options, async () => {
+  const eve = await addUser('eve');
+  // Public, but not followed by Ann
+  await db.updateProfile(eve.id, {
+    username: 'eve',
+    city: null,
+    communityEmails: true,
+    isPublic: true,
+  });
+  const addTrace = async (user, title, day, isPublic = true) => {
+    const { id } = await db.importTrace(
+      user.id,
+      {
+        title,
+        type: 'leisure',
+        source: 'gpx',
+        startedAt: `${day}T08:00:00Z`,
+        endedAt: `${day}T08:30:00Z`,
+        distance: 2000,
+        duration: 600,
+        geometry: {
+          type: 'LineString',
+          coordinates: Array.from({ length: 21 }, (_, i) => [2.35, 48.85 + i / 1000]),
+        },
+        points: [],
+        bikeId: null,
+        isPublic,
+      },
+      [],
+    );
+
+    return id;
+  };
+  const addTrip = async (user, title, stages, isPublic = true) => {
+    const values = { title, color: '#2563eb', description: '' };
+    const { id } = await db.addTrip(user.id, values);
+    await db.updateTrip(user.id, id, { ...values, isPublic });
+    for (const stage of stages)
+      await db.saveStage(user.id, id, null, {
+        departure: 'Nantes',
+        arrival: 'Angers',
+        description: '',
+        startDate: null,
+        endDate: null,
+        distance: null,
+        traceIds: [],
+        ...stage,
+      });
+  };
+  const read = async (user, limit = 20, offset = 0) =>
+    (await db.getFeed(user.id, limit, offset)).map(({ author, trace, trip }) => [
+      author.username,
+      (trace ?? trip).title,
+    ]);
+
+  await addTrace(eve, 'stranger', '2026-07-20');
+  await addTrace(ann, 'own', '2026-07-10');
+  await addTrace(ann, 'own private', '2026-07-11', false);
+  const old = await addTrace(bob, 'old', '2026-07-01');
+  await addTrace(bob, 'private', '2026-07-02', false);
+  // Its public and private traces only show through the trip, at the day of the last one
+  const traceIds = [
+    await addTrace(bob, 'stage 1', '2026-07-03'),
+    await addTrace(bob, 'stage 2', '2026-07-12', false),
+  ];
+  await addTrip(
+    bob,
+    'Loire',
+    traceIds.map((id) => ({ traceIds: [id] })),
+  );
+  const kept = await addTrace(bob, 'in a private trip', '2026-07-05');
+  await addTrip(bob, 'private trip', [{ traceIds: [kept] }], false);
+  await addTrip(bob, 'typed', [{ startDate: '2026-07-06', endDate: '2026-07-08' }]);
+  await addTrip(bob, 'without a date', [{}]);
+  const image = { key: 'photo', type: 'image/webp' };
+  await db.addTracePhoto(bob.id, old, image, image, null, null);
+  await db.addTracePhoto(bob.id, old, image, image, null, null);
+  const [photo] = (await db.getTrace(bob.id, old)).photos;
+  await db.setPhotoHidden(bob.id, old, photo.id, true);
+
+  assert.deepEqual(await read(ann), [['ann', 'own']]);
+  await ask();
+  assert.deepEqual(await read(ann), [['ann', 'own']]);
+  await accept();
+  const all = [
+    ['bob', 'Loire'],
+    ['ann', 'own'],
+    ['bob', 'typed'],
+    ['bob', 'in a private trip'],
+    ['bob', 'old'],
+  ];
+  assert.deepEqual(await read(ann), all);
+  assert.deepEqual(await read(ann, 2, 2), all.slice(2, 4));
+  // Not the other way round
+  assert.deepEqual(
+    await read(bob),
+    all.filter(([name]) => name === 'bob'),
+  );
+
+  const [{ trip }] = await db.getFeed(ann.id, 1, 0);
+  assert.equal(trip.stages[1].traces[0].geometry.coordinates.length, 15);
+
+  // Neither the ends of the trace nor its hidden photo
+  const { trace } = (await db.getFeed(ann.id, 20, 0)).at(-1);
+  assert.equal(trace.geometry.coordinates.length, 15);
+  assert.equal(trace.photos.length, 1);
+
+  await db.removeFollower(bob.id, ann.publicId);
+  assert.deepEqual(await read(ann), [['ann', 'own']]);
+});

@@ -35,7 +35,7 @@ export async function sendCommunityEmail(
       user.email,
       {
         ...text,
-        action: { label, url: frontendUrl('/dashboard/community', request).href },
+        action: { label, url: frontendUrl('/dashboard/community/relations', request).href },
         notes: [],
         settings: {
           label: 'Ne plus recevoir ces emails',

@@ -148,8 +148,10 @@ when a ride recorded in the app is saved. Imported and synced traces are always 
 ## Community
 
 The rows of `follows` hold the requests to follow and the accepted ones. They are answered from
-"Communauté", which shows how many are waiting.
+"Communauté", under the "Relations" tab, which shows how many are waiting.
 
+- The feed of "Communauté" shows what the user and those they follow made public, latest first. A trip is
+  placed at its last day and stands for its traces, and is left out without any date.
 - A refusal is final and silent: the request still looks sent to the person who made it, who can cancel
   and send it again without the other one seeing it.
 - Either side can end a follow, without telling the other. The person can then ask again.

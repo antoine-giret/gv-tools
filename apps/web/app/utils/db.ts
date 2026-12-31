@@ -2366,6 +2366,11 @@ type TPublicTrip<TTrace> = Omit<TTrip, 'stages'> & {
 
 const SUMMARY_COLUMNS = 'traces.distance, traces."startedAt", traces."endedAt"';
 
+const hideTripEnds = <T extends { geometry: GeoJSON.LineString | null }>(trip: TPublicTrip<T>) => ({
+  ...trip,
+  stages: trip.stages.map((stage) => ({ ...stage, traces: stage.traces.map(hideEnds) })),
+});
+
 // Without the geometries, only shown on the page of each trip
 export async function getPublicTrips(userPublicId: string, viewerId: string | null = null) {
   const { rows } = await query<TPublicTrip<TSummaryTrace>>(
@@ -2391,12 +2396,7 @@ export async function getPublicTrip(
   );
   const trip = rows[0];
 
-  return (
-    trip && {
-      ...trip,
-      stages: trip.stages.map((stage) => ({ ...stage, traces: stage.traces.map(hideEnds) })),
-    }
-  );
+  return trip && hideTripEnds(trip);
 }
 
 // Shown by its trace, or by a trip even when its trace is private
@@ -2447,6 +2447,67 @@ export async function getFollowProfile(publicId: string, viewerId: string) {
   );
 
   return rows[0];
+}
+
+// What the user and those they follow share, latest first. A trip is placed at its last day, and stands
+// for its traces. The dates only sort: the pages must not send them
+// shortcut: an entry shared between two pages shifts the next one, use a cursor if it gets noticed
+export async function getFeed(userId: string, limit: number, offset: number) {
+  const { rows } = await query<TProfile & { id: number; kind: 'trace' | 'trip' }>(
+    `WITH authors AS (
+       SELECT $1::int AS id
+       UNION SELECT "followedId" FROM follows WHERE "followerId" = $1 AND status = 'accepted'
+     ), entries AS (
+       SELECT 'trace' AS kind, traces.id, traces."userId", traces."startedAt" AS date
+       FROM traces
+       WHERE traces."userId" IN (SELECT id FROM authors) AND traces."isPublic"
+         AND traces."deletedAt" IS NULL AND traces."startedAt" IS NOT NULL
+         AND NOT EXISTS (
+           SELECT FROM trip_stage_traces AS links
+             JOIN trip_stages AS stages ON stages.id = links."stageId"
+             JOIN trips ON trips.id = stages."tripId"
+           WHERE links."traceId" = traces.id AND trips."isPublic"
+         )
+       UNION ALL
+       SELECT 'trip', trips.id, trips."userId", max(GREATEST(
+         traces."startedAt", traces."endedAt", stages."endDate"::timestamp AT TIME ZONE 'Europe/Paris'
+       )) AS date
+       FROM trips JOIN trip_stages AS stages ON stages."tripId" = trips.id
+         LEFT JOIN trip_stage_traces AS links ON links."stageId" = stages.id
+         LEFT JOIN traces ON traces.id = links."traceId"
+       WHERE trips."userId" IN (SELECT id FROM authors) AND trips."isPublic"
+       GROUP BY trips.id
+     )
+     SELECT entries.kind, entries.id, ${PROFILE_COLUMNS}
+     FROM entries JOIN users ON users.id = entries."userId"
+     WHERE entries.date IS NOT NULL
+     ORDER BY entries.date DESC, entries.kind, entries.id DESC
+     LIMIT $2 OFFSET $3`,
+    [userId, limit, offset],
+  );
+  const getIds = (kind: 'trace' | 'trip') =>
+    rows.filter((row) => row.kind === kind).map(({ id }) => id);
+  const [traces, trips] = await Promise.all([
+    query<TPublicTrace & { id: number; photos: TPublicPhoto[] }>(
+      `SELECT traces.id, ${PUBLIC_COLUMNS}, ${PUBLIC_PHOTOS} FROM traces WHERE traces.id = ANY($1)`,
+      [getIds('trace')],
+    ),
+    query<
+      TPublicTrip<TSummaryTrace & { geometry: GeoJSON.LineString | null; photos: TPublicPhoto[] }>
+    >(
+      `${selectTrips(`${SUMMARY_COLUMNS}, traces.geometry, ${PUBLIC_PHOTOS}`)} WHERE id = ANY($1)`,
+      [getIds('trip')],
+    ),
+  ]);
+  const tracesById = new Map(traces.rows.map(({ id, ...trace }) => [id, hideEnds(trace)]));
+  const tripsById = new Map(trips.rows.map((trip) => [trip.id, hideTripEnds(trip)]));
+
+  return rows.map(({ id, kind, ...author }) => ({
+    author,
+    // One of them, unless it was deleted meanwhile
+    trace: kind === 'trace' ? tracesById.get(id) : undefined,
+    trip: kind === 'trip' ? tripsById.get(id) : undefined,
+  }));
 }
 
 const FOLLOW_REQUESTS_PER_DAY = 20;

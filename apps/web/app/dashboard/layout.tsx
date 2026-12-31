@@ -49,6 +49,16 @@ const rideTabs = [
   { label: 'Voyages', path: '/dashboard/trips' },
 ];
 
+const communityTabs = [
+  { label: "Fil d'actualité", path: '/dashboard/community' },
+  { label: 'Relations', path: '/dashboard/community/relations' },
+];
+
+const tabGroups = [
+  { label: 'Sorties', tabs: rideTabs },
+  { label: 'Communauté', tabs: communityTabs },
+];
+
 const accountPath = '/dashboard/account';
 
 const isUnder = (pathname: string, path: string) =>
@@ -77,6 +87,8 @@ export default function DashboardLayout({
     follows?.filter(({ isFollower, status }) => isFollower && status === 'pending').length ?? 0;
   const nativeApp = useIsNativeApp();
   const periodQuery = useSharedPeriodQuery(tracesPaths.includes(pathname));
+
+  const tabGroup = tabGroups.find(({ tabs }) => tabs.some(({ path }) => path === pathname));
 
   const accountActive = isUnder(pathname, accountPath);
 
@@ -115,13 +127,11 @@ export default function DashboardLayout({
               <span className="font-display text-[13px] leading-4 md:font-sans md:text-base md:leading-6">
                 {label}
               </span>
-              {key === 'community' && requestsCount > 0 && (
-                <span className="absolute top-1 left-[calc(50%+0.25rem)] flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold text-on-accent md:static">
-                  {requestsCount}
-                  <span className="sr-only">
-                    {requestsCount > 1 ? ' demandes reçues' : ' demande reçue'}
-                  </span>
-                </span>
+              {key === 'community' && (
+                <RequestsBadge
+                  className="absolute top-1 left-[calc(50%+0.25rem)] md:static"
+                  count={requestsCount}
+                />
               )}
             </Link>
           );
@@ -153,15 +163,15 @@ export default function DashboardLayout({
         tabIndex={-1}
       >
         {/* As high and wide as the header of a trace or trip, which takes its place there */}
-        {rideTabs.some(({ path }) => path === pathname) && (
+        {tabGroup && (
           <nav
-            aria-label="Sorties"
+            aria-label={tabGroup.label}
             className="-mx-6 -mt-6 mb-6 flex h-[65px] shrink-0 gap-6 border-b border-line bg-background px-6 max-md:sticky max-md:top-[calc(4rem+env(safe-area-inset-top))] max-md:z-100"
           >
-            {rideTabs.map(({ label, path }) => (
+            {tabGroup.tabs.map(({ label, path }) => (
               <Link
                 aria-current={path === pathname ? 'page' : undefined}
-                className={`-mb-px flex items-center border-b-2 font-semibold -outline-offset-2 outline-accent focus-visible:outline-2 ${
+                className={`-mb-px flex items-center gap-2 border-b-2 font-semibold -outline-offset-2 outline-accent focus-visible:outline-2 ${
                   path === pathname
                     ? 'border-accent text-accent'
                     : 'border-transparent text-muted hover:text-foreground'
@@ -170,6 +180,9 @@ export default function DashboardLayout({
                 key={path}
               >
                 {label}
+                {path === '/dashboard/community/relations' && (
+                  <RequestsBadge count={requestsCount} />
+                )}
               </Link>
             ))}
           </nav>
@@ -177,6 +190,19 @@ export default function DashboardLayout({
         {tracesPaths.includes(pathname) ? <TracesContent>{children}</TracesContent> : children}
       </main>
     </div>
+  );
+}
+
+function RequestsBadge({ className = '', count }: { className?: string; count: number }) {
+  if (count === 0) return null;
+
+  return (
+    <span
+      className={`flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold text-on-accent ${className}`}
+    >
+      {count}
+      <span className="sr-only">{count > 1 ? ' demandes reçues' : ' demande reçue'}</span>
+    </span>
   );
 }
 

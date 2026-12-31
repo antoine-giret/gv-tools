@@ -10,12 +10,17 @@ import { addMapControls, pageMapOptions } from '../../../utils/map-gestures';
 
 export function TraceMap({
   className = 'h-48',
+  color = '#10b981',
   fullscreen = false,
   geometry,
+  interactive = true,
 }: {
   className?: string;
+  color?: string;
   fullscreen?: boolean;
-  geometry: GeoJSON.LineString;
+  // Several lines for a trip
+  geometry: GeoJSON.LineString | GeoJSON.MultiLineString;
+  interactive?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
@@ -24,7 +29,7 @@ export function TraceMap({
   useEffect(() => {
     if (!containerRef.current) return;
 
-    const data: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+    const data: GeoJSON.FeatureCollection<typeof geometry> = {
       type: 'FeatureCollection',
       features: [{ type: 'Feature', geometry, properties: {} }],
     };
@@ -36,8 +41,9 @@ export function TraceMap({
       fitBoundsOptions: { padding: { top: 24, right: 24, bottom: 48, left: 24 } },
       attributionControl: { compact: true },
       ...pageMapOptions,
+      interactive,
     });
-    addMapControls(map, { fullscreen });
+    if (interactive) addMapControls(map, { fullscreen });
 
     map.on('load', () => {
       map.addSource('trace', { type: 'geojson', data });
@@ -46,10 +52,14 @@ export function TraceMap({
         type: 'line',
         source: 'trace',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#10b981', 'line-width': 4 },
+        paint: { 'line-color': color, 'line-width': 4 },
       });
 
-      const ends = getTraceEnds(geometry);
+      const ends = getTraceEnds(
+        geometry.type === 'LineString'
+          ? geometry
+          : { type: 'LineString', coordinates: geometry.coordinates.flat() },
+      );
       if (!ends) return;
       // The start comes last, to be drawn above the end
       const dots = [
@@ -81,7 +91,7 @@ export function TraceMap({
     });
 
     return () => map.remove();
-  }, [geometry, dark, fullscreen]);
+  }, [geometry, color, dark, fullscreen, interactive]);
 
   return (
     <div
