@@ -45,13 +45,6 @@ export default function FollowsPage() {
     ...pending.filter(({ isFollower }) => !isFollower),
   ];
   const people = getPeople(follows ?? []);
-  const searchButton = (
-    <Button
-      Icon={MagnifyingGlassIcon}
-      label="Rechercher une personne"
-      onClick={() => setSearchOpen(true)}
-    />
-  );
 
   return (
     <PrivatePage>
@@ -61,7 +54,13 @@ export default function FollowsPage() {
           <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
             Mes abonnements
           </h1>
-          {follows && searchButton}
+          {follows && (
+            <Button
+              Icon={MagnifyingGlassIcon}
+              label="Rechercher une personne"
+              onClick={() => setSearchOpen(true)}
+            />
+          )}
         </div>
         {follows ? (
           <>
@@ -92,18 +91,15 @@ export default function FollowsPage() {
                     son pseudo pour lui envoyer une demande, ou partagez votre profil pour en
                     recevoir.
                   </p>
-                  <div className="flex flex-wrap gap-3">
-                    {searchButton}
-                    {signedInUser && (
-                      <ShareButton
-                        kind="profile"
-                        label="Partager mon profil"
-                        name={signedInUser.username}
-                        path={`/u/${signedInUser.publicId}`}
-                        userId={signedInUser.publicId}
-                      />
-                    )}
-                  </div>
+                  {signedInUser && (
+                    <ShareButton
+                      kind="profile"
+                      label="Partager mon profil"
+                      name={signedInUser.username}
+                      path={`/u/${signedInUser.publicId}`}
+                      userId={signedInUser.publicId}
+                    />
+                  )}
                 </div>
               )}
             </Section>
