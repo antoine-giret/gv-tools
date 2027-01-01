@@ -126,8 +126,8 @@ export default async function PublicProfilePage({ params, searchParams }: TProps
       {profile?.isOwn && !profile.isPublic && (
         <p className="text-muted">
           Votre profil est privé : seuls vos abonnés voient cette page. Les autres personnes
-          connectées qui ont le lien voient votre pseudo et votre avatar, et peuvent demander à vous
-          suivre.
+          connectées qui ont le lien ou cherchent votre pseudo exact voient votre pseudo et votre
+          avatar, et peuvent demander à vous suivre.
         </p>
       )}
       {followButton}

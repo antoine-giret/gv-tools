@@ -31,7 +31,7 @@ export async function sendCommunityEmail(
   request: NextRequest,
   userId: string,
   kind: keyof typeof texts,
-  path = '/dashboard/community/relations',
+  path = '/dashboard/community/follows',
 ) {
   try {
     const user = await getUser(userId);

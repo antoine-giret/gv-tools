@@ -138,7 +138,7 @@ when a ride recorded in the app is saved. Imported and synced traces are always 
   of a trace are never sent.
 - A signed-in user can ask to follow the owner of any profile. Once accepted, they see the profile and
   what was made public even while the profile is private. Any other signed-in user with the link of a
-  private profile only sees its name and avatar.
+  private profile, or who searches for its exact username, only sees its name and avatar.
 - The previews of the links are kept by the CDN, so they only ever show public profiles.
 - Anything else not public shows "Page introuvable". The status of that page is 200, as the layout is already
   being streamed.
@@ -148,7 +148,7 @@ when a ride recorded in the app is saved. Imported and synced traces are always 
 ## Community
 
 The rows of `follows` hold the requests to follow and the accepted ones. They are answered from
-"Communauté", under the "Relations" tab, which shows how many are waiting.
+"Communauté", under the "Abonnements" tab, which shows how many are waiting.
 
 - The feed of "Communauté" shows what the user and those they follow made public, latest first. A trip is
   placed at its last day and stands for its traces, and is left out without any date.
@@ -158,6 +158,9 @@ The rows of `follows` hold the requests to follow and the accepted ones. They ar
 - The first request to someone and every acceptance are emailed, unless it is turned off in "Mon compte".
   The names are left out of the emails, as their owners could write anything there.
 - A user can send 20 first requests a day.
+- Anyone signed in is found from "Abonnements" by their whole username, even with a private profile. Only
+  the case is ignored, and nothing is suggested. Usernames are not unique: 10 people are shown at most. A
+  user can search 50 times a day (UTC).
 - The author of an entry and their followers can comment on it, and the followers can react to it. Only
   they see the reactions and comments: never the public pages. Besides the feed, they are on
   `/dashboard/community/<trace|trip>/<public id>`, where the emails lead, and on the author's own page of

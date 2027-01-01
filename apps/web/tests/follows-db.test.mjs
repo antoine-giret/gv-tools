@@ -191,6 +191,34 @@ test('20 new requests a day, never to oneself', options, async () => {
   assert.equal((await ask()).isNew, true);
 });
 
+test('only the whole username finds someone, whatever its case', options, async () => {
+  await addUser('Hélène');
+  const search = async (username) =>
+    (await db.searchUsers(ann.id, username)).users.map((user) => user.username);
+
+  assert.deepEqual(await search('BOB'), ['bob']);
+  assert.deepEqual(await search('HÉLÈNE'), ['Hélène']);
+  for (const username of ['bo', 'bob%', 'b_b', 'Helene', 'ann'])
+    assert.deepEqual(await search(username), []);
+
+  for (let i = 0; i < 9; i++) await addUser('Bob');
+  assert.equal((await db.searchUsers(ann.id, 'bob')).hasMore, false);
+  await addUser('Bob');
+  const { hasMore, users } = await db.searchUsers(ann.id, 'bob');
+  assert.deepEqual([hasMore, users.length], [true, 10]);
+});
+
+test('50 searches a day', options, async () => {
+  const results = await Promise.all(
+    Array.from({ length: 51 }, () => db.searchUsers(ann.id, 'bob')),
+  );
+  assert.equal(results.filter((result) => result === 'limited').length, 1);
+  assert.notEqual(await db.searchUsers(bob.id, 'ann'), 'limited');
+
+  await pool.query('UPDATE users SET "searchedOn" = current_date - 1');
+  assert.notEqual(await db.searchUsers(ann.id, 'bob'), 'limited');
+});
+
 test('merging two users keeps their follows', options, async () => {
   const eve = await addUser('eve');
   await ask();

@@ -6,8 +6,7 @@ import { useContext, useTransition } from 'react';
 
 import { Button } from '../../components/button';
 import { UserContext } from '../../context';
-import { useChangeFollow } from '../../hooks/queries/use-follows';
-import { ApiError } from '../../utils/fetch-api';
+import { getFollowError, useChangeFollow } from '../../hooks/queries/use-follows';
 import type { TFollowStatus } from '../../utils/follows';
 
 // Only rendered on the profile of someone else, for a signed-in user
@@ -67,9 +66,7 @@ export function FollowButton({
       )}
       {error && (
         <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-          {error instanceof ApiError && error.status === 429
-            ? 'Vous avez envoyé trop de demandes aujourd’hui. Réessayez demain.'
-            : 'La modification a échoué. Réessayez.'}
+          {getFollowError(error)}
         </p>
       )}
     </div>
