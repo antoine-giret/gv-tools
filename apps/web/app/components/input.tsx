@@ -1,3 +1,5 @@
+import type { Ref } from 'react';
+
 export function Input({
   id,
   autoComplete,
@@ -11,6 +13,7 @@ export function Input({
   maxLength,
   min,
   placeholder,
+  ref,
   value,
   onChange,
 }: {
@@ -26,6 +29,7 @@ export function Input({
   min?: string;
   onChange: (value: string) => void;
   placeholder: string;
+  ref?: Ref<HTMLInputElement>;
   required?: boolean;
   type?: 'number' | 'date' | 'email';
   value: string;
@@ -49,6 +53,7 @@ export function Input({
         min={min}
         onChange={({ currentTarget: { value } }) => onChange(value)}
         placeholder={placeholder}
+        ref={ref}
         required={required}
         // Accepts decimal amounts such as 0.25
         step={type === 'number' ? 'any' : undefined}

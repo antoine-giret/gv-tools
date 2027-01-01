@@ -1,6 +1,7 @@
 'use client';
 
-import { useContext } from 'react';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/ssr';
+import { useContext, useState } from 'react';
 
 import { Button, Skeleton } from '../../../components';
 import { ShareButton } from '../../../components/share-button';
@@ -10,7 +11,7 @@ import { getFollowError, useChangeFollow, useFollows } from '../../../hooks/quer
 import type { TFollow } from '../../../utils/follows';
 
 import { Item, List } from './list';
-import { Search } from './search';
+import { SearchDialog } from './search';
 
 type TPerson = Pick<TFollow, 'canView' | 'name' | 'profilePicture' | 'publicId'> & {
   isFollowed: boolean;
@@ -36,6 +37,7 @@ function getPeople(follows: TFollow[]) {
 export default function FollowsPage() {
   const { signedInUser } = useContext(UserContext);
   const { data: follows, isError } = useFollows(signedInUser);
+  const [searchOpen, setSearchOpen] = useState(false);
   const pending = follows?.filter(({ status }) => status === 'pending') ?? [];
   // Those to answer first
   const requests = [
@@ -43,17 +45,27 @@ export default function FollowsPage() {
     ...pending.filter(({ isFollower }) => !isFollower),
   ];
   const people = getPeople(follows ?? []);
+  const searchButton = (
+    <Button
+      Icon={MagnifyingGlassIcon}
+      label="Rechercher une personne"
+      onClick={() => setSearchOpen(true)}
+    />
+  );
 
   return (
     <PrivatePage>
       <div className="flex max-w-2xl flex-col gap-6">
-        {/* The tab already says it on a phone */}
-        <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
-          Mes abonnements
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* The tab already says it on a phone */}
+          <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
+            Mes abonnements
+          </h1>
+          {follows && searchButton}
+        </div>
         {follows ? (
           <>
-            <Search follows={follows} />
+            {searchOpen && <SearchDialog follows={follows} onClose={() => setSearchOpen(false)} />}
             {requests.length > 0 && (
               <Section id="requests" title="Demandes en attente">
                 <List>
@@ -80,15 +92,18 @@ export default function FollowsPage() {
                     son pseudo pour lui envoyer une demande, ou partagez votre profil pour en
                     recevoir.
                   </p>
-                  {signedInUser && (
-                    <ShareButton
-                      kind="profile"
-                      label="Partager mon profil"
-                      name={signedInUser.username}
-                      path={`/u/${signedInUser.publicId}`}
-                      userId={signedInUser.publicId}
-                    />
-                  )}
+                  <div className="flex flex-wrap gap-3">
+                    {searchButton}
+                    {signedInUser && (
+                      <ShareButton
+                        kind="profile"
+                        label="Partager mon profil"
+                        name={signedInUser.username}
+                        path={`/u/${signedInUser.publicId}`}
+                        userId={signedInUser.publicId}
+                      />
+                    )}
+                  </div>
                 </div>
               )}
             </Section>
