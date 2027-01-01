@@ -341,6 +341,10 @@ const MIGRATIONS: string[] = [
    CREATE INDEX comments_user ON comments ("userId", "createdAt");
    ALTER TABLE traces ADD COLUMN "commentsEmailedAt" TIMESTAMPTZ;
    ALTER TABLE trips ADD COLUMN "commentsEmailedAt" TIMESTAMPTZ;`,
+  // The searches of other users made on the last day there was one
+  `ALTER TABLE users ADD COLUMN "searchedOn" DATE,
+     ADD COLUMN "searchesCount" INTEGER NOT NULL DEFAULT 0;
+   CREATE INDEX users_username ON users (lower(username));`,
 ];
 
 const MIGRATION_LOCK_ID = 727274;
@@ -2698,6 +2702,28 @@ export async function deleteComment(userId: string, commentId: string) {
        OR "tripId" IN (SELECT id FROM trips WHERE "userId" = $1))`,
     [userId, commentId],
   );
+}
+
+const SEARCHES_PER_DAY = 50;
+const SEARCH_RESULTS_MAX = 10;
+
+// The other users with exactly this username, which is not unique, even if their profile is private
+export async function searchUsers(userId: string, username: string) {
+  const { rowCount } = await query(
+    `UPDATE users SET "searchedOn" = current_date,
+       "searchesCount" = CASE WHEN "searchedOn" = current_date THEN "searchesCount" ELSE 0 END + 1
+     WHERE id = $1 AND ("searchedOn" IS DISTINCT FROM current_date OR "searchesCount" < $2)`,
+    [userId, SEARCHES_PER_DAY],
+  );
+  if (!rowCount) return 'limited';
+
+  const { rows } = await query<TProfile>(
+    `SELECT ${PROFILE_COLUMNS} FROM users
+     WHERE lower(username) = lower($2) AND id <> $1 ORDER BY id LIMIT $3`,
+    [userId, username, SEARCH_RESULTS_MAX + 1],
+  );
+
+  return { hasMore: rows.length > SEARCH_RESULTS_MAX, users: rows.slice(0, SEARCH_RESULTS_MAX) };
 }
 
 const FOLLOW_REQUESTS_PER_DAY = 20;

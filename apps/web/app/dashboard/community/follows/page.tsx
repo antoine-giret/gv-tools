@@ -1,14 +1,16 @@
 'use client';
 
-import Link from 'next/link';
 import { useContext } from 'react';
 
-import { Avatar, Button, Card, Skeleton } from '../../../components';
+import { Button, Skeleton } from '../../../components';
 import { ShareButton } from '../../../components/share-button';
 import { UserContext } from '../../../context';
 import PrivatePage from '../../../guards/private';
-import { useChangeFollow, useFollows } from '../../../hooks/queries/use-follows';
+import { getFollowError, useChangeFollow, useFollows } from '../../../hooks/queries/use-follows';
 import type { TFollow } from '../../../utils/follows';
+
+import { Item, List } from './list';
+import { Search } from './search';
 
 type TPerson = Pick<TFollow, 'canView' | 'name' | 'profilePicture' | 'publicId'> & {
   isFollowed: boolean;
@@ -31,7 +33,7 @@ function getPeople(follows: TFollow[]) {
   return [...people.values()];
 }
 
-export default function RelationsPage() {
+export default function FollowsPage() {
   const { signedInUser } = useContext(UserContext);
   const { data: follows, isError } = useFollows(signedInUser);
   const pending = follows?.filter(({ status }) => status === 'pending') ?? [];
@@ -47,10 +49,11 @@ export default function RelationsPage() {
       <div className="flex max-w-2xl flex-col gap-6">
         {/* The tab already says it on a phone */}
         <h1 className="font-display text-xl font-semibold text-muted max-md:sr-only">
-          Mes relations
+          Mes abonnements
         </h1>
         {follows ? (
           <>
+            <Search follows={follows} />
             {requests.length > 0 && (
               <Section id="requests" title="Demandes en attente">
                 <List>
@@ -73,9 +76,9 @@ export default function RelationsPage() {
               ) : (
                 <div className="flex flex-col items-start gap-3">
                   <p className="text-muted">
-                    Vous ne suivez personne et personne ne vous suit. Partagez votre profil pour
-                    recevoir des demandes, ou ouvrez celui d&apos;une autre personne pour lui en
-                    envoyer une.
+                    Vous ne suivez personne et personne ne vous suit. Recherchez une personne par
+                    son pseudo pour lui envoyer une demande, ou partagez votre profil pour en
+                    recevoir.
                   </p>
                   {signedInUser && (
                     <ShareButton
@@ -92,7 +95,7 @@ export default function RelationsPage() {
           </>
         ) : isError ? (
           <p className="text-center" role="alert">
-            Impossible de charger vos relations. Vérifiez votre connexion et réessayez.
+            Impossible de charger vos abonnements. Vérifiez votre connexion et réessayez.
           </p>
         ) : (
           <Skeleton height="h-80" variant="rounded" width="w-full" />
@@ -121,24 +124,16 @@ function Section({
   );
 }
 
-function List({ children }: { children: React.ReactNode }) {
-  return (
-    <Card>
-      <ul className="flex flex-col divide-y divide-line">{children}</ul>
-    </Card>
-  );
-}
-
 function RequestItem({ follow }: { follow: TFollow }) {
   const { isFollower, name, publicId } = follow;
   const { signedInUser } = useContext(UserContext);
-  const { mutate: change, isPending, isError } = useChangeFollow(signedInUser, publicId);
+  const { mutate: change, isPending, error } = useChangeFollow(signedInUser, publicId);
 
   return (
     <Item
       // The user already opened the profile of those they ask to follow
+      error={getFollowError(error)}
       hasLink={follow.canView || !isFollower}
-      isError={isError}
       person={follow}
       text={isFollower ? 'Souhaite vous suivre' : 'Demande envoyée'}
     >
@@ -180,12 +175,12 @@ function RequestItem({ follow }: { follow: TFollow }) {
 function PersonItem({ person }: { person: TPerson }) {
   const { canView, isFollowed, isFollower, name, publicId } = person;
   const { signedInUser } = useContext(UserContext);
-  const { mutate: change, isPending, isError } = useChangeFollow(signedInUser, publicId);
+  const { mutate: change, isPending, error } = useChangeFollow(signedInUser, publicId);
 
   return (
     <Item
+      error={getFollowError(error)}
       hasLink={canView}
-      isError={isError}
       person={person}
       text={
         isFollowed && isFollower
@@ -225,52 +220,5 @@ function PersonItem({ person }: { person: TPerson }) {
         )}
       </div>
     </Item>
-  );
-}
-
-function Item({
-  children,
-  hasLink,
-  isError,
-  person: { name, profilePicture, publicId },
-  text,
-}: {
-  // The buttons
-  children: React.ReactNode;
-  // The profile of a follower may be private
-  hasLink: boolean;
-  isError: boolean;
-  person: Pick<TFollow, 'name' | 'profilePicture' | 'publicId'>;
-  text: string;
-}) {
-  return (
-    <li className="flex flex-col gap-2 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar size="sm" src={profilePicture} />
-          <div className="flex min-w-0 flex-col">
-            {hasLink ? (
-              <Link
-                className="truncate rounded-sm font-semibold outline-offset-2 outline-accent hover:underline focus-visible:outline-2 pointer-coarse:py-3"
-                href={`/u/${publicId}`}
-              >
-                {name}
-              </Link>
-            ) : (
-              <span className="truncate font-semibold">{name}</span>
-            )}
-            <span className="text-sm text-muted">{text}</span>
-          </div>
-        </div>
-        <div aria-label={name} className="ml-auto flex flex-wrap justify-end gap-2" role="group">
-          {children}
-        </div>
-      </div>
-      {isError && (
-        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-          La modification a échoué. Réessayez.
-        </p>
-      )}
-    </li>
   );
 }

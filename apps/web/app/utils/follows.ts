@@ -1,3 +1,5 @@
+import type { TPerson } from './feed';
+
 export type TFollowStatus = 'accepted' | 'none' | 'pending';
 
 // As sent to the browser
@@ -10,4 +12,10 @@ export type TFollow = {
   profilePicture: string | null;
   publicId: string;
   status: Exclude<TFollowStatus, 'none'>;
+};
+
+export type TUserSearch = {
+  // Whether more people have this username than those sent
+  hasMore: boolean;
+  people: TPerson[];
 };

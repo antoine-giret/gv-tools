@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
         destination: '/dashboard/stats',
         permanent: false,
       },
+      // The link of the emails already sent
+      {
+        source: '/dashboard/community/relations',
+        destination: '/dashboard/community/follows',
+        permanent: true,
+      },
     ];
   },
 };

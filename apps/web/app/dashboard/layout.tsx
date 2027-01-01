@@ -51,7 +51,7 @@ const rideTabs = [
 
 const communityTabs = [
   { label: "Fil d'actualité", path: '/dashboard/community' },
-  { label: 'Relations', path: '/dashboard/community/relations' },
+  { label: 'Abonnements', path: '/dashboard/community/follows' },
 ];
 
 const tabGroups = [
@@ -180,9 +180,7 @@ export default function DashboardLayout({
                 key={path}
               >
                 {label}
-                {path === '/dashboard/community/relations' && (
-                  <RequestsBadge count={requestsCount} />
-                )}
+                {path === '/dashboard/community/follows' && <RequestsBadge count={requestsCount} />}
               </Link>
             ))}
           </nav>

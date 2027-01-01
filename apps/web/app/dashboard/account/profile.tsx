@@ -187,7 +187,7 @@ function ProfileForm({ user, onClose }: { onClose: () => void; user: TUser }) {
       />
       <Checkbox
         checked={isPublic}
-        help="Toute personne ayant le lien voit votre avatar, votre pseudo, votre ville, votre date d'inscription, la distance et le nombre de toutes vos traces, ainsi que les traces et voyages que vous avez rendus publics. Si le profil est privé, seuls vos abonnés les voient ; les autres personnes connectées qui ont le lien ne voient que votre avatar et votre pseudo."
+        help="Toute personne ayant le lien voit votre avatar, votre pseudo, votre ville, votre date d'inscription, la distance et le nombre de toutes vos traces, ainsi que les traces et voyages que vous avez rendus publics. Si le profil est privé, seuls vos abonnés les voient ; les autres personnes connectées qui ont le lien ou cherchent votre pseudo exact ne voient que votre avatar et votre pseudo."
         id="profile-public"
         label="Profil public"
         onChange={setIsPublic}
